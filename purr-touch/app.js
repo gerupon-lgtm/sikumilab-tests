@@ -7,7 +7,7 @@ let model,modelBuffer,modelBytes;
 const useModel=()=>model&&!recording;
 // Fetch before the first interaction, but resume AudioContext in the tap handler.
 function preload(){
-  return fetch('./monaka.wav?v=0.1.5').then(r=>{
+  return fetch('./monaka.wav?v=0.1.6').then(r=>{
     if(!r.ok)throw Error('model');
     return r.arrayBuffer();
   }).catch(()=>null);
@@ -22,6 +22,12 @@ async function loadModel(){
   modelBuffer=buffer;
 }
 const vibrate=typeof navigator.vibrate==='function';
+// A cold launch can briefly return false even after the first interaction.
+// Retry only during startup and never keep a stopped interaction alive.
+const startupEnd=performance.now()+3300;
+const retryDelays=[180,360,720,1000,1000];
+let pendingVib=null, motorRequested=false, acceptedOnce=false, retryIndex=0, vibFailed=false;
+const vibFailure='振動を開始できませんでした。端末の設定を確認して、再度お試しください。';
 let tone,mode,enabled,recording=false,localBuffer=null;
 let ac,master,analyser,voice,cache,epoch=0,breath=1.8,playing=false,latched=false;
 let pointer=null,lastHeart=-Infinity, tail, vibTimer, refresh, testEnd, busy=false, serial=0, loopId, pendingInstall;
@@ -90,9 +96,17 @@ function showValues(){
   $('fileHint').hidden=!recording;
   $('harm').disabled=recording;
 }
+function vibStatus(){
+  const firstTouch=pointer!==null&&enabled&&navigator.userActivation?.hasBeenActive===false;
+  const waiting=pendingVib||firstTouch;
+  const preparing=retryIndex>0;
+  $('state').textContent=waiting?(pointer!==null?'初回は指を離すと振動':'振動するには一度タップ'):
+    preparing?'振動を準備中…':playing?(recording?'録音を再生中':latched?'連続再生中':'ゴロゴロ…'):'待機中';
+  $('pulse').textContent=busy?(waiting||preparing?'準備中…':'テスト中…'):'振動テスト';
+}
 function status(){
   cat.classList.toggle('playing',playing);
-  $('state').textContent=playing?(recording?'録音を再生中':latched?'連続再生中':'ゴロゴロ…'):'待機中';
+  vibStatus();
   $('hint').innerHTML=playing?(pointer!==null?'ごろごろ、すりすり…':'もなかのゴロゴロ'):'<svg><use href="#i-hand"/></svg>もなかをなでてみて';
   $('play').querySelector('use').setAttribute('href',latched?'#i-stop':'#i-play');
   $('play').querySelector('span').textContent=latched?'停止':'連続再生';
@@ -155,16 +169,51 @@ function startVoice(){
   src.start(epoch);voice={src,gain,automatic,recording,freq:num('freq'),breath};
   scheduleVib();
 }
-function buzz(arg){
-  if(!vibrate)return false;
-  try{if(navigator.vibrate(arg))return true;}catch{}
-  if(arg)notice('振動の指示が拒否されました。Chromeで直接開き、端末の設定をご確認ください。');
+// Touch activation can arrive on pointerup or touchend, after audio starts.
+function whenActivated(start){
+  if(document.hidden)return;
+  if(navigator.userActivation?.hasBeenActive===false){
+    pendingVib=start;vibStatus();return;
+  }
+  start();
+}
+function resumeVib(){
+  if(!pendingVib||document.hidden||navigator.userActivation?.hasBeenActive===false)return;
+  const start=pendingVib;
+  pendingVib=null;vibStatus();start();
+}
+for(const event of ['pointerup','touchend','click','keydown']){
+  document.addEventListener(event,resumeVib);
+}
+function buzz(pattern,retry){
+  if(document.hidden||!vibrate)return false;
+  let result;
+  try{result=navigator.vibrate(pattern)}catch{}
+  if(result){
+    motorRequested=acceptedOnce=true;
+    if(retryIndex){retryIndex=0;vibStatus()}
+    return true;
+  }
+  const remaining=startupEnd-performance.now();
+  if(result===false&&!acceptedOnce&&remaining>0&&retryIndex<retryDelays.length){
+    // Recompute the pattern from the audio clock, never replay missed beats.
+    const delay=Math.min(retryDelays[retryIndex++],Math.ceil(remaining));
+    vibTimer=setTimeout(()=>whenActivated(retry),delay);
+    vibStatus();
+    return false;
+  }
+  clearVib();vibFailed=true;notice(vibFailure);
   return false;
 }
 function clearVib(){
   clearTimeout(vibTimer);vibTimer=null;clearTimeout(testEnd);
-  if(vibrate)buzz(0);
-  busy=false;$('pulse').textContent='振動テスト';$('pulse').disabled=!vibrate||playing;
+  pendingVib=null;retryIndex=0;
+  if(motorRequested){
+    try{navigator.vibrate(0)}catch{}
+    motorRequested=false;
+  }
+  if(vibFailed){vibFailed=false;notice('')}
+  busy=false;vibStatus();$('pulse').disabled=!vibrate||playing;
 }
 function outputTime(){
   const ts=ac.getOutputTimestamp?.();
@@ -185,11 +234,11 @@ function scheduleVib(){
     const pat=auto?Purr.monakaPattern(mode,$('sync').checked,n,count):
       Purr.pattern(hz,mode,breath,$('sync').checked,n,count);
     vibTimer=setTimeout(()=>{
-      if(!playing||!enabled||document.hidden||!buzz(pat))return;
+      if(!playing||!enabled||document.hidden||!buzz(pat,()=>next(n)))return;
       vibTimer=setTimeout(()=>next(n+count),timeAt(n+count)-timeAt(n)-65);
     },Math.max(0,start+timeAt(n)-now));
   };
-  next(0);
+  whenActivated(()=>next(0));
 }
 function audioError(){
   const missing=useModel()&&!modelBuffer;
@@ -199,8 +248,12 @@ function audioError(){
 }
 async function begin(){
   clearTimeout(tail);
-  if(playing){status();return}
+  if(playing){
+    if(enabled&&vibFailed)scheduleVib();
+    status();return;
+  }
   const token=++serial;
+  if(busy)clearVib();
   notice('');
   try{
     await audio().resume();
@@ -232,13 +285,18 @@ function updateVoice(){
 $('play').onclick=()=>{if(latched){stop();return}latched=true;begin()};
 $('vib').onclick=()=>{enabled=!enabled;showValues();save();scheduleVib()};
 $('pulse').onclick=()=>{
-  if(playing||!vibrate)return;
+  if(playing||busy||!vibrate||document.hidden)return;
   notice('');clearVib();
-  busy=buzz(useModel()?Purr.monakaPattern(mode,$('sync').checked):Purr.pattern(num('freq'),mode,num('breath'),$('sync').checked,0,Math.floor(num('freq'))));
-  if(busy){
-    $('pulse').textContent='テスト中…';showValues();
-    testEnd=setTimeout(clearVib,1010);
-  }
+  busy=true;showValues();
+  const test=()=>{
+    if(!busy||playing||document.hidden)return;
+    const pattern=useModel()?Purr.monakaPattern(mode,$('sync').checked):
+      Purr.pattern(num('freq'),mode,num('breath'),$('sync').checked,0,Math.floor(num('freq')));
+    if(buzz(pattern,test)){
+      vibStatus();testEnd=setTimeout(clearVib,1010);
+    }
+  };
+  whenActivated(test);
 };
 document.querySelectorAll('[data-mode]').forEach((b,i)=>b.onclick=()=>{
   mode=i;showValues();save();scheduleVib();
@@ -285,7 +343,7 @@ function heart(e){
 }
 cat.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return;
-  pointer=e.pointerId;cat.setPointerCapture(pointer);heart(e);begin();
+  pointer=e.pointerId;cat.setPointerCapture(pointer);heart(e);vibStatus();begin();
 };
 cat.onpointermove=e=>{if(e.pointerId===pointer)heart(e)};
 cat.onpointerup=cat.onlostpointercapture=e=>{
@@ -350,7 +408,7 @@ $('install').onclick=async()=>{if(pendingInstall){await pendingInstall.prompt();
 if('serviceWorker' in navigator){
   const current=navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(current)location.reload()});
-  navigator.serviceWorker.register('./sw.js?v=0.1.5',{scope:'./',updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=0.1.6',{scope:'./',updateViaCache:'none'})
     .then(()=>navigator.serviceWorker.ready)
     .then(()=>$('offline').textContent='オフライン再生の準備ができました。')
     .catch(()=>$('offline').textContent='オフラインの準備ができませんでした。オンラインでお試しください。');

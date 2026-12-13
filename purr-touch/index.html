@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f7f2">
 <title>もなかのゴロゴロ研究室 ｜ 下僕の日常</title>
-<link rel="manifest" href="manifest.webmanifest?v=0.1.5">
-<link rel="icon" href="icon.svg?v=0.1.5">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.1.5">
-<link rel="stylesheet" href="style.css?v=0.1.5">
-<script defer src="engine.js?v=0.1.5"></script>
-<script defer src="app.js?v=0.1.5"></script>
+<link rel="manifest" href="manifest.webmanifest?v=0.1.6">
+<link rel="icon" href="icon.svg?v=0.1.6">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.1.6">
+<link rel="stylesheet" href="style.css?v=0.1.6">
+<script defer src="engine.js?v=0.1.6"></script>
+<script defer src="app.js?v=0.1.6"></script>
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -27,14 +27,14 @@
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
 </svg>
 <header>
-<img class="logo" src="icon.svg?v=0.1.5" alt="">
-<h1>ゴロゴロ研究室</h1><span class="ver">v0.1.5</span>
+<img class="logo" src="icon.svg?v=0.1.6" alt="">
+<h1>ゴロゴロ研究室</h1><span class="ver">v0.1.6</span>
 <button class="text" id="help"><svg><use href="#i-help"/></svg>使い方</button>
 </header>
 <main>
 <section class="visual">
 <button id="cat" aria-label="もなかをなでる。キーボードではスペースキーで再生と停止" type="button">
-<img draggable="false" alt="もなか" src="cat.webp?v=0.1.5" fetchpriority="high">
+<img draggable="false" alt="もなか" src="cat.webp?v=0.1.6" fetchpriority="high">
 <span class="badge" id="state" aria-live="polite">待機中</span>
 <span class="touch"><span id="hint"><svg><use href="#i-hand"/></svg>もなかをなでてみて</span>
 <canvas id="meter" width="560" height="70" aria-hidden="true"></canvas></span>
@@ -104,7 +104,7 @@
 <h3>もなかモデル</h3><p>もなかの喉の音をもとに合成した4.8秒の音が繰り返されます。約0.8秒ずつ、低めの音と高めの音が交互に現れます。振動もこの揺れに合わせています。振動の長さはA・B・Cから選べます。</p>
 <h3>手動調整で聴き比べる</h3><p>「やわらか」は高い音を抑え、低い響きを残した音です。「かため」はゴロゴロの一音一音がくっきり聞こえます。まず振動を切ると、モーターの音が混ざらず聴き比べられます。</p>
 <p>手動調整では、基本周波数は10〜35 Hzを0.5 Hz刻みで調整できます。12.5 Hzでゴロゴロの刻みは25 Hzの半分になります。吸って吐くまでの秒数は詳細設定で独立して変えられます。</p>
-<h3>振動を比べる</h3><p>Android版Chromeがおすすめです。まず振動テストで反応を確認。A・B・Cの順で１回の振動が長くなります。音量を0にして振動だけでも試せます。</p>
+<h3>振動を比べる</h3><p>Android版Chromeがおすすめです。最初の１回は、写真に触れて指を離すと振動が始まることがあります。「振動を準備中…」の間は、そのまま再生を続けてください。A・B・Cの順で１回の振動が長くなります。音量を0にして振動だけでも試せます。</p>
 <p>Hzは音の基本周波数です。振動は同じ周期でオンとオフを指示します。実際の振動数や強さは機種によって異なります。反応がなければ端末の振動設定やサイレントモードをご確認ください。</p>
 <h3>ホーム画面に追加</h3><p>Chromeのメニューから「ホーム画面に追加」を選びます。設定は端末に保存します。選んだ録音はページを閉じると破棄されます。</p>
 <div id="offline" role="status">オフライン準備中</div></dialog>
