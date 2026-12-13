@@ -7,7 +7,7 @@ let model,modelBuffer,modelBytes;
 const useModel=()=>model&&!recording;
 // Fetch before the first interaction, but resume AudioContext in the tap handler.
 function preload(){
-  return fetch('./monaka.wav?v=0.1.6').then(r=>{
+  return fetch('./monaka.wav?v=0.1.7').then(r=>{
     if(!r.ok)throw Error('model');
     return r.arrayBuffer();
   }).catch(()=>null);
@@ -23,8 +23,9 @@ async function loadModel(){
 }
 const vibrate=typeof navigator.vibrate==='function';
 // A cold launch can briefly return false even after the first interaction.
-// Retry only during startup and never keep a stopped interaction alive.
-const startupEnd=performance.now()+3300;
+// A true result is not feedback from the motor. Keep the first batches short.
+const launched=performance.now(),startupEnd=launched+3300;
+let probePhase='idle',probeLog=[];
 const retryDelays=[180,360,720,1000,1000];
 let pendingVib=null, motorRequested=false, acceptedOnce=false, retryIndex=0, vibFailed=false;
 const vibFailure='振動を開始できませんでした。端末の設定を確認して、再度お試しください。';
@@ -100,14 +101,19 @@ function vibStatus(){
   const firstTouch=pointer!==null&&enabled&&navigator.userActivation?.hasBeenActive===false;
   const waiting=pendingVib||firstTouch;
   const preparing=retryIndex>0;
-  $('state').textContent=waiting?(pointer!==null?'初回は指を離すと振動':'振動するには一度タップ'):
+  $('probeBox').hidden=!vibrate;
+  $('probe').disabled=playing||(busy&&probePhase!=='waiting');
+  $('state').textContent=probePhase==='waiting'?'振動チェック中':waiting?(pointer!==null?'初回は指を離すと開始':'振動するには一度タップ'):
     preparing?'振動を準備中…':playing?(recording?'録音を再生中':latched?'連続再生中':'ゴロゴロ…'):'待機中';
-  $('pulse').textContent=busy?(waiting||preparing?'準備中…':'テスト中…'):'振動テスト';
+  $('pulse').textContent=busy&&probePhase==='idle'?(waiting||preparing?'準備中…':'テスト中…'):'振動テスト';
 }
 function status(){
   cat.classList.toggle('playing',playing);
   vibStatus();
   $('hint').innerHTML=playing?(pointer!==null?'ごろごろ、すりすり…':'もなかのゴロゴロ'):'<svg><use href="#i-hand"/></svg>もなかをなでてみて';
+  if(!playing&&enabled&&navigator.userActivation?.hasBeenActive===false){
+    $('hint').textContent='まずはタップしてから、なでてね';
+  }
   $('play').querySelector('use').setAttribute('href',latched?'#i-stop':'#i-play');
   $('play').querySelector('span').textContent=latched?'停止':'連続再生';
   $('pulse').disabled=!vibrate||playing||busy;
@@ -194,7 +200,7 @@ function buzz(pattern,retry){
     if(retryIndex){retryIndex=0;vibStatus()}
     return true;
   }
-  const remaining=startupEnd-performance.now();
+  const remaining=Math.max(startupEnd-performance.now(),retryIndex===0?retryDelays[0]:0);
   if(result===false&&!acceptedOnce&&remaining>0&&retryIndex<retryDelays.length){
     // Recompute the pattern from the audio clock, never replay missed beats.
     const delay=Math.min(retryDelays[retryIndex++],Math.ceil(remaining));
@@ -205,7 +211,56 @@ function buzz(pattern,retry){
   clearVib();vibFailed=true;notice(vibFailure);
   return false;
 }
+// Diagnostic only: identical single pulses, no retries and no audio scheduling.
+// B deliberately needs no second gesture. Never infer motor activity from true.
+function probePulse(label){
+  const since=((performance.now()-launched)/1000).toFixed(2);
+  let response='エラー';
+  try{
+    const ok=navigator.vibrate(200);
+    if(ok)motorRequested=true;
+    response=ok?'受付':'未受付';
+  }catch{}
+  probeLog.push(label+'　起動後 '+since+'秒 ・ '+response);
+  $('probeReadout').hidden=false;
+  $('probeReadout').textContent=probeLog.join('\n');
+}
+function showProbe(phase,button,help){
+  probePhase=phase;
+  $('probe').textContent=button;
+  $('probeHelp').textContent=help;
+  status();
+}
+$('probe').onclick=()=>{
+  if(playing||!vibrate||document.hidden)return;
+  if(probePhase==='waiting'){clearVib();return}
+  if(busy)return;
+  notice('');
+  const repeat=probePhase==='repeat';
+  clearVib();
+  busy=true;showValues();
+  if(repeat){
+    probePulse('C　再タップ');
+    showProbe('finishing','再チェック','受付はブラウザの応答です。実際に振動したのはどれですか？');
+    testEnd=setTimeout(clearVib,240);
+    return;
+  }
+  probeLog=[];
+  probePulse('A　すぐ');
+  showProbe('waiting','中止','Bは3秒後。画面に触れずにお待ちください。');
+  vibTimer=setTimeout(()=>{
+    if(document.hidden||probePhase!=='waiting'){clearVib();return}
+    probePulse('B　自動');
+    showProbe('repeat','もう一度試す','Bまで完了。押すとCを試せます。');
+    testEnd=setTimeout(()=>{busy=false;motorRequested=false;status()},240);
+  },3000);
+};
 function clearVib(){
+  if(probePhase==='finishing')probePhase='idle';
+  if(probePhase==='waiting'||probePhase==='repeat'){
+    if(probePhase==='waiting')$('probeReadout').textContent+='\n中止しました。';
+    showProbe('idle','再チェック','1回押すと、すぐと3秒後に振動を試します。');
+  }
   clearTimeout(vibTimer);vibTimer=null;clearTimeout(testEnd);
   pendingVib=null;retryIndex=0;
   if(motorRequested){
@@ -224,17 +279,22 @@ function scheduleVib(){
   clearVib();
   if(!playing||!enabled)return;
   const hz=num('freq'), step=1000/hz, auto=voice?.automatic;
-  const count=auto?18:Math.round(hz*1.2);
+  const normalCount=auto?18:Math.round(hz*1.2);
+  let shortBatches=2;
   const timeAt=auto?Purr.monakaTime:n=>n*step;
   const next=(n)=>{
     if(!playing||!enabled||document.hidden)return;
     const start=outputTime()+num('offset'),now=performance.now();
     const elapsed=now-start-6;
     n=Math.max(n,auto?Purr.monakaNext(elapsed):Math.ceil(elapsed/step));
+    // Split, don't duplicate, the first ~0.5 s. A short stroke previously
+    // stopped before the second call. Keep every boundary on the pulse grid.
+    const count=shortBatches>0?(auto?5:Math.round(hz*.24)):normalCount;
     const pat=auto?Purr.monakaPattern(mode,$('sync').checked,n,count):
       Purr.pattern(hz,mode,breath,$('sync').checked,n,count);
     vibTimer=setTimeout(()=>{
       if(!playing||!enabled||document.hidden||!buzz(pat,()=>next(n)))return;
+      if(shortBatches>0)shortBatches--;
       vibTimer=setTimeout(()=>next(n+count),timeAt(n+count)-timeAt(n)-65);
     },Math.max(0,start+timeAt(n)-now));
   };
@@ -246,10 +306,10 @@ function audioError(){
   if(missing)modelBytes=preload();
   notice(missing?'もなかの音を読み込めませんでした。通信を確認して再生し直すか、手動調整を選んでください。':'音声を開始できませんでした。Chromeで開き直してください。');
 }
-async function begin(){
+async function begin(newStroke=false){
   clearTimeout(tail);
   if(playing){
-    if(enabled&&vibFailed)scheduleVib();
+    if(enabled&&(vibFailed||(newStroke&&!latched)))scheduleVib();
     status();return;
   }
   const token=++serial;
@@ -283,11 +343,11 @@ function updateVoice(){
   },70);
 }
 $('play').onclick=()=>{if(latched){stop();return}latched=true;begin()};
-$('vib').onclick=()=>{enabled=!enabled;showValues();save();scheduleVib()};
+$('vib').onclick=()=>{enabled=!enabled;showValues();save();scheduleVib();status()};
 $('pulse').onclick=()=>{
   if(playing||busy||!vibrate||document.hidden)return;
   notice('');clearVib();
-  busy=true;showValues();
+  busy=true;showValues();vibStatus();
   const test=()=>{
     if(!busy||playing||document.hidden)return;
     const pattern=useModel()?Purr.monakaPattern(mode,$('sync').checked):
@@ -343,7 +403,7 @@ function heart(e){
 }
 cat.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return;
-  pointer=e.pointerId;cat.setPointerCapture(pointer);heart(e);vibStatus();begin();
+  pointer=e.pointerId;cat.setPointerCapture(pointer);heart(e);vibStatus();begin(true);
 };
 cat.onpointermove=e=>{if(e.pointerId===pointer)heart(e)};
 cat.onpointerup=cat.onlostpointercapture=e=>{
@@ -408,7 +468,7 @@ $('install').onclick=async()=>{if(pendingInstall){await pendingInstall.prompt();
 if('serviceWorker' in navigator){
   const current=navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(current)location.reload()});
-  navigator.serviceWorker.register('./sw.js?v=0.1.6',{scope:'./',updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=0.1.7',{scope:'./',updateViaCache:'none'})
     .then(()=>navigator.serviceWorker.ready)
     .then(()=>$('offline').textContent='オフライン再生の準備ができました。')
     .catch(()=>$('offline').textContent='オフラインの準備ができませんでした。オンラインでお試しください。');

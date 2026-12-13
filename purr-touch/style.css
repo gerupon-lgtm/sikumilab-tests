@@ -128,3 +128,9 @@ footer{margin:10px 4px 0}
 @media(prefers-reduced-motion:reduce){#rhythm[data-side] .bar i{display:none}}
 @media(max-width:740px){.models.tones button{min-height:39px}.cycle{margin-top:7px}.cycle span{padding:4px 0}}
 @media(max-width:365px){#rhythm .line span{font-size:12px}.models.tones button{font-size:14px}}
+
+#probeBox{border:1px solid #dce9e2;border-radius:13px;padding:4px 9px;background:#f8fbf9;font-size:13px;color:var(--sub)}
+.probeRow{display:flex;align-items:center;gap:10px;line-height:1.45}
+#probe{flex:none;font-size:14px;color:var(--green);text-decoration:underline;text-underline-offset:4px}
+#probeReadout{padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:pre-line;color:var(--ink);line-height:1.65}
+@media(max-width:365px){.probeRow{gap:7px}#probe{font-size:13px}#probeBox{font-size:12px}}

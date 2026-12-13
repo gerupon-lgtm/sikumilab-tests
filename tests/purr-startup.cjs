@@ -75,7 +75,33 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
   assert.equal(first.requests().length,1);
   assert(first.requests()[0].ok);
   await first.tick(4000);
-  assert.equal(first.requests().length,1,'The tail must stop after 850 ms');
+  assert.equal(first.requests().length,3,'Send short segments even when the first request returned true');
+  assert(first.requests().every(c=>c.at<550+850));
+  assert.equal(first.calls.at(-1).pattern,0);
+  assert.equal(first.calls.at(-1).at,550+850);
+  const second=page();
+  second.down();await second.tick(125);second.up();await second.tick(100);
+  second.down();await second.tick(75);
+  assert.equal(second.requests().length,2,'A second stroke during the tail must not be ignored');
+  second.up();await second.tick(1000);assert.equal(second.calls.at(-1).pattern,0);
+  const delayed=page({active:true,readyAt:5120});
+  await delayed.tick(5000);delayed.el('play').onclick();await delayed.tick(330);
+  assert.deepEqual(delayed.requests().map(c=>c.ok),[false,true]);
+  for(const automatic of [false,true]){
+    const seq=page({active:true,automatic});
+    seq.el('play').onclick();await seq.tick(760);
+    const list=seq.requests();
+    assert.equal(list.length,3);
+    let n=0;
+    for(const req of list){
+      const at=automatic?Purr.monakaTime(n):1000*n/23;
+      assert(Math.abs(req.at-18-at)<.01);
+      n+=(req.pattern.length+1)/2;
+    }
+    const combined=list.flatMap(req=>req.pattern.filter((_,i)=>i%2===0));
+    const expected=automatic?Purr.monakaPattern(2,true,0,n):Purr.pattern(23,2,Purr.render(23,1.8,1,'deep').actual,true,0,n);
+    assert.deepEqual(combined,expected.filter((_,i)=>i%2===0));
+  }
   const long=page();long.down();await long.tick(4200);
   assert.equal(long.calls.length,0);
   assert(long.el('state').textContent.includes('指を離す'));
@@ -86,7 +112,7 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
   warm.el('play').onclick();await warm.tick(100);
   assert.equal(warm.requests().length,1,'Ready devices have no startup delay');
   await warm.tick(3550);
-  assert.equal(warm.requests().length,3);
+  assert.equal(warm.requests().length,5);
   for(const automatic of [false,true]){
     const cold=page({active:true,readyAt:3000,automatic});
     cold.el('play').onclick();await cold.tick(2900);
@@ -94,7 +120,7 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
     assert(cold.el('state').textContent.includes('準備中'));
     await cold.tick(700);
     const accepted=cold.requests().filter(c=>c.ok);
-    assert.equal(accepted.length,1,'Recover without a second play press');
+    assert(accepted.length>=1,'Recover without a second play press');
     assert.equal(cold.notice(),'');
     const t=accepted[0].at-18;
     const phase=automatic?Purr.monakaTime(Purr.monakaNext(t-.001)):Math.round(t*23/1000)*1000/23;
@@ -123,7 +149,25 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
   await denied.tick(6000);assert.equal(denied.requests().length,limit);
   const blocked=page({active:true,fail:true});blocked.el('pulse').onclick();await blocked.tick(5000);
   assert.equal(blocked.requests().length,1);assert(blocked.notice().includes('振動'));
+  const probe=page({active:true,readyAt:3000});
+  probe.el('probe').onclick();
+  assert.equal(probe.el('probe').textContent,'中止');
+  await probe.tick(2999);assert.equal(probe.requests().length,1);
+  await probe.tick(250);
+  assert.equal(probe.el('pulse').disabled,false);
+  assert.equal(probe.el('probe').textContent,'もう一度試す');
+  assert.equal(probe.el('probe').disabled,false);
+  assert.equal(probe.requests().length,2);
+  probe.el('probe').onclick();await probe.tick(5000);
+  assert.deepEqual(probe.requests().map(c=>[c.at,c.pattern,c.ok]),[[0,200,false],[3000,200,true],[3249,200,true]]);
+  assert.match(probe.el('probeReadout').textContent,/A.*未受付\nB.*受付\nC.*受付/);
+  for(const cancel of [p=>p.el('probe').onclick(),p=>p.el('vib').onclick(),p=>p.hide(),p=>p.emit('pagehide'),p=>p.el('play').onclick()]){
+    const test=page({active:true});test.el('probe').onclick();await test.tick(140);
+    cancel(test);await test.tick(4000);
+    assert.equal(test.requests().filter(c=>c.pattern===200).length,1);
+    assert.equal(test.calls[1].pattern,0);
+  }
   const unsupported=page({api:false});unsupported.down();await unsupported.tick(300);
-  assert(unsupported.el('vib').disabled);assert.equal(unsupported.notice(),'');
+  assert(unsupported.el('probeBox').hidden);assert(unsupported.el('vib').disabled);assert.equal(unsupported.notice(),'');
   console.log('PASS first touch / immediate start / 3 s recovery / audio sync / cancellation / test / persistent failure');
 })().catch(e=>{console.error(e);process.exitCode=1});
