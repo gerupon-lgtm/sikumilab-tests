@@ -95,6 +95,38 @@ const Purr = (() => {
     // Android implementations can drop the last pause.
     return periods.slice(0,-1);
   }
-  return {render,pattern,air};
+  // Cycle boundaries integrated from the frequency trajectory used for
+  // the approved synthesis. Absolute loop times avoid rounding drift.
+  const monakaMs=4800;
+  const markers=[
+    0,43,87,131,176,220,264,308,352,396,441,485,530,574,619,
+    663,708,752,797,841,885,927,970,1012,1055,1097,1140,1182,1225,1267,
+    1309,1352,1394,1437,1480,1523,1566,1608,1652,1697,1742,1786,1830,1875,1919,
+    1963,2008,2053,2098,2143,2188,2232,2277,2322,2366,2409,2451,2494,2537,2579,
+    2621,2664,2706,2749,2791,2833,2876,2918,2960,3002,3045,3087,3130,3173,3216,
+    3260,3304,3348,3393,3437,3481,3526,3571,3615,3660,3705,3750,3795,3840,3885,
+    3928,3971,4013,4056,4099,4141,4184,4226,4269,4312,4354,4397,4439,4482,4524,
+    4566,4608,4651,4693,4736
+  ];
+  function monakaTime(index){
+    return Math.floor(index/markers.length)*monakaMs+markers[index%markers.length];
+  }
+  function monakaNext(ms){
+    const elapsed=Math.max(0,ms), lap=Math.floor(elapsed/monakaMs);
+    const i=markers.findIndex(t=>t>=elapsed-lap*monakaMs);
+    return lap*markers.length+(i<0?markers.length:i);
+  }
+  function monakaPattern(mode,follow,first=0,count=23){
+    const pattern=[];
+    for(let n=first;n<first+count;n++){
+      const t=monakaTime(n), total=monakaTime(n+1)-t;
+      const depth=follow ? .32+.68*air(t/1000,1.6) : 1;
+      // The final gap includes the residual fraction of a cycle in the fade.
+      const on=Math.round(Math.min(45,total)*[.25,.5,.75][mode]*depth);
+      pattern.push(on,total-on);
+    }
+    return pattern.slice(0,-1);
+  }
+  return {render,pattern,air,monakaTime,monakaNext,monakaPattern,monakaMs};
 })();
 if(typeof module!=='undefined') module.exports=Purr;

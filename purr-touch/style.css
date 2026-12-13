@@ -117,3 +117,16 @@ footer{margin:10px 4px 0}
 @media(max-width:920px){.toneRow{gap:10px}.console{gap:11px}}
 @media(max-width:740px){.tones button,.quick button{min-height:38px}.visual{height:clamp(212px,35svh,410px)}.console{gap:10px}.quick{margin-bottom:6px}}
 @media(max-width:365px){.toneRow{gap:6px}.tones button{font-size:13px}}
+
+.models.tones{flex:none}
+.models.tones button{flex:1;font-size:15px;min-height:43px}
+#rhythm .line span{margin-left:auto;color:var(--sub);font-size:13px;font-weight:500}
+.cycle{display:flex;gap:8px;margin:12px 0 8px}
+.cycle span{flex:1;padding:7px 0;text-align:center;border-radius:10px;color:var(--green);background:#edf5f0;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
+#rhythm[data-side="0"] .cycle span:first-child,#rhythm[data-side="1"] .cycle span:last-child{background:#ccebdc;color:#094e44}
+.bar{height:5px;position:relative;background:#e4ebe6;border-radius:5px;margin:5px 0}
+.bar i{position:absolute;top:-3px;height:11px;width:11px;left:calc(var(--phase,0) * (100% - 11px));background:var(--green);border-radius:50%;display:none}
+#rhythm[data-side] .bar i{display:block}
+@media(prefers-reduced-motion:reduce){#rhythm[data-side] .bar i{display:none}}
+@media(max-width:740px){.models.tones button{min-height:39px}.cycle{margin-top:7px}.cycle span{padding:4px 0}}
+@media(max-width:365px){#rhythm .line span{font-size:12px}.models.tones button{font-size:14px}}

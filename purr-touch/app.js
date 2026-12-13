@@ -2,6 +2,24 @@
 const $=id=>document.getElementById(id), cat=$('cat'), ctx2=$('meter').getContext('2d');
 const params=['vol','freq','harm','breath','offset'];
 const pref='purr-touch/v1';
+let model=true,modelBuffer,modelBytes;
+const useModel=()=>model&&!recording;
+// Fetch before the first interaction, but resume AudioContext in the tap handler.
+function preload(){
+  return fetch('./monaka.wav?v=0.1.3').then(r=>{
+    if(!r.ok)throw Error('model');
+    return r.arrayBuffer();
+  }).catch(()=>null);
+}
+modelBytes=preload();
+async function loadModel(){
+  if(modelBuffer)return;
+  const bytes=await modelBytes;
+  if(!bytes)throw Error('model');
+  const buffer=await ac.decodeAudioData(bytes.slice(0));
+  if(Math.abs(buffer.duration-Purr.monakaMs/1000)>.001)throw Error('model');
+  modelBuffer=buffer;
+}
 let tone='deep',mode=1,vibrate='vibrate' in navigator, enabled=vibrate, recording=false, localBuffer=null;
 let ac,master,analyser,voice,cache,epoch=0,breath=1.8,playing=false,latched=false;
 let pointer=null,lastHeart=-Infinity, tail, vibTimer, refresh, testEnd, busy=false, serial=0, loopId, pendingInstall;
@@ -12,6 +30,7 @@ function load(){
   try{
     let data=JSON.parse(localStorage.getItem(pref));
     if(data){
+      model=data.model!==false;
       params.forEach(id=>{ if(Number.isFinite(data[id]))$(id).value=data[id]; });
       if(['deep','soft','original'].includes(data.tone))tone=data.tone;
       if([0,1,2].includes(data.mode))mode=data.mode;
@@ -21,11 +40,19 @@ function load(){
   }catch{}
 }
 function save(){
-  const obj={tone,mode,enabled,follow:$('sync').checked};
+  const obj={model,tone,mode,enabled,follow:$('sync').checked};
   for(const id of params)obj[id]=num(id);
   try{localStorage.setItem(pref,JSON.stringify(obj))}catch{}
 }
 function showValues(){
+  const automatic=useModel();
+  $('manual').setAttribute('aria-pressed',!model&&!recording);
+  $('monaka').setAttribute('aria-pressed',automatic);
+  $('manualTones').hidden=model||recording;
+  $('manualFreq').hidden=automatic;
+  $('manualDetail').hidden=automatic;
+  $('rhythm').hidden=!automatic;
+  if(!automatic)delete $('rhythm').dataset.side;
   params.forEach((id,i)=>{
     const el=$(id),n=num(id);
     el.style.setProperty('--pos',((n-el.min)/(el.max-el.min))*100+'%');
@@ -39,13 +66,13 @@ function showValues(){
   const step=1000/num('freq');
   document.querySelectorAll('[data-mode]').forEach((b,i)=>{
     b.setAttribute('aria-pressed',mode===i);
-    b.querySelector('small').textContent=Math.round(step*(i+1)/4)+' ms';
+    b.querySelector('small').textContent=automatic?['約11 ms','約22 ms','約33 ms'][i]:Math.round(step*(i+1)/4)+' ms';
   });
   $('vib').setAttribute('aria-checked',enabled);
   $('vib').disabled=!vibrate;
   $('pulse').disabled=!vibrate||playing||busy;
   const len=Math.round(step*(mode+1)/4);
-  $('info').textContent=!vibrate?unsupported:((1000%num('freq')?'約':'')+Math.round(step)+' ms 周期 ・ 振動 '+len+' ms ＋ 休止 '+(Math.round(step)-len)+' ms'+($('sync').checked?'（最大時）':''));
+  $('info').textContent=!vibrate?unsupported:automatic?'合成音に合わせて約43〜45 ms周期で振動':((1000%num('freq')?'約':'')+Math.round(step)+' ms 周期 ・ 振動 '+len+' ms ＋ 休止 '+(Math.round(step)-len)+' ms'+($('sync').checked?'（最大時）':''));
   $('synth').setAttribute('aria-pressed',!recording);
   $('real').setAttribute('aria-pressed',recording);
   $('fileHint').hidden=!recording;
@@ -76,7 +103,11 @@ function fade(v,t,d){
 }
 function startVoice(){
   const src=ac.createBufferSource(),gain=ac.createGain();
-  if(recording){
+  const automatic=useModel();
+  if(automatic){
+    src.buffer=modelBuffer;
+    breath=1.6;
+  }else if(recording){
     src.buffer=localBuffer;
     breath=num('breath');
   }else{
@@ -92,7 +123,7 @@ function startVoice(){
   src.loop=true;
   src.connect(gain).connect(master);
   const now=ac.currentTime;
-  const switching=voice && voice.freq===num('freq') && voice.breath===breath && !recording && !voice.recording;
+  const switching=voice && !automatic && !voice.automatic && voice.freq===num('freq') && voice.breath===breath && !recording && !voice.recording;
   if(switching){
     // Keep the current pulse and breathing phase while auditioning a different tone.
     const at=Math.max(now+.012,epoch);
@@ -101,13 +132,13 @@ function startVoice(){
     gain.gain.setValueAtTime(0,at);
     gain.gain.setTargetAtTime(1,at,.022);
     src.start(at,offset);
-    voice={src,gain,recording,freq:num('freq'),breath};
+    voice={src,gain,automatic,recording,freq:num('freq'),breath};
     return;
   }
   if(voice)fade(voice,now,.018);
   epoch=now+.018+Math.max(0,-num('offset')/1000);
   gain.gain.setValueAtTime(0,epoch);gain.gain.linearRampToValueAtTime(1,epoch+.075);
-  src.start(epoch);voice={src,gain,recording,freq:num('freq'),breath};
+  src.start(epoch);voice={src,gain,automatic,recording,freq:num('freq'),breath};
   scheduleVib();
 }
 function buzz(arg){
@@ -129,18 +160,28 @@ function outputTime(){
 function scheduleVib(){
   clearVib();
   if(!playing||!enabled)return;
-  const hz=num('freq'), step=1000/hz, count=Math.round(hz*1.2);
+  const hz=num('freq'), step=1000/hz, auto=voice?.automatic;
+  const count=auto?18:Math.round(hz*1.2);
+  const timeAt=auto?Purr.monakaTime:n=>n*step;
   const next=(n)=>{
     if(!playing||!enabled||document.hidden)return;
     const start=outputTime()+num('offset'),now=performance.now();
-    n=Math.max(n,Math.ceil((now-start-6)/step));
-    const pat=Purr.pattern(hz,mode,breath,$('sync').checked,n,count);
+    const elapsed=now-start-6;
+    n=Math.max(n,auto?Purr.monakaNext(elapsed):Math.ceil(elapsed/step));
+    const pat=auto?Purr.monakaPattern(mode,$('sync').checked,n,count):
+      Purr.pattern(hz,mode,breath,$('sync').checked,n,count);
     vibTimer=setTimeout(()=>{
       if(!playing||!enabled||document.hidden||!buzz(pat))return;
-      vibTimer=setTimeout(()=>next(n+count),count*step-65);
-    },Math.max(0,start+n*step-now));
+      vibTimer=setTimeout(()=>next(n+count),timeAt(n+count)-timeAt(n)-65);
+    },Math.max(0,start+timeAt(n)-now));
   };
   next(0);
+}
+function audioError(){
+  const missing=useModel()&&!modelBuffer;
+  stop();
+  if(missing)modelBytes=preload();
+  notice(missing?'もなかの音を読み込めませんでした。通信を確認して再生し直すか、手動調整を選んでください。':'音声を開始できませんでした。Chromeで開き直してください。');
 }
 async function begin(){
   clearTimeout(tail);
@@ -150,25 +191,36 @@ async function begin(){
   try{
     await audio().resume();
     if(token!==serial||document.hidden)return;
+    if(useModel())await loadModel();
+    if(token!==serial||document.hidden)return;
     playing=true;startVoice();status();draw();
-  }catch(e){stop();notice('音声を開始できませんでした。Chromeで開き直してください。');}
+  }catch(e){if(token===serial)audioError();}
 }
 function stop(){
   serial++;clearTimeout(refresh);clearTimeout(tail);
   playing=latched=false;pointer=null;clearVib();
   if(voice){fade(voice,ac.currentTime,.028);voice=null}
+  delete $('rhythm').dataset.side;
   status();cancelAnimationFrame(loopId);draw();
 }
 function updateVoice(){
   clearTimeout(refresh);
-  if(playing)refresh=setTimeout(()=>{if(playing)startVoice()},85);
+  if(!playing)return;
+  const token=++serial;
+  refresh=setTimeout(async()=>{
+    try{
+      if(useModel())await loadModel();
+      if(token!==serial||!playing)return;
+      startVoice();status();
+    }catch(e){if(token===serial)audioError()}
+  },70);
 }
 $('play').onclick=()=>{if(latched){stop();return}latched=true;begin()};
 $('vib').onclick=()=>{enabled=!enabled;showValues();save();scheduleVib()};
 $('pulse').onclick=()=>{
   if(playing||!vibrate)return;
   notice('');clearVib();
-  busy=buzz(Purr.pattern(num('freq'),mode,num('breath'),$('sync').checked,0,Math.floor(num('freq'))));
+  busy=buzz(useModel()?Purr.monakaPattern(mode,$('sync').checked):Purr.pattern(num('freq'),mode,num('breath'),$('sync').checked,0,Math.floor(num('freq'))));
   if(busy){
     $('pulse').textContent='テスト中…';showValues();
     testEnd=setTimeout(clearVib,1010);
@@ -177,6 +229,11 @@ $('pulse').onclick=()=>{
 document.querySelectorAll('[data-mode]').forEach((b,i)=>b.onclick=()=>{
   mode=i;showValues();save();scheduleVib();
 });
+for(const key of ['monaka','manual'])$(key).onclick=()=>{
+  if(!recording&&model===(key==='monaka'))return;
+  model=key==='monaka';recording=false;notice('');
+  clearVib();showValues();save();updateVoice();
+};
 document.querySelectorAll('[data-tone]').forEach(b=>b.onclick=()=>{
   if(tone===b.dataset.tone||recording)return;
   tone=b.dataset.tone;showValues();save();updateVoice();
@@ -197,7 +254,7 @@ params.forEach(id=>{
 });
 $('reset').onclick=()=>{
   params.forEach(id=>$(id).value=$(id).defaultValue);
-  tone='deep';enabled=vibrate;mode=1;$('sync').checked=false;recording=false;
+  model=true;tone='deep';enabled=vibrate;mode=1;$('sync').checked=false;recording=false;
   clearVib();notice('');showValues();save();
   if(master)master.gain.setTargetAtTime(.5,ac.currentTime,.02);
   updateVoice();
@@ -232,6 +289,13 @@ const samples=new Float32Array(1024);
 function draw(){
   ctx2.clearRect(0,0,560,70);
   if(playing)analyser.getFloatTimeDomainData(samples);
+  if(playing&&voice?.automatic&&useModel()){
+    const phase=Math.max(0,performance.now()-outputTime())%1600/1600;
+    const rhythm=$('rhythm');
+    rhythm.style.setProperty('--phase',phase);
+    const side=phase<.5?'0':'1';
+    if(rhythm.dataset.side!==side)rhythm.dataset.side=side;
+  }
   ctx2.strokeStyle='#fff';ctx2.lineWidth=6;ctx2.lineCap='round';
   ctx2.beginPath();
   for(let i=0;i<47;i++){
@@ -271,7 +335,7 @@ $('install').onclick=async()=>{if(pendingInstall){await pendingInstall.prompt();
 if('serviceWorker' in navigator){
   const current=navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(current)location.reload()});
-  navigator.serviceWorker.register('./sw.js?v=0.1.2',{scope:'./',updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=0.1.3',{scope:'./',updateViaCache:'none'})
     .then(()=>navigator.serviceWorker.ready)
     .then(()=>$('offline').textContent='オフライン再生の準備ができました。')
     .catch(()=>$('offline').textContent='オフラインの準備ができませんでした。オンラインでお試しください。');

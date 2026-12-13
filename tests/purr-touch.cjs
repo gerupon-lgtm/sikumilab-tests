@@ -39,6 +39,37 @@ const energy=tone=>{
   return sum/a.length;
 };
 assert(energy('deep')<energy('soft') && energy('soft')<energy('original'));
+const {monakaTime,monakaNext,monakaPattern,monakaMs}=require(dir+'/engine.js');
+const wav=fs.readFileSync(dir+'/monaka.wav');
+assert.equal(wav.toString('ascii',0,4),'RIFF');
+assert.equal(wav.readUInt32LE(24),24000);
+assert.equal(wav.readUInt16LE(22),1);
+assert.equal(wav.readUInt16LE(34),16);
+assert.equal(wav.readUInt32LE(40),monakaMs*48);
+assert.equal(wav.length,monakaMs*48+44);
+// Hash only the reviewed resynthesis, never the reference recording.
+assert.equal(require('node:crypto').createHash('sha256').update(wav.subarray(44)).digest('hex'),
+  'e24efe3e89ce87daaf6acb3fc137efbe57e8287a35ad7a772efd2c7753169a7c');
+assert.equal(monakaTime(110),4800);
+assert.equal(monakaTime(110*750),3600000);
+for(let n=0;n<330;n++){
+  const t=monakaTime(n);
+  assert.equal(monakaNext(t),n);
+  assert.equal(monakaNext(t+.1),n+1);
+  assert.equal(monakaTime(n+110)-t,4800);
+  for(let mode=0;mode<3;mode++)for(const follow of [true,false]){
+    const p=monakaPattern(mode,follow,n,18);
+    assert(p.length===35&&p.every(v=>Number.isInteger(v)&&v>0));
+    for(let i=0;i<17;i++){
+      assert.equal(p[2*i]+p[2*i+1],monakaTime(n+i+1)-monakaTime(n+i));
+    }
+  }
+}
+for(let j=0;j<6;j++){
+  const first=monakaNext(j*800+70),last=monakaNext(j*800+720);
+  const hz=(last-first)*1000/(monakaTime(last)-monakaTime(first));
+  assert(Math.abs(hz-(j%2?23.5:22.4))<.35);
+}
 const text=f=>fs.readFileSync(dir+'/'+f,'utf8');
 const version=text('sw.js').match(/version='([\d.]+)'/)[1];
 assert(text('index.html').includes('v'+version));
@@ -51,4 +82,4 @@ for(const file of ['index.html','app.js','manifest.webmanifest'])for(const m of 
   assert(fs.existsSync(dir+'/'+m[1]));
   if(m[1]!=='sw.js')assert(text('sw.js').includes("'"+m[1]+"'"));
 }
-console.log('PASS',version,'10–35 Hz in 0.5 Hz steps / patterns / audio buffers / cache');
+console.log('PASS',version,'Monaka 4.8 s PCM / pulse grid / 10–35 Hz / cache');
