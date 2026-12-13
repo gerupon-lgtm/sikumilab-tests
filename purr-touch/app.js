@@ -1,0 +1,252 @@
+'use strict';
+const $=id=>document.getElementById(id), cat=$('cat'), ctx2=$('meter').getContext('2d');
+const params=['vol','freq','harm','breath','offset'];
+const pref='purr-touch/v1';
+let mode=1,vibrate='vibrate' in navigator, enabled=vibrate, recording=false, localBuffer=null;
+let ac,master,analyser,voice,cache,epoch=0,breath=1.8,playing=false,latched=false;
+let pointer=null,lastHeart=-Infinity, tail, vibTimer, refresh, testEnd, busy=false, serial=0, loopId, pendingInstall;
+const num=id=>Number($(id).value);
+const notice=s=>{ $('message').textContent=s;$('message').hidden=!s; };
+const unsupported='このブラウザは振動非対応です。音だけで試せます。';
+function load(){
+  try{
+    let data=JSON.parse(localStorage.getItem(pref));
+    if(data){
+      params.forEach(id=>{ if(Number.isFinite(data[id]))$(id).value=data[id]; });
+      if([0,1,2].includes(data.mode))mode=data.mode;
+      enabled=vibrate&&data.enabled!==false;
+      $('sync').checked=data.follow===true;
+    }
+  }catch{}
+}
+function save(){
+  const obj={mode,enabled,follow:$('sync').checked};
+  for(const id of params)obj[id]=num(id);
+  try{localStorage.setItem(pref,JSON.stringify(obj))}catch{}
+}
+function showValues(){
+  params.forEach((id,i)=>{
+    const el=$(id),n=num(id);
+    el.style.setProperty('--pos',((n-el.min)/(el.max-el.min))*100+'%');
+    $(id+'Out').innerHTML=(id==='offset'&&n>0?'+':'')+(id==='breath'?n.toFixed(1):n)+'<small>'+['%','Hz','%','秒','ms'][i]+'</small>';
+  });
+  const step=1000/num('freq');
+  document.querySelectorAll('[data-mode]').forEach((b,i)=>{
+    b.setAttribute('aria-pressed',mode===i);
+    b.querySelector('small').textContent=Math.round(step*(i+1)/4)+' ms';
+  });
+  $('vib').setAttribute('aria-checked',enabled);
+  $('vib').disabled=!vibrate;
+  $('pulse').disabled=!vibrate||playing||busy;
+  const len=Math.round(step*(mode+1)/4);
+  $('info').textContent=!vibrate?unsupported:((1000%num('freq')?'約':'')+Math.round(step)+' ms 周期 ・ 振動 '+len+' ms ＋ 休止 '+(Math.round(step)-len)+' ms'+($('sync').checked?'（最大時）':''));
+  $('synth').setAttribute('aria-pressed',!recording);
+  $('real').setAttribute('aria-pressed',recording);
+  $('fileHint').hidden=!recording;
+  $('harm').disabled=recording;
+}
+function status(){
+  cat.classList.toggle('playing',playing);
+  $('state').textContent=playing?(recording?'録音を再生中':latched?'連続再生中':'ゴロゴロ…'):'待機中';
+  $('hint').innerHTML=playing?(pointer!==null?'ごろごろ、すりすり…':'もなかのゴロゴロ'):'<svg><use href="#i-hand"/></svg>もなかをなでてみて';
+  $('play').querySelector('use').setAttribute('href',latched?'#i-stop':'#i-play');
+  $('play').querySelector('span').textContent=latched?'停止':'連続再生';
+  $('pulse').disabled=!vibrate||playing||busy;
+}
+function audio(){
+  if(!ac){
+    ac=new AudioContext({latencyHint:'interactive'});
+    master=ac.createGain();analyser=ac.createAnalyser();analyser.fftSize=1024;
+    master.gain.value=num('vol')/100;
+    master.connect(analyser).connect(ac.destination);
+  }
+  return ac;
+}
+function fade(v,t,d){
+  v.gain.gain.cancelScheduledValues(t);
+  v.gain.gain.setTargetAtTime(0,t,d);
+  v.src.stop(t+d*7+.02);
+}
+function startVoice(){
+  const src=ac.createBufferSource(),gain=ac.createGain();
+  if(recording){
+    src.buffer=localBuffer;
+    breath=num('breath');
+  }else{
+    const key=['freq','breath','harm'].map(num).join('/');
+    if(!cache||key!==cache.key){
+      const r=Purr.render(num('freq'),num('breath'),num('harm')/100);
+      let buffer=ac.createBuffer(1,r.samples.length,r.rate);
+      buffer.copyToChannel(r.samples,0);
+      cache={key,buffer,speed:r.speed,actual:r.actual};
+    }
+    breath=cache.actual;src.buffer=cache.buffer;src.playbackRate.value=cache.speed;
+  }
+  src.loop=true;
+  src.connect(gain).connect(master);
+  const now=ac.currentTime;
+  if(voice)fade(voice,now,.018);
+  epoch=now+.018+Math.max(0,-num('offset')/1000);
+  gain.gain.setValueAtTime(0,epoch);gain.gain.linearRampToValueAtTime(1,epoch+.075);
+  src.start(epoch);voice={src,gain};
+  scheduleVib();
+}
+function buzz(arg){
+  if(!vibrate)return false;
+  try{if(navigator.vibrate(arg))return true;}catch{}
+  if(arg)notice('振動の指示が拒否されました。Chromeで直接開き、端末の設定をご確認ください。');
+  return false;
+}
+function clearVib(){
+  clearTimeout(vibTimer);clearTimeout(testEnd);
+  if(vibrate)buzz(0);
+  busy=false;$('pulse').textContent='振動テスト';$('pulse').disabled=!vibrate||playing;
+}
+function outputTime(){
+  const ts=ac.getOutputTimestamp?.();
+  if(ts&&ts.performanceTime>0)return ts.performanceTime+(epoch-ts.contextTime)*1000;
+  return performance.now()+(epoch-ac.currentTime+(ac.outputLatency||0)+(ac.baseLatency||0))*1000;
+}
+function scheduleVib(){
+  clearVib();
+  if(!playing||!enabled)return;
+  const hz=num('freq'), step=1000/hz, count=Math.round(hz*1.2);
+  const next=(n)=>{
+    if(!playing||!enabled||document.hidden)return;
+    const start=outputTime()+num('offset'),now=performance.now();
+    n=Math.max(n,Math.ceil((now-start-6)/step));
+    const pat=Purr.pattern(hz,mode,breath,$('sync').checked,n,count);
+    vibTimer=setTimeout(()=>{
+      if(!playing||!enabled||document.hidden||!buzz(pat))return;
+      vibTimer=setTimeout(()=>next(n+count),count*step-65);
+    },Math.max(0,start+n*step-now));
+  };
+  next(0);
+}
+async function begin(){
+  clearTimeout(tail);
+  if(playing){status();return}
+  const token=++serial;
+  notice('');
+  try{
+    await audio().resume();
+    if(token!==serial||document.hidden)return;
+    playing=true;startVoice();status();draw();
+  }catch(e){stop();notice('音声を開始できませんでした。Chromeで開き直してください。');}
+}
+function stop(){
+  serial++;clearTimeout(refresh);clearTimeout(tail);
+  playing=latched=false;pointer=null;clearVib();
+  if(voice){fade(voice,ac.currentTime,.028);voice=null}
+  status();cancelAnimationFrame(loopId);draw();
+}
+function updateVoice(){
+  clearTimeout(refresh);
+  if(playing)refresh=setTimeout(()=>{if(playing)startVoice()},85);
+}
+$('play').onclick=()=>{if(latched){stop();return}latched=true;begin()};
+$('vib').onclick=()=>{enabled=!enabled;showValues();save();scheduleVib()};
+$('pulse').onclick=()=>{
+  if(playing||!vibrate)return;
+  notice('');clearVib();
+  busy=buzz(Purr.pattern(num('freq'),mode,num('breath'),$('sync').checked,0,num('freq')));
+  if(busy){
+    $('pulse').textContent='テスト中…';showValues();
+    testEnd=setTimeout(clearVib,1010);
+  }
+};
+document.querySelectorAll('[data-mode]').forEach((b,i)=>b.onclick=()=>{
+  mode=i;showValues();save();scheduleVib();
+});
+$('sync').onchange=()=>{showValues();save();scheduleVib()};
+params.forEach(id=>{
+  $(id).oninput=()=>{
+    showValues();
+    if(id==='vol'){if(master)master.gain.setTargetAtTime(num(id)/100,ac.currentTime,.02)}
+    else if(id==='offset')scheduleVib();
+    else updateVoice();
+  };
+  $(id).onchange=save;
+});
+$('reset').onclick=()=>{
+  params.forEach(id=>$(id).value=$(id).defaultValue);
+  enabled=vibrate;mode=1;$('sync').checked=false;recording=false;
+  clearVib();notice('');showValues();save();
+  if(master)master.gain.setTargetAtTime(.5,ac.currentTime,.02);
+  updateVoice();
+};
+function heart(e){
+  const now=performance.now();
+  if(now-lastHeart<175)return;
+  lastHeart=now;
+  const rect=cat.getBoundingClientRect(),el=document.createElement('span');
+  el.className='hearts';el.textContent='♥';el.setAttribute('aria-hidden','true');
+  el.style.left=(e.clientX-rect.left)+'px';el.style.top=(e.clientY-rect.top)+'px';
+  cat.append(el);setTimeout(()=>el.remove(),900);
+}
+cat.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  pointer=e.pointerId;cat.setPointerCapture(pointer);heart(e);begin();
+};
+cat.onpointermove=e=>{if(e.pointerId===pointer)heart(e)};
+cat.onpointerup=cat.onlostpointercapture=e=>{
+  if(e.pointerId!==pointer)return;
+  pointer=null;status();
+  // On first touch some Android browsers unlock audio only on release.
+  if(!playing&&ac?.state==='suspended')begin();
+  if(!latched)tail=setTimeout(stop,850);
+};
+cat.onpointercancel=e=>{if(e.pointerId===pointer){pointer=null;if(!latched)stop();else status()}};
+cat.oncontextmenu=e=>e.preventDefault();
+cat.onclick=e=>{if(e.detail===0)$('play').click()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+window.addEventListener('pagehide',stop);
+const samples=new Float32Array(1024);
+function draw(){
+  ctx2.clearRect(0,0,560,70);
+  if(playing)analyser.getFloatTimeDomainData(samples);
+  ctx2.strokeStyle='#fff';ctx2.lineWidth=6;ctx2.lineCap='round';
+  ctx2.beginPath();
+  for(let i=0;i<47;i++){
+    let h=1.5;
+    if(playing){
+      let peak=0;for(let j=0;j<21;j++)peak=Math.max(peak,Math.abs(samples[21*i+j]));
+      h+=Math.min(29,peak*65);
+    }else h+=Math.pow(Math.sin(i*1.24),2)*(.1+Math.pow(Math.sin(i*.29+1.1),2))*Math.sin(Math.PI*i/46)*17;
+    ctx2.moveTo(i*12+4,35-h);ctx2.lineTo(i*12+4,35+h);
+  }
+  ctx2.stroke();if(playing)loopId=requestAnimationFrame(draw);
+}
+$('options').onclick=()=>{
+  const ex=$('extra');ex.hidden=!ex.hidden;$('options').setAttribute('aria-expanded',!ex.hidden);
+  if(!ex.hidden)$('options').scrollIntoView({block:'nearest'});
+};
+$('help').onclick=()=>{stop();$('guide').showModal()};
+$('close').onclick=()=>$('guide').close();
+$('guide').onclick=e=>{if(e.target===$('guide')&&e.clientX<$('guide').getBoundingClientRect().left)$('guide').close()};
+let loadIndex=0;
+$('file').onchange=async()=>{
+  const file=$('file').files[0];if(!file)return;
+  const id=++loadIndex;
+  $('file').value='';
+  if(file.size>24*1024*1024){$('filename').textContent='24 MB以下の録音を選んでください。';return}
+  $('filename').textContent='読み込み中…';
+  try{
+    const buf=await audio().decodeAudioData(await file.arrayBuffer());
+    if(id!==loadIndex)return;
+    localBuffer=buf;$('filename').textContent=file.name;$('sources').hidden=false;
+    recording=true;showValues();updateVoice();
+  }catch{if(id===loadIndex)$('filename').textContent='この音声を読めません。WAVやMP3をお試しください。'}
+};
+for(const key of ['synth','real'])$(key).onclick=()=>{recording=key==='real';showValues();updateVoice()};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pendingInstall=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(pendingInstall){await pendingInstall.prompt();pendingInstall=null;$('install').hidden=true}};
+if('serviceWorker' in navigator){
+  const current=navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(current)location.reload()});
+  navigator.serviceWorker.register('./sw.js?v=0.1.1',{scope:'./',updateViaCache:'none'})
+    .then(()=>navigator.serviceWorker.ready)
+    .then(()=>$('offline').textContent='オフライン再生の準備ができました。')
+    .catch(()=>$('offline').textContent='オフラインの準備ができませんでした。オンラインでお試しください。');
+}else $('offline').textContent='この環境ではオフライン機能を利用できません。';
+load();showValues();status();draw();
