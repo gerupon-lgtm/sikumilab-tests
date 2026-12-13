@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id), cat=$('cat'), ctx2=$('meter').getContext('2d');
 const params=['vol','freq','harm','breath','offset'];
 const pref='purr-touch/v1';
-let mode=1,vibrate='vibrate' in navigator, enabled=vibrate, recording=false, localBuffer=null;
+let tone='deep',mode=1,vibrate='vibrate' in navigator, enabled=vibrate, recording=false, localBuffer=null;
 let ac,master,analyser,voice,cache,epoch=0,breath=1.8,playing=false,latched=false;
 let pointer=null,lastHeart=-Infinity, tail, vibTimer, refresh, testEnd, busy=false, serial=0, loopId, pendingInstall;
 const num=id=>Number($(id).value);
@@ -13,6 +13,7 @@ function load(){
     let data=JSON.parse(localStorage.getItem(pref));
     if(data){
       params.forEach(id=>{ if(Number.isFinite(data[id]))$(id).value=data[id]; });
+      if(['deep','soft','original'].includes(data.tone))tone=data.tone;
       if([0,1,2].includes(data.mode))mode=data.mode;
       enabled=vibrate&&data.enabled!==false;
       $('sync').checked=data.follow===true;
@@ -20,7 +21,7 @@ function load(){
   }catch{}
 }
 function save(){
-  const obj={mode,enabled,follow:$('sync').checked};
+  const obj={tone,mode,enabled,follow:$('sync').checked};
   for(const id of params)obj[id]=num(id);
   try{localStorage.setItem(pref,JSON.stringify(obj))}catch{}
 }
@@ -30,6 +31,11 @@ function showValues(){
     el.style.setProperty('--pos',((n-el.min)/(el.max-el.min))*100+'%');
     $(id+'Out').innerHTML=(id==='offset'&&n>0?'+':'')+(id==='breath'?n.toFixed(1):n)+'<small>'+['%','Hz','%','秒','ms'][i]+'</small>';
   });
+  document.querySelectorAll('[data-tone]').forEach(b=>{
+    b.setAttribute('aria-pressed',b.dataset.tone===tone);
+    b.disabled=recording;
+  });
+  document.querySelectorAll('[data-hz]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.hz)===num('freq')));
   const step=1000/num('freq');
   document.querySelectorAll('[data-mode]').forEach((b,i)=>{
     b.setAttribute('aria-pressed',mode===i);
@@ -63,7 +69,8 @@ function audio(){
   return ac;
 }
 function fade(v,t,d){
-  v.gain.gain.cancelScheduledValues(t);
+  if(v.gain.gain.cancelAndHoldAtTime)v.gain.gain.cancelAndHoldAtTime(t);
+  else v.gain.gain.cancelScheduledValues(t);
   v.gain.gain.setTargetAtTime(0,t,d);
   v.src.stop(t+d*7+.02);
 }
@@ -73,9 +80,9 @@ function startVoice(){
     src.buffer=localBuffer;
     breath=num('breath');
   }else{
-    const key=['freq','breath','harm'].map(num).join('/');
+    const key=tone+'/'+['freq','breath','harm'].map(num).join('/');
     if(!cache||key!==cache.key){
-      const r=Purr.render(num('freq'),num('breath'),num('harm')/100);
+      const r=Purr.render(num('freq'),num('breath'),num('harm')/100,tone);
       let buffer=ac.createBuffer(1,r.samples.length,r.rate);
       buffer.copyToChannel(r.samples,0);
       cache={key,buffer,speed:r.speed,actual:r.actual};
@@ -85,10 +92,22 @@ function startVoice(){
   src.loop=true;
   src.connect(gain).connect(master);
   const now=ac.currentTime;
+  const switching=voice && voice.freq===num('freq') && voice.breath===breath && !recording && !voice.recording;
+  if(switching){
+    // Keep the current pulse and breathing phase while auditioning a different tone.
+    const at=Math.max(now+.012,epoch);
+    const offset=((at-epoch)*cache.speed)%cache.buffer.duration;
+    fade(voice,at,.022);
+    gain.gain.setValueAtTime(0,at);
+    gain.gain.setTargetAtTime(1,at,.022);
+    src.start(at,offset);
+    voice={src,gain,recording,freq:num('freq'),breath};
+    return;
+  }
   if(voice)fade(voice,now,.018);
   epoch=now+.018+Math.max(0,-num('offset')/1000);
   gain.gain.setValueAtTime(0,epoch);gain.gain.linearRampToValueAtTime(1,epoch+.075);
-  src.start(epoch);voice={src,gain};
+  src.start(epoch);voice={src,gain,recording,freq:num('freq'),breath};
   scheduleVib();
 }
 function buzz(arg){
@@ -149,7 +168,7 @@ $('vib').onclick=()=>{enabled=!enabled;showValues();save();scheduleVib()};
 $('pulse').onclick=()=>{
   if(playing||!vibrate)return;
   notice('');clearVib();
-  busy=buzz(Purr.pattern(num('freq'),mode,num('breath'),$('sync').checked,0,num('freq')));
+  busy=buzz(Purr.pattern(num('freq'),mode,num('breath'),$('sync').checked,0,Math.floor(num('freq'))));
   if(busy){
     $('pulse').textContent='テスト中…';showValues();
     testEnd=setTimeout(clearVib,1010);
@@ -157,6 +176,14 @@ $('pulse').onclick=()=>{
 };
 document.querySelectorAll('[data-mode]').forEach((b,i)=>b.onclick=()=>{
   mode=i;showValues();save();scheduleVib();
+});
+document.querySelectorAll('[data-tone]').forEach(b=>b.onclick=()=>{
+  if(tone===b.dataset.tone||recording)return;
+  tone=b.dataset.tone;showValues();save();updateVoice();
+});
+document.querySelectorAll('[data-hz]').forEach(b=>b.onclick=()=>{
+  if(num('freq')===Number(b.dataset.hz))return;
+  $('freq').value=b.dataset.hz;showValues();save();updateVoice();
 });
 $('sync').onchange=()=>{showValues();save();scheduleVib()};
 params.forEach(id=>{
@@ -170,7 +197,7 @@ params.forEach(id=>{
 });
 $('reset').onclick=()=>{
   params.forEach(id=>$(id).value=$(id).defaultValue);
-  enabled=vibrate;mode=1;$('sync').checked=false;recording=false;
+  tone='deep';enabled=vibrate;mode=1;$('sync').checked=false;recording=false;
   clearVib();notice('');showValues();save();
   if(master)master.gain.setTargetAtTime(.5,ac.currentTime,.02);
   updateVoice();
@@ -244,7 +271,7 @@ $('install').onclick=async()=>{if(pendingInstall){await pendingInstall.prompt();
 if('serviceWorker' in navigator){
   const current=navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(current)location.reload()});
-  navigator.serviceWorker.register('./sw.js?v=0.1.1',{scope:'./',updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=0.1.2',{scope:'./',updateViaCache:'none'})
     .then(()=>navigator.serviceWorker.ready)
     .then(()=>$('offline').textContent='オフライン再生の準備ができました。')
     .catch(()=>$('offline').textContent='オフラインの準備ができませんでした。オンラインでお試しください。');

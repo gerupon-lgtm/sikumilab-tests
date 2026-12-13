@@ -1,5 +1,5 @@
 'use strict';
-const version='0.1.1',prefix='monaka-purr-touch-',key=prefix+version;
+const version='0.1.2',prefix='monaka-purr-touch-',key=prefix+version;
 const files=['style.css','app.js','engine.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','cat.webp'];
 const entry=new URL('index.html',self.registration.scope).href;
 const assets=files.map(name=>new URL(name+'?v='+version,self.registration.scope).href);

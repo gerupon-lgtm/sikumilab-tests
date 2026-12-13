@@ -7,7 +7,7 @@ const Purr = (() => {
     const x = Math.sin(tau*t/seconds);
     return .18 + (.76 + .06*x) * Math.pow(Math.abs(x),.46);
   }
-  function render(freq,breath,harm) {
+  function original(freq,breath,harm) {
     const rate = 24000;
     const cycles = Math.round(freq * breath * Math.max(2,Math.round(6/breath)));
     const frames = Math.round(rate*cycles/freq);
@@ -40,6 +40,47 @@ const Purr = (() => {
       peak=Math.max(peak,Math.abs(samples[i]));
     }
     for(let i=0;i<frames;i++) samples[i]*=.9/peak*Math.min(1,i/55,(frames-i-1)/55);
+    return {samples,rate,actual,speed:frames/(rate*seconds)};
+  }
+  // Keep the old signal bit-for-bit for comparisons. In the soft voice,
+  // the resonances span most of a cycle even when the pulse rate is low.
+  function render(freq,breath,harm,tone='deep') {
+    if(tone==='original')return original(freq,breath,harm);
+    const deep=tone==='deep';
+    const rate=24000, breaths=Math.max(2,Math.round(6/breath));
+    const cycles=Math.round(freq*breath*breaths), seconds=cycles/freq;
+    const frames=Math.round(rate*seconds), actual=seconds/breaths;
+    const samples=new Float32Array(frames);
+    let seed=123477, rumble=0, breeze=0, drift=0, dc=0, round1=0, round2=0, wool=0, peak=.05;
+    for(let i=0;i<frames;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const noise=seed/2147483648-1;
+      rumble+=.046*(noise-rumble);
+      breeze+=.124*(noise-breeze);
+      drift+=.0015*(noise-drift);
+      const t=i/frames*seconds, inhale=Math.sin(tau*t/actual);
+      const env=.23+(.71+.06*inhale)*Math.pow(Math.abs(inhale),.52);
+      const x=t*freq%1, a=tau*x;
+      const body=.29*Math.sin(a)+.16*Math.sin(2*a-.32)+.125*Math.sin(3*a-.51);
+      // Smooth onset and release. Keep the filter memory across pulse boundaries.
+      const onset=1-Math.exp(-((12*x)**2));
+      const end=1-Math.exp(-((6*(1-x))**2));
+      const pulse=onset*end*Math.exp(-2.9*x);
+      const r=x/freq*(1+.058*inhale+.022*Math.sin(3*tau*t/seconds)+.21*drift);
+      const throat=Math.sin(tau*111*r)+.76*Math.sin(tau*207*r+.33)
+        +.33*Math.sin(tau*316*r+.59)+.11*Math.sin(tau*451*r);
+      const airNoise=(breeze-rumble)*(.105+.18*pulse)+rumble*(.46+.28*pulse);
+      const s=env*(body*(1-.48*harm)+harm*(pulse*throat*.99+airNoise)+.035*rumble)*(1+.9*drift);
+      dc+=.0012*(s-dc);
+      round1+=(deep ? .087 : .166)*(Math.tanh((s-dc)*1.24)-round1);
+      round2+=(deep ? .087 : .166)*(round1-round2);
+      // Add a low, rounded third pole only for the muffled comparison.
+      wool+=.053*(round2-wool);
+      samples[i]=deep ? wool : round2;
+      peak=Math.max(peak,Math.abs(samples[i]));
+    }
+    // Fade only the loop seam, leaving the middle of each breath intact.
+    for(let i=0;i<frames;i++)samples[i]*=.9/peak*Math.min(1,i/170,(frames-i-1)/170);
     return {samples,rate,actual,speed:frames/(rate*seconds)};
   }
   // Round absolute pulse times, not period-by-period, to avoid carrying errors.
