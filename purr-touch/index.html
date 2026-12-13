@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f7f2">
 <title>もなかのゴロゴロ研究室 ｜ 下僕の日常</title>
-<link rel="manifest" href="manifest.webmanifest?v=0.1.4">
-<link rel="icon" href="icon.svg?v=0.1.4">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.1.4">
-<link rel="stylesheet" href="style.css?v=0.1.4">
-<script defer src="engine.js?v=0.1.4"></script>
-<script defer src="app.js?v=0.1.4"></script>
+<link rel="manifest" href="manifest.webmanifest?v=0.1.5">
+<link rel="icon" href="icon.svg?v=0.1.5">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.1.5">
+<link rel="stylesheet" href="style.css?v=0.1.5">
+<script defer src="engine.js?v=0.1.5"></script>
+<script defer src="app.js?v=0.1.5"></script>
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -27,14 +27,14 @@
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
 </svg>
 <header>
-<img class="logo" src="icon.svg?v=0.1.4" alt="">
-<h1>ゴロゴロ研究室</h1><span class="ver">v0.1.4</span>
+<img class="logo" src="icon.svg?v=0.1.5" alt="">
+<h1>ゴロゴロ研究室</h1><span class="ver">v0.1.5</span>
 <button class="text" id="help"><svg><use href="#i-help"/></svg>使い方</button>
 </header>
 <main>
 <section class="visual">
 <button id="cat" aria-label="もなかをなでる。キーボードではスペースキーで再生と停止" type="button">
-<img draggable="false" alt="もなか" src="cat.webp?v=0.1.4" fetchpriority="high">
+<img draggable="false" alt="もなか" src="cat.webp?v=0.1.5" fetchpriority="high">
 <span class="badge" id="state" aria-live="polite">待機中</span>
 <span class="touch"><span id="hint"><svg><use href="#i-hand"/></svg>もなかをなでてみて</span>
 <canvas id="meter" width="560" height="70" aria-hidden="true"></canvas></span>
@@ -52,8 +52,8 @@
 </div>
 <div class="toneRow" id="manualTones"><span>音色</span>
 <div class="tones" role="group" aria-label="合成音の音色">
-<button data-tone="deep" aria-pressed="true">しっとり</button>
-<button data-tone="soft" aria-pressed="false">つぶだち</button>
+<button data-tone="deep" aria-pressed="true">やわらか</button>
+<button data-tone="soft" aria-pressed="false">かため</button>
 </div></div>
 <div class="field">
 <label for="vol"><svg><use href="#i-volume"/></svg>音量<output id="volOut"></output></label>
@@ -102,7 +102,7 @@
 <dialog id="guide"><div class="line">使い方<button id="close" aria-label="閉じる"><svg><use href="#i-close"/></svg></button></div>
 <p>初期音量は100％です。端末の音量を小さめにして、もなかの写真をゆっくりなでてください。指を離すと余韻を残して止まります。連続再生なら、手を離したまま設定を変えられます。</p>
 <h3>もなかモデル</h3><p>もなかの喉の音をもとに合成した4.8秒の音が繰り返されます。約0.8秒ずつ、低めの音と高めの音が交互に現れます。振動もこの揺れに合わせています。振動の長さはA・B・Cから選べます。</p>
-<h3>手動調整で聴き比べる</h3><p>「しっとり」は高い音を抑え、低い響きを残した音です。「つぶだち」はゴロゴロの一音一音がくっきり聞こえます。まず振動を切ると、モーターの音が混ざらず聴き比べられます。</p>
+<h3>手動調整で聴き比べる</h3><p>「やわらか」は高い音を抑え、低い響きを残した音です。「かため」はゴロゴロの一音一音がくっきり聞こえます。まず振動を切ると、モーターの音が混ざらず聴き比べられます。</p>
 <p>手動調整では、基本周波数は10〜35 Hzを0.5 Hz刻みで調整できます。12.5 Hzでゴロゴロの刻みは25 Hzの半分になります。吸って吐くまでの秒数は詳細設定で独立して変えられます。</p>
 <h3>振動を比べる</h3><p>Android版Chromeがおすすめです。まず振動テストで反応を確認。A・B・Cの順で１回の振動が長くなります。音量を0にして振動だけでも試せます。</p>
 <p>Hzは音の基本周波数です。振動は同じ周期でオンとオフを指示します。実際の振動数や強さは機種によって異なります。反応がなければ端末の振動設定やサイレントモードをご確認ください。</p>

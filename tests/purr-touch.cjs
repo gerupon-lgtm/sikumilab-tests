@@ -78,7 +78,8 @@ assert(text('index.html').includes('data-hz="12.5"'));
 const html=text('index.html');
 assert.deepEqual([...html.matchAll(/data-tone="([^"]+)"/g)].map(m=>m[1]),['deep','soft']);
 assert(html.includes('id="manual" aria-pressed="true"'));
-assert(html.includes('data-tone="deep" aria-pressed="true"'));
+assert(html.includes('data-tone="deep" aria-pressed="true">やわらか</button>'));
+assert(html.includes('data-tone="soft" aria-pressed="false">かため</button>'));
 assert(html.includes('data-mode="2" aria-pressed="true"'));
 assert(html.includes('id="sync" checked'));
 for(const [id,value] of Object.entries({vol:100,freq:23,harm:100,breath:1.8,offset:0})){
