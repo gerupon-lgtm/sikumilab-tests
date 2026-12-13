@@ -8,8 +8,8 @@ const html=fs.readFileSync(path.join(dir,'index.html'),'utf8');
 const source=fs.readFileSync(path.join(dir,'app.js'),'utf8');
 const Purr=require(path.join(dir,'engine.js'));
 
-function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
-  let now=0,id=0;
+function page({active=false,readyAt=0,api=true,fail=false,automatic=false,diagnostics=false,enabled=true}={}){
+  let now=0,id=0,starts=0;
   const timers=new Map(),calls=[],nodes={},listeners={};
   const noop=()=>{};
   const draw=new Proxy({},{get:()=>noop});
@@ -38,14 +38,14 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
     resume(){return Promise.resolve()}
     createGain(){return {connect:x=>x,gain:{setValueAtTime:noop,setTargetAtTime:noop,cancelScheduledValues:noop,linearRampToValueAtTime:noop}}}
     createAnalyser(){return {connect:noop,getFloatTimeDomainData:noop}}
-    createBufferSource(){return {playbackRate:{},connect:x=>x,start:noop,stop:noop}}
+    createBufferSource(){return {playbackRate:{},connect:x=>x,start(){starts++},stop:noop}}
     createBuffer(){return {duration:6,copyToChannel:noop}}
     decodeAudioData(){return Promise.resolve({duration:4.8})}
   }
-  const window={addEventListener};
+  const window={addEventListener,location:{search:diagnostics?'?probe=1':''}};
   vm.runInNewContext(source,{Purr,document,navigator,window,AudioContext,performance:{now:()=>now},
     fetch:async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(4)}),
-    localStorage:{getItem:()=>JSON.stringify({model:automatic}),setItem:noop},
+    localStorage:{getItem:()=>JSON.stringify({model:automatic,enabled}),setItem:noop},
     requestAnimationFrame:noop,cancelAnimationFrame:noop,
     setTimeout(cb,ms){timers.set(++id,{at:now+Math.max(0,ms),cb});return id},clearTimeout:k=>timers.delete(k)});
   async function tick(ms){
@@ -59,7 +59,7 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
     throw Error('timer storm');
   }
   const touch={isPrimary:true,button:0,pointerId:1,pointerType:'touch'};
-  return {el,tick,emit,navigator,calls,requests:()=>calls.filter(c=>c.pattern!==0),
+  return {el,tick,emit,navigator,calls,starts:()=>starts,requests:()=>calls.filter(c=>c.pattern!==0),
     down(){el('cat').onpointerdown(touch)},
     up(){navigator.userActivation.hasBeenActive=true;el('cat').onpointerup(touch);emit('pointerup');emit('touchend');emit('click')},
     hide(){document.hidden=true;emit('visibilitychange')},
@@ -68,18 +68,42 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
 
 (async()=>{
   const first=page();
+  assert(first.el('probeBox').hidden&&first.el('probeGuide').hidden);
+  assert.match(first.el('hint').innerHTML,/タップしてはじめる/);
   first.down();await first.tick(550);
   assert.equal(first.notice(),'','Do not report a refusal during the very first stroke');
   assert.equal(first.calls.length,0,'No requests, including cancellation, before activation');
-  first.up();await first.tick(90);
-  assert.equal(first.requests().length,1);
+  first.up();await first.tick(120);
+  assert.equal(first.starts(),0,'The first tap is silent');
+  assert.equal(first.calls.length,0,'No vibration on release');
+  assert.match(first.el('hint').innerHTML,/もなかをなでてみて/);
+  first.down();await first.tick(90);
+  assert.equal(first.starts(),1);
+  assert.equal(first.requests().length,1,'Send while the finger is still touching');
+  first.up();
   assert(first.requests()[0].ok);
   await first.tick(4000);
   assert.equal(first.requests().length,3,'Send short segments even when the first request returned true');
-  assert(first.requests().every(c=>c.at<550+850));
+  assert(first.requests().every(c=>c.at<550+120+90+850));
   assert.equal(first.calls.at(-1).pattern,0);
-  assert.equal(first.calls.at(-1).at,550+850);
-  const second=page();
+  assert.equal(first.calls.at(-1).at,550+120+90+850);
+  assert.match(first.el('hint').innerHTML,/もなかをなでてみて/);
+  for(const automatic of [false,true]){
+    const p=page({automatic});
+    p.navigator.userActivation.hasBeenActive=true;
+    p.emit('pointerup');  // the user tapped elsewhere on the page
+    assert.match(p.el('hint').innerHTML,/もなかをなでてみて/);
+    assert.equal(p.calls.length,0);
+    p.down();await p.tick(80);
+    assert.equal(p.starts(),1);
+    assert(p.requests()[0].ok);
+    p.hide();await p.tick(800);
+    assert.equal(p.calls.at(-1).pattern,0);
+  }
+  const mutedVibration=page({enabled:false});
+  mutedVibration.down();await mutedVibration.tick(70);
+  assert.equal(mutedVibration.starts(),1);assert.equal(mutedVibration.calls.length,0);
+  const second=page();second.down();second.up();
   second.down();await second.tick(125);second.up();await second.tick(100);
   second.down();await second.tick(75);
   assert.equal(second.requests().length,2,'A second stroke during the tail must not be ignored');
@@ -104,8 +128,12 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
   }
   const long=page();long.down();await long.tick(4200);
   assert.equal(long.calls.length,0);
-  assert(long.el('state').textContent.includes('指を離す'));
-  long.up();await long.tick(80);assert.equal(long.requests().length,1);
+  assert(long.el('state').textContent.includes('指を離してね'));
+  long.up();await long.tick(80);assert.equal(long.requests().length,0);
+  long.down();await long.tick(80);assert.equal(long.requests().length,1);
+  const canceled=page();canceled.down();canceled.el('cat').onpointercancel({pointerId:1});
+  assert.match(canceled.el('hint').innerHTML,/タップしてはじめる/);
+  assert.equal(canceled.starts(),0);
   const aborted=page();aborted.down();await aborted.tick(80);aborted.hide();
   aborted.up();await aborted.tick(2000);assert.equal(aborted.calls.length,0);
   const warm=page({active:true});
@@ -132,7 +160,7 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
     cancel(p);const count=p.requests().length;await p.tick(6000);
     assert.equal(p.requests().length,count);assert.equal(p.notice(),'');
   }
-  const short=page({readyAt:3000});short.down();await short.tick(95);short.up();await short.tick(4000);
+  const short=page({readyAt:3000});short.down();short.up();short.down();await short.tick(95);short.up();await short.tick(4000);
   assert(!short.requests().some(c=>c.ok),'No orphan buzz after a short touch');
   short.down();await short.tick(100);assert(short.requests().at(-1).ok);
   const test=page({active:true,readyAt:3000});test.el('pulse').onclick();await test.tick(4500);
@@ -149,7 +177,8 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
   await denied.tick(6000);assert.equal(denied.requests().length,limit);
   const blocked=page({active:true,fail:true});blocked.el('pulse').onclick();await blocked.tick(5000);
   assert.equal(blocked.requests().length,1);assert(blocked.notice().includes('振動'));
-  const probe=page({active:true,readyAt:3000});
+  const probe=page({active:true,readyAt:3000,diagnostics:true});
+  assert(!probe.el('probeBox').hidden&&!probe.el('probeGuide').hidden);
   probe.el('probe').onclick();
   assert.equal(probe.el('probe').textContent,'中止');
   await probe.tick(2999);assert.equal(probe.requests().length,1);
@@ -162,12 +191,12 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false}={}){
   assert.deepEqual(probe.requests().map(c=>[c.at,c.pattern,c.ok]),[[0,200,false],[3000,200,true],[3249,200,true]]);
   assert.match(probe.el('probeReadout').textContent,/A.*未受付\nB.*受付\nC.*受付/);
   for(const cancel of [p=>p.el('probe').onclick(),p=>p.el('vib').onclick(),p=>p.hide(),p=>p.emit('pagehide'),p=>p.el('play').onclick()]){
-    const test=page({active:true});test.el('probe').onclick();await test.tick(140);
+    const test=page({active:true,diagnostics:true});test.el('probe').onclick();await test.tick(140);
     cancel(test);await test.tick(4000);
     assert.equal(test.requests().filter(c=>c.pattern===200).length,1);
     assert.equal(test.calls[1].pattern,0);
   }
   const unsupported=page({api:false});unsupported.down();await unsupported.tick(300);
-  assert(unsupported.el('probeBox').hidden);assert(unsupported.el('vib').disabled);assert.equal(unsupported.notice(),'');
+  assert.equal(unsupported.starts(),1);assert(unsupported.el('probeBox').hidden);assert(unsupported.el('vib').disabled);assert.equal(unsupported.notice(),'');
   console.log('PASS first touch / immediate start / 3 s recovery / audio sync / cancellation / test / persistent failure');
 })().catch(e=>{console.error(e);process.exitCode=1});

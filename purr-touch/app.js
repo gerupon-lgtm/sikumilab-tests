@@ -7,7 +7,7 @@ let model,modelBuffer,modelBytes;
 const useModel=()=>model&&!recording;
 // Fetch before the first interaction, but resume AudioContext in the tap handler.
 function preload(){
-  return fetch('./monaka.wav?v=0.1.7').then(r=>{
+  return fetch('./monaka.wav?v=0.1.8').then(r=>{
     if(!r.ok)throw Error('model');
     return r.arrayBuffer();
   }).catch(()=>null);
@@ -25,7 +25,22 @@ const vibrate=typeof navigator.vibrate==='function';
 // A cold launch can briefly return false even after the first interaction.
 // A true result is not feedback from the motor. Keep the first batches short.
 const launched=performance.now(),startupEnd=launched+3300;
+const showDiagnostics=window.location?.search==='?probe=1';
 let probePhase='idle',probeLog=[];
+// A completed first gesture arms the photo. Never start a purr on its release.
+let firstGesture=true;
+function needsTap(){
+  return firstGesture&&enabled&&!playing&&!latched&&!busy;
+}
+function finishFirstGesture(e){
+  if(!firstGesture||document.hidden||e.isTrusted===false)return;
+  if(navigator.userActivation?.hasBeenActive===false)return;
+  firstGesture=false;
+  status();
+}
+for(const event of ['pointerup','touchend','click']){
+  document.addEventListener(event,finishFirstGesture);
+}
 const retryDelays=[180,360,720,1000,1000];
 let pendingVib=null, motorRequested=false, acceptedOnce=false, retryIndex=0, vibFailed=false;
 const vibFailure='振動を開始できませんでした。端末の設定を確認して、再度お試しください。';
@@ -98,10 +113,10 @@ function showValues(){
   $('harm').disabled=recording;
 }
 function vibStatus(){
-  const firstTouch=pointer!==null&&enabled&&navigator.userActivation?.hasBeenActive===false;
-  const waiting=pendingVib||firstTouch;
+  const waiting=pendingVib;
   const preparing=retryIndex>0;
-  $('probeBox').hidden=!vibrate;
+  $('probeBox').hidden=!showDiagnostics||!vibrate;
+  $('probeGuide').hidden=!showDiagnostics||!vibrate;
   $('probe').disabled=playing||(busy&&probePhase!=='waiting');
   $('state').textContent=probePhase==='waiting'?'振動チェック中':waiting?(pointer!==null?'初回は指を離すと開始':'振動するには一度タップ'):
     preparing?'振動を準備中…':playing?(recording?'録音を再生中':latched?'連続再生中':'ゴロゴロ…'):'待機中';
@@ -111,9 +126,10 @@ function status(){
   cat.classList.toggle('playing',playing);
   vibStatus();
   $('hint').innerHTML=playing?(pointer!==null?'ごろごろ、すりすり…':'もなかのゴロゴロ'):'<svg><use href="#i-hand"/></svg>もなかをなでてみて';
-  if(!playing&&enabled&&navigator.userActivation?.hasBeenActive===false){
-    $('hint').textContent='まずはタップしてから、なでてね';
-  }
+  const start=needsTap();
+  cat.classList.toggle('intro',start);
+  cat.setAttribute('aria-label',start?'タップしてはじめる':'もなかをなでる。キーボードではスペースキーで再生と停止');
+  if(start)$('hint').innerHTML='<svg><use href="#i-hand"/></svg>タップしてはじめる';
   $('play').querySelector('use').setAttribute('href',latched?'#i-stop':'#i-play');
   $('play').querySelector('span').textContent=latched?'停止':'連続再生';
   $('pulse').disabled=!vibrate||playing||busy;
@@ -403,6 +419,10 @@ function heart(e){
 }
 cat.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return;
+  if(needsTap()){
+    $('state').textContent='一度、指を離してね';
+    return;
+  }
   pointer=e.pointerId;cat.setPointerCapture(pointer);heart(e);vibStatus();begin(true);
 };
 cat.onpointermove=e=>{if(e.pointerId===pointer)heart(e)};
@@ -413,9 +433,9 @@ cat.onpointerup=cat.onlostpointercapture=e=>{
   if(!playing&&ac?.state==='suspended')begin();
   if(!latched)tail=setTimeout(stop,850);
 };
-cat.onpointercancel=e=>{if(e.pointerId===pointer){pointer=null;if(!latched)stop();else status()}};
+cat.onpointercancel=e=>{if(needsTap())status();if(e.pointerId===pointer){pointer=null;if(!latched)stop();else status()}};
 cat.oncontextmenu=e=>e.preventDefault();
-cat.onclick=e=>{if(e.detail===0)$('play').click()};
+cat.onclick=e=>{if(e.detail===0&&!needsTap())$('play').click()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 window.addEventListener('pagehide',stop);
 const samples=new Float32Array(1024);
@@ -468,7 +488,7 @@ $('install').onclick=async()=>{if(pendingInstall){await pendingInstall.prompt();
 if('serviceWorker' in navigator){
   const current=navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(current)location.reload()});
-  navigator.serviceWorker.register('./sw.js?v=0.1.7',{scope:'./',updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=0.1.8',{scope:'./',updateViaCache:'none'})
     .then(()=>navigator.serviceWorker.ready)
     .then(()=>$('offline').textContent='オフライン再生の準備ができました。')
     .catch(()=>$('offline').textContent='オフラインの準備ができませんでした。オンラインでお試しください。');
