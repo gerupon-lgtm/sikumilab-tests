@@ -107,8 +107,6 @@ footer{margin:10px 4px 0}
 .toneRow{font-weight:650;gap:16px}
 .tones{flex:1;gap:3px;border-radius:13px;padding:3px;background:#f0f4f1}
 .tones button,.quick button{flex:1;min-height:42px;font-size:14px;color:var(--sub);border-radius:10px}
-.tones button:first-child{flex:1.22}
-.tones button:last-child{flex:.75}
 .tones [aria-pressed=true]{background:var(--green);color:white}
 .quick{gap:8px;margin:0 0 3px}
 .quick button{min-height:39px;font-variant-numeric:tabular-nums;background:#f5f7f5}

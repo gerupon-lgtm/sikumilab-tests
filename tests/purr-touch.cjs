@@ -22,7 +22,7 @@ for(const [hz,period] of [[10,100],[12.5,80],[25,40]]){
     assert.deepEqual(pattern(hz,m,1.8,false,0,2),[on,period-on,on]);
   }
 }
-for(const tone of ['original','soft','deep'])
+for(const tone of ['soft','deep'])
 for(const [freq,breath,harm] of [[10,.8,0],[12.5,1.8,.65],[25,1.8,.65],[18,.8,0],[35,4,1],[23,2,.7]]){
   const {samples,rate,speed,actual}=render(freq,breath,harm,tone);
   assert(samples.every(s=>Math.abs(s)<.91));
@@ -38,7 +38,7 @@ const energy=tone=>{
   for(let i=2;i<a.length;i++)sum+=(a[i]-2*a[i-1]+a[i-2])**2;
   return sum/a.length;
 };
-assert(energy('deep')<energy('soft') && energy('soft')<energy('original'));
+assert(energy('deep')<energy('soft'));
 const {monakaTime,monakaNext,monakaPattern,monakaMs}=require(dir+'/engine.js');
 const wav=fs.readFileSync(dir+'/monaka.wav');
 assert.equal(wav.toString('ascii',0,4),'RIFF');
@@ -75,6 +75,22 @@ const version=text('sw.js').match(/version='([\d.]+)'/)[1];
 assert(text('index.html').includes('v'+version));
 assert(text('index.html').includes('min="10" max="35" step="0.5"'));
 assert(text('index.html').includes('data-hz="12.5"'));
+const html=text('index.html');
+assert.deepEqual([...html.matchAll(/data-tone="([^"]+)"/g)].map(m=>m[1]),['deep','soft']);
+assert(html.includes('id="manual" aria-pressed="true"'));
+assert(html.includes('data-tone="deep" aria-pressed="true"'));
+assert(html.includes('data-mode="2" aria-pressed="true"'));
+assert(html.includes('id="sync" checked'));
+for(const [id,value] of Object.entries({vol:100,freq:23,harm:100,breath:1.8,offset:0})){
+  const input=html.match(new RegExp('<input [^>]*id="'+id+'"[^>]*>'))[0];
+  assert.equal(Number(input.match(/value="([^"]+)"/)[1]),value);
+}
+for(const tone of ['deep','soft']){
+  const pcm=render(23,1.8,1,tone);
+  assert(pcm.samples.every(s=>Math.abs(s)<.91));
+  const p=pattern(23,2,pcm.actual,true,0,23);
+  assert.equal(Math.max(...p.filter((v,i)=>i%2===0)),33);
+}
 const manifest=JSON.parse(text('manifest.webmanifest'));
 assert.equal(manifest.scope,'./');assert.equal(manifest.start_url,'./');
 for(const file of ['index.html','app.js','manifest.webmanifest'])for(const m of text(file).matchAll(/([a-z0-9\-]+\.[a-z]+)\?v=([0-9.]+)/g)){

@@ -1,12 +1,13 @@
 'use strict';
 const $=id=>document.getElementById(id), cat=$('cat'), ctx2=$('meter').getContext('2d');
 const params=['vol','freq','harm','breath','offset'];
-const pref='purr-touch/v1';
-let model=true,modelBuffer,modelBytes;
+// Use the new listening preset once on upgrade. Keep older preferences intact.
+const pref='purr-touch/v2';
+let model,modelBuffer,modelBytes;
 const useModel=()=>model&&!recording;
 // Fetch before the first interaction, but resume AudioContext in the tap handler.
 function preload(){
-  return fetch('./monaka.wav?v=0.1.3').then(r=>{
+  return fetch('./monaka.wav?v=0.1.4').then(r=>{
     if(!r.ok)throw Error('model');
     return r.arrayBuffer();
   }).catch(()=>null);
@@ -20,22 +21,33 @@ async function loadModel(){
   if(Math.abs(buffer.duration-Purr.monakaMs/1000)>.001)throw Error('model');
   modelBuffer=buffer;
 }
-let tone='deep',mode=1,vibrate='vibrate' in navigator, enabled=vibrate, recording=false, localBuffer=null;
+const vibrate=typeof navigator.vibrate==='function';
+let tone,mode,enabled,recording=false,localBuffer=null;
 let ac,master,analyser,voice,cache,epoch=0,breath=1.8,playing=false,latched=false;
 let pointer=null,lastHeart=-Infinity, tail, vibTimer, refresh, testEnd, busy=false, serial=0, loopId, pendingInstall;
 const num=id=>Number($(id).value);
 const notice=s=>{ $('message').textContent=s;$('message').hidden=!s; };
 const unsupported='このブラウザは振動非対応です。音だけで試せます。';
+function defaults(){
+  params.forEach(id=>$(id).value=$(id).defaultValue);
+  model=false;
+  tone='deep';
+  mode=2;
+  enabled=vibrate;
+  $('sync').checked=$('sync').defaultChecked;
+  recording=false;
+}
 function load(){
+  defaults();
   try{
     let data=JSON.parse(localStorage.getItem(pref));
     if(data){
-      model=data.model!==false;
+      model=data.model===true;
       params.forEach(id=>{ if(Number.isFinite(data[id]))$(id).value=data[id]; });
-      if(['deep','soft','original'].includes(data.tone))tone=data.tone;
+      if(['deep','soft'].includes(data.tone))tone=data.tone;
       if([0,1,2].includes(data.mode))mode=data.mode;
       enabled=vibrate&&data.enabled!==false;
-      $('sync').checked=data.follow===true;
+      $('sync').checked=data.follow!==false;
     }
   }catch{}
 }
@@ -133,6 +145,8 @@ function startVoice(){
     gain.gain.setTargetAtTime(1,at,.022);
     src.start(at,offset);
     voice={src,gain,automatic,recording,freq:num('freq'),breath};
+    // Reset clears the pending vibration even when audio keeps its phase.
+    if(enabled&&vibTimer==null)scheduleVib();
     return;
   }
   if(voice)fade(voice,now,.018);
@@ -148,7 +162,7 @@ function buzz(arg){
   return false;
 }
 function clearVib(){
-  clearTimeout(vibTimer);clearTimeout(testEnd);
+  clearTimeout(vibTimer);vibTimer=null;clearTimeout(testEnd);
   if(vibrate)buzz(0);
   busy=false;$('pulse').textContent='振動テスト';$('pulse').disabled=!vibrate||playing;
 }
@@ -253,10 +267,11 @@ params.forEach(id=>{
   $(id).onchange=save;
 });
 $('reset').onclick=()=>{
-  params.forEach(id=>$(id).value=$(id).defaultValue);
-  model=true;tone='deep';enabled=vibrate;mode=1;$('sync').checked=false;recording=false;
+  ++loadIndex;
+  $('filename').textContent=localName;
+  defaults();
   clearVib();notice('');showValues();save();
-  if(master)master.gain.setTargetAtTime(.5,ac.currentTime,.02);
+  if(master)master.gain.setTargetAtTime(num('vol')/100,ac.currentTime,.02);
   updateVoice();
 };
 function heart(e){
@@ -315,7 +330,7 @@ $('options').onclick=()=>{
 $('help').onclick=()=>{stop();$('guide').showModal()};
 $('close').onclick=()=>$('guide').close();
 $('guide').onclick=e=>{if(e.target===$('guide')&&e.clientX<$('guide').getBoundingClientRect().left)$('guide').close()};
-let loadIndex=0;
+let loadIndex=0,localName='';
 $('file').onchange=async()=>{
   const file=$('file').files[0];if(!file)return;
   const id=++loadIndex;
@@ -325,7 +340,7 @@ $('file').onchange=async()=>{
   try{
     const buf=await audio().decodeAudioData(await file.arrayBuffer());
     if(id!==loadIndex)return;
-    localBuffer=buf;$('filename').textContent=file.name;$('sources').hidden=false;
+    localBuffer=buf;localName=file.name;$('filename').textContent=localName;$('sources').hidden=false;
     recording=true;showValues();updateVoice();
   }catch{if(id===loadIndex)$('filename').textContent='この音声を読めません。WAVやMP3をお試しください。'}
 };
@@ -335,7 +350,7 @@ $('install').onclick=async()=>{if(pendingInstall){await pendingInstall.prompt();
 if('serviceWorker' in navigator){
   const current=navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(current)location.reload()});
-  navigator.serviceWorker.register('./sw.js?v=0.1.3',{scope:'./',updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=0.1.4',{scope:'./',updateViaCache:'none'})
     .then(()=>navigator.serviceWorker.ready)
     .then(()=>$('offline').textContent='オフライン再生の準備ができました。')
     .catch(()=>$('offline').textContent='オフラインの準備ができませんでした。オンラインでお試しください。');
