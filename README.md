@@ -5,6 +5,7 @@
 | 検証 | 目的 | 資料 |
 | --- | --- | --- |
 | [もなかのゴロゴロ研究室](https://gerupon-lgtm.github.io/sikumilab-tests/purr-touch/) | なでる操作、音の質感、Androidの振動を比較する | [説明と検証手順](purr-touch/README.md) |
+| [ねこぱんち道場](https://gerupon-lgtm.github.io/sikumilab-tests/neko-punch/) | 下僕の片手ともなかの勝負。長押し、回避、幸福度と満足度を試す | [説明と検証手順](neko-punch/README.md) |
 
 ## 構成
 
@@ -18,3 +19,4 @@
 リポジトリ直下で `python3 -m http.server 8000 --bind 127.0.0.1` を実行し、同じ端末のブラウザで http://127.0.0.1:8000/purr-touch/ を開きます。
 
 音声と振動パターン、キャッシュ更新用のバージョンの確認は `node tests/purr-touch.cjs` で実行できます。
+道場は `node tests/neko-punch.cjs` で操作と保存、版番号を確認できます。
