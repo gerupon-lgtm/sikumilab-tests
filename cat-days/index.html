@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 最初の２日間</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.3.0"><link rel="manifest" href="./manifest.webmanifest?v=0.3.0">
+<link rel="icon" href="./icon.svg?v=0.4.0"><link rel="manifest" href="./manifest.webmanifest?v=0.4.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:#fff4d9;background:#131222;font:600 15px/1.55 system-ui,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -64,7 +64,7 @@ header button{padding:5px 8px}
 <header><div><b id="name"></b><small id="time"></small></div><button data-act="book">手帳</button><button data-act="help">遊び方</button><button data-act="menu">設定</button></header>
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><span id="status"></span><span>下僕の日常　v0.3.0</span></footer>
+<footer><span id="status"></span><span>下僕の日常　v0.4.0</span></footer>
 </main>
 <dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -98,24 +98,107 @@ function gripFor(a){
 }
 function toy(){
  const tip=tipFor(107,315);
- return {...tip,wand:1,start:0,phase:'wait',timer:0,target:tip.x,result:''};
+ return {...tip,wand:1,start:0,phase:'wait',timer:0,target:tip.x,result:'',
+  origin:{x:180,y:149},catches:0,misses:0,tugs:0,fun:0,pull:0,effort:0,
+  pin:null,right:false};
 }
 // Keep the phase, timer, aim and outcome when resuming a v0.2 toy scene.
 function upgradeToy(a){
- if(a.wand===1)return;
- const rebase=(x,y)=>tipFor(180+(x-180)/wand.gain,wand.top+(y-175)/163*(wand.bottom-wand.top));
- const next=rebase(a.x,a.y);
- if(a.land!=null){
-  const target=rebase(a.target,a.land);
-  a.target=target.x;a.land=target.y;
+ if(a.wand!==1){
+  const rebase=(x,y)=>tipFor(180+(x-180)/wand.gain,wand.top+(y-175)/163*(wand.bottom-wand.top));
+  const next=rebase(a.x,a.y);
+  if(a.land!=null){
+   const target=rebase(a.target,a.land);
+   a.target=target.x;a.land=target.y;
+  }
+  Object.assign(a,next,{wand:1});
  }
- Object.assign(a,next,{wand:1});
+ if(!a.origin){
+  const old={...a};Object.assign(a,toy(),old);
+  a.right=a.target>180;
+  if(a.phase==='end'){
+   a.timer=0;
+   if(a.result==='catch'){pinFeather(a);a.right=a.x>180}
+   else if(a.result==='miss'){a.misses=1;a.origin=landing(a.target,a.land,a.right);a.phase='miss'}
+   else a.phase='sleep';
+  }
+ }
+}
+// Only movement over fur counts. A stationary finger, the nose greeting and
+// time spent in the background cannot push the cat past its tolerance.
+const petCases=['more','nip','bite','wrestle','sudden'];
+function newTouch(){
+ return {phase:'idle',timer:0,travel:0,requests:0,mood:'',limit:0};
+}
+function touchPhase(c,phase){c.phase=phase;c.timer=0}
+function beginPet(s,forced=''){
+ const c=s.touch=newTouch();
+ if(!s.nature)s.nature=['patient','sensitive','playful'][Math.floor(Math.random()*3)];
+ const moods={
+  patient:['more','more','more','more','nip','sudden'],
+  sensitive:['bite','nip','bite','wrestle','sudden','more'],
+  playful:['wrestle','wrestle','nip','wrestle','more','sudden']
+ };
+ c.mood=forced||moods[s.nature][Math.floor(Math.random()*6)];
+ c.limit=forced?480:(s.nature==='patient'?900:s.nature==='sensitive'?360:540)*(Math.random()*.45+.8);
+ s.pet=0;s.finger=0;s.scene='pet';
+}
+function petLocked(c){
+ return ['nip','bite','grab','handKick','free'].includes(c.phase);
+}
+function stroke(s,travel){
+ const c=s.touch;
+ if(!travel||petLocked(c)||s.finger>0)return false;
+ if(!c.mood)beginPet(s);
+ const a=s.touch;
+ const again=a.phase==='ask';
+ a.travel+=travel;
+ if((a.mood==='sudden'&&again)||(a.mood!=='more'&&a.travel>=a.limit)){
+  const gentle=a.mood==='nip';
+  touchPhase(a,gentle?'nip':'bite');s.pet=0;
+  note(s,gentle?'指先を、かぷっと甘噛みした。':'いきなり手にガブッ。');
+ }else{
+  touchPhase(a,'stroke');s.pet=1;
+  note(s,'なでると目を細めた。');
+ }
+ return true;
+}
+function tickPet(s,dt){
+ const c=s.touch;
+ s.finger=Math.max(0,s.finger-dt);
+ c.timer+=dt;
+ if(c.phase==='stroke'&&c.timer>.92){
+  s.pet=0;
+  if(c.mood==='more'||(c.mood==='sudden'&&c.requests===0)||(c.travel<c.limit*.56&&c.requests===0)){
+   c.requests++;touchPhase(c,'ask');
+   note(s,'手を止めると、頭をぐいっと押しつけてきた。');
+  }else touchPhase(c,'calm');
+ }else if(c.phase==='ask'&&c.timer>2.7)touchPhase(c,'calm');
+ else if(c.phase==='calm'&&c.timer>1.6){
+  c.travel=0;c.requests=0;touchPhase(c,'idle');
+ }else if(c.phase==='bite'&&c.timer>.46&&c.mood==='wrestle'){
+  touchPhase(c,'grab');note(s,'手を両前足で抱え込んだ。');
+ }else if(c.phase==='grab'&&c.timer>.45){
+  touchPhase(c,'handKick');note(s,'下僕の手に、後ろ足でケリケリ。');
+ }else if((c.phase==='handKick'&&c.timer>1.45)||(c.phase==='nip'&&c.timer>.68)||(c.phase==='bite'&&c.timer>.56)){
+  touchPhase(c,'free');
+ }else if(c.phase==='free'&&c.timer>.63){
+  c.travel=0;c.requests=0;touchPhase(c,'idle');
+ }
+}
+function upgradeContact(s){
+ if(!s.touch){
+  s.touch=newTouch();s.nature='';
+  if(s.scene==='pet'&&s.pet>0&&!s.finger){
+   s.touch.phase='stroke';s.touch.mood='more';s.touch.limit=480;
+  }else s.pet=0;
+ }
 }
 function fresh(name='もなか',prior='',range='near',gaze='either',sleepy=false){
  return {schema:1,name,prior,range,gaze,sleepy,day:prior?2:1,scene:'room',
-  intro:false,greeting:20,p:{...desk},cat:{...bowl},target:null,action:'',look:true,near:false,
+  intro:false,afterToy:0,greeting:20,p:{...desk},cat:{...bowl},target:null,action:'',look:true,near:false,
   meal:'empty',remaining:13,wait:0,outcome:'',called:false,away:false,solo:false,
-  age:0,cue:0,visiting:false,played:false,pet:0,finger:0,catTime:0,holding:0,
+  age:0,cue:0,visiting:false,played:false,nature:'',touch:newTouch(),pet:0,finger:0,catTime:0,holding:0,
   toy:toy(),log:[],clock:8*3600,lead:0,deferred:0,saved:0,revision:0};
 }
 // Only a new playthrough gets the walk-up. Skip and replay never change the saved home.
@@ -135,7 +218,7 @@ function note(s,msg){
 function tomorrow(s){
  if(s.day===2||s.scene!=='room'||!['empty','done'].includes(s.meal))return false;
  const n=fresh(s.name,s.outcome,s.range,s.gaze,s.sleepy);
- Object.assign(n,{day:2,log:s.log.slice(),revision:s.revision,saved:s.saved,clock:Math.max(s.clock,32*3600)});
+ Object.assign(n,{nature:s.nature,day:2,log:s.log.slice(),revision:s.revision,saved:s.saved,clock:Math.max(s.clock,32*3600)});
  Object.assign(s,n);return true;
 }
 function move(s,x,y,action=''){
@@ -147,32 +230,111 @@ function serve(s){
  s.scene='room';s.meal='return';s.visiting=false;s.holding=0;
  note(s,'器にご飯を出した。');return true;
 }
+// x/y track the unopposed tip. During a struggle the paws hold the real tip.
+function heldTip(a){
+ if(!a.pin)return a;
+ const d=dist(a.pin,a),k=Math.min(.19,10/Math.max(1,d));
+ return {x:a.pin.x+(a.x-a.pin.x)*k,y:a.pin.y+(a.y-a.pin.y)*k};
+}
+function landing(x,y,right){
+ return {x:clamp(x+(right?-44:44),65,295),y:y+14};
+}
+function changeToy(a,phase){
+ a.phase=phase;a.timer=0;
+}
+function pinFeather(a){
+ a.pin={x:a.x,y:a.y};a.pull=0;a.effort=0;a.catches++;
+ a.result='catch';changeToy(a,'hold');
+}
 function moveGrip(s,x,y,placing=false){
- const a=s.toy;
- if(a.phase==='end')return;
- const tip=tipFor(x,y);
+ const a=s.toy,tip=tipFor(x,y),delta=dist(tip,a);
  if(a.phase==='wait'){
   if(placing)a.start=0;
-  else a.start+=dist(tip,a);
+  else a.start+=delta;
+ }
+ if(a.pin&&!placing){
+  // Keep short swipes even if the finger lifts between two animation frames.
+  a.pull=Math.max(a.pull,dist(a.pin,tip));
+  a.effort+=delta;
  }
  a.x=tip.x;a.y=tip.y;
- if(a.phase==='wait'&&a.start>15){a.phase='watch';a.timer=0}
+ if(a.phase==='wait'&&a.start>15)changeToy(a,'watch');
+}
+function flightTime(a){return a.catches+a.misses>0 ? .38:.52}
+function aimRight(a){
+ // Don't turn around in mid-leap for a short drag across the center.
+ if(a.x<70||a.x>290)return a.x>180;
+ return a.x>a.origin.x;
 }
 function playToy(s,dt){
  const a=s.toy;
  a.timer+=dt;
- function finish(result){
-  a.result=result;a.phase='end';a.timer=0;
-  note(s,{catch:'羽を両手で押さえた。',miss:'飛びついた先に、もう羽はなかった。',pass:'耳だけが、ぴくっと動いた。'}[result]);
+ const m=a.phase,t=a.timer;
+ function relax(){
+  // Once the cat turns away, the player can wave the wand but it goes unnoticed.
+  a.right=a.origin.x>180;
+  const stroll=(a.tugs>0&&a.catches>=3)||a.misses>=3;
+  changeToy(a,stroll?'walk':'groom');
+  note(s,a.phase==='walk'?'羽を残して、すたすたと行ってしまった。':'急に羽を離して、毛づくろいを始めた。');
   s.played=true;
  }
- if(a.phase==='watch'&&a.timer>=.72){
-  if(s.sleepy)return finish('pass');
-  a.phase='wiggle';a.timer=0;
- }else if(a.phase==='wiggle'&&a.timer>=1.14){
-  a.phase='jump';a.timer=0;a.target=a.x;a.land=a.y;
- }else if(a.phase==='jump'&&a.timer>=.52)
-  finish(Math.hypot(a.target-a.x,a.land-a.y)<46?'catch':'miss');
+ if(m==='sleep'||m==='groom'||m==='walk'){
+  if(t>=(m==='sleep'?2.4:m==='walk'?3.4:4.4)){
+   s.scene='room';s.toy=toy();
+   s.afterToy=m==='sleep'?0:2.5;
+  }
+  return;
+ }
+ if(m==='wait')return;
+ if(m==='watch'&&t>=((a.catches+a.misses)>0 ? .32:.72)){
+  if(s.sleepy){
+   a.result='pass';s.played=true;changeToy(a,'sleep');
+   note(s,'耳だけが、ぴくっと動いた。');return;
+  }
+  changeToy(a,'wiggle');
+ }else if(m==='wiggle'&&t>=((a.catches+a.misses)>0 ? .62:1.14)){
+  a.target=a.x;a.land=a.y;a.right=aimRight(a);
+  changeToy(a,'jump');
+ }else if(m==='jump'&&t>=flightTime(a)){
+  s.played=true; // One observed response per day, even if the game of tug continues.
+  if(Math.hypot(a.target-a.x,a.land-a.y)<46){
+   pinFeather(a);
+   if(a.x<123||a.x>237)a.right=a.x>180;
+   note(s,a.catches===1?'羽を両手で押さえた。':'抜けた羽に、また飛びついた。');
+  }else{
+   a.origin=landing(a.target,a.land,a.right);
+   a.result='miss';a.misses++;changeToy(a,'miss');
+   note(s,'飛びついた先に、もう羽はなかった。');
+  }
+ }else if(m==='miss'&&t>.58){
+  if(a.misses>=5||a.fun>8)return relax();
+  changeToy(a,'watch');
+ }else if(m==='hold'||m==='kick'){
+  a.fun+=dt*(m==='kick'?1.7:1);
+  const pulled=a.pull>12||a.effort>32;
+  if(m==='hold'&&((pulled&&t>.13)||t>2.1)){
+   changeToy(a,'kick');
+   note(s,'両腕で抱き込んで、後ろ足でケリケリ。');
+  }else if(m==='kick'){
+   // A large tug breaks free sooner. A gentle wiggle keeps the hug going.
+   const loose=a.pull>=35||a.effort>92;
+   if(t>(loose ? .94:1.7)){
+    a.origin=landing(heldTip(a).x,heldTip(a).y,a.right);
+    if(pulled)a.tugs++;
+    if(a.catches>=3||(a.fun>=7&&(!loose||a.catches>1))){
+     a.pin=null;return relax();
+    }
+    if(loose){
+     note(s,'引っ張ると、するっと抜けた。');
+     a.release=heldTip(a);a.pin=null;changeToy(a,'slip');
+    }else{
+     a.pin=heldTip(a);a.pull=0;a.effort=0;changeToy(a,'hold');
+    }
+   }
+  }
+ }else if(m==='slip'&&t>.28){
+  changeToy(a,'watch');
+ }
 }
 // Only record a visible gesture. Calling the cat or opening a close-up
 // before the glance must not create an entry for an unseen reaction.
@@ -255,7 +417,7 @@ function settle(s){
  s.clock+=delta-cut;s.lead-=cut;s.deferred=0;
 }
 function resume(s,now){
- upgradeToy(s.toy);
+ upgradeToy(s.toy);upgradeContact(s);
  if(!s.saved)s.saved=now;
  s.deferred+=Math.max(0,(now-s.saved)/1000);
  s.saved=Math.max(now,s.saved);
@@ -263,9 +425,10 @@ function resume(s,now){
 }
 function tick(s,dt){
  s.clock+=6*dt;s.lead+=5*dt;s.catTime+=dt;
- if(s.scene==='pet')s.finger=Math.max(0,s.finger-dt);
+ if(s.scene==='pet')return tickPet(s,dt);
  if(s.scene==='toy')return playToy(s,dt);
  if(s.scene!=='room')return;
+ if(s.afterToy>0)s.afterToy=Math.max(0,s.afterToy-dt);
  s.age+=dt;s.cue=Math.max(0,s.cue-dt);
  if(s.action==='pet'&&s.target){
   s.target.x=s.cat.x+(s.cat.x<180?43:-43);s.target.y=Math.min(s.cat.y+6,298);
@@ -273,16 +436,27 @@ function tick(s,dt){
  if(s.target&&walk(s.p,s.target,144,dt)){
   s.target=null;
   if(s.action==='food'&&s.meal==='empty')s.scene='food';
-  else if(s.action==='pet'&&dist(s.p,s.cat)<82)s.scene='pet';
+  else if(s.action==='pet'&&dist(s.p,s.cat)<82)beginPet(s);
   s.action='';
  }
  if(s.scene==='room')eating(s,dt);
  if(s.scene==='room'&&['empty','done'].includes(s.meal))settle(s);
 }
+function validPlay(a,num,point){
+ if(!a.origin)return a.origin===undefined&&['wait','watch','wiggle','jump','end'].includes(a.phase);
+ const held=['hold','kick'].includes(a.phase);
+ return point(a.origin)&&typeof a.right==='boolean'&&
+  ['catches','misses','tugs','fun','pull','effort'].every(k=>num(a[k]))&&
+  (held?point(a.pin):a.pin===null)&&(a.phase!=='slip'||point(a.release))&&
+  (a.phase!=='miss'||num(a.land,360))&&a.phase!=='end';
+}
 function valid(s){
  const choice=(v,...opts)=>opts.includes(v),num=(v,max=1e12)=>Number.isFinite(v)&&v>=0&&v<=max;
  const point=p=>p&&num(p.x,360)&&num(p.y,360);
- const a=s?.toy;
+ const a=s?.toy,c=s?.touch;
+ if(c!==undefined&&!(c&&choice(s.nature,'','patient','sensitive','playful')&&
+  choice(c.phase,'idle','stroke','ask','calm','nip','bite','grab','handKick','free')&&
+  choice(c.mood,'',...petCases)&&num(c.timer)&&num(c.travel)&&num(c.requests)&&num(c.limit)))return false;
  return !!(s?.schema===1&&(s.intro===undefined||s.intro===false||
   s.intro===true&&s.day===1&&s.meal==='empty'&&s.scene==='room'&&s.target===null)&&
   (s.greeting===undefined||num(s.greeting,20))&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=16&&
@@ -290,7 +464,7 @@ function valid(s){
   choice(s.scene,'room','food','toy','pet')&&choice(s.meal,'empty','done','return','eat','call','watch','follow','pause','solo')&&
   choice(s.range,'near','either','far')&&choice(s.gaze,'look','either','avert')&&
   choice(s.action,'','food','pet')&&point(s.p)&&point(s.cat)&&(s.target===null||point(s.target))&&
-  point(a)&&(a.wand===undefined||a.wand===1)&&choice(a.phase,'wait','watch','wiggle','jump','end')&&choice(a.result,'','miss','catch','pass')&&
+  point(a)&&(a.wand===undefined||a.wand===1)&&choice(a.phase,'wait','watch','wiggle','jump','end','hold','kick','slip','miss','sleep','groom','walk')&&validPlay(a,num,point)&&(s.afterToy===undefined||num(s.afterToy,3))&&choice(a.result,'','miss','catch','pass')&&
   num(a.timer)&&num(a.start)&&num(a.target,360)&&(!['jump','end'].includes(a.phase)||a.result==='pass'||num(a.land,360))&&
   ['look','near','solo','called','away','played','visiting','sleepy'].every(k=>typeof s[k]==='boolean')&&
   ['wait','age','cue','finger','catTime','clock','lead','deferred','holding','revision'].every(k=>num(s[k]))&&
@@ -432,13 +606,28 @@ function drawRoom(s){
  else if(glance&&age%6.5>5.2)label='にゃ？';
  if(label)bubble(label,c.x,c.y-74);
 }
-function wandBase(a,t){
- const h=gripFor(a);
- // Physical grip strip, separate from the cat and the landing point.
+function shaft(a){
+ const h=gripFor(a),p=heldTip(a);
+ let x=p.x,y=p.y;
+ if(a.phase==='slip'){
+  const f=(1-clamp(a.timer/.23,0,1))**2;
+  x+=(a.release.x-x)*f;y+=(a.release.y-y)*f;
+ }
+ // The grip yields against the paws, then springs back under the finger.
+ let dx=h.x-x,dy=h.y-y;
+ if(a.pin||a.phase==='slip'){
+  dx=clamp(dx,-72,72);
+  dy=clamp(dy,Math.max(261-y,59),Math.max(261-y,Math.sqrt(wand.length**2-dx*dx)));
+  dx=clamp(dx,-Math.sqrt(Math.max(0,125**2-dy*dy)),Math.sqrt(Math.max(0,125**2-dy*dy)));
+ }
+ return {x,y,h:{x:x+dx,y:y+dy},angle:Math.atan2(-dx,dy),len:Math.hypot(dx,dy)};
+}
+function wandBase(a,t,b){
+ const {h,angle,len}=b;
  r(0,wand.strip,360,108,'#133744ba');
  r(0,wand.strip,360,2,'#badac0');
  for(let x=15;x<355;x+=12)r(x,wand.strip+5,5,2,'#a8d9c47a');
- if(a.phase==='wait'){
+ if(a.phase==='wait'||a.phase==='hold'&&a.timer>.6&&a.catches===1&&!a.tugs){
   const pulse=Math.round(Math.sin(t*4)*4);
   for(const sign of [-1,1]){
    const x=h.x+sign*(41+pulse);
@@ -446,10 +635,12 @@ function wandBase(a,t){
    for(let i=0;i<6;i++)r(x+sign*(10-i),h.y-i,3,2*i+1,cream);
   }
  }
- // Rotate the entire rigid pole around its grip. The tuft is on the far end.
- g.save();g.translate(h.x,h.y);g.rotate(Math.atan2(a.x-h.x,h.y-a.y));
- r(-3,-wand.length,7,wand.length,ink);r(-1,-wand.length,3,wand.length,'#ffbf63');
- r(-1,-wand.length,1,wand.length,'#fff2ae');
+ g.save();g.translate(h.x,h.y);g.rotate(angle);
+ const bend=clamp((wand.length-len)*.65,0,17)*(a.x>b.x?1:-1);
+ for(let j=0;j<=len;j++){
+  const offset=Math.sin(Math.PI*j/len)*bend;
+  r(offset-3,-j,7,2,ink);r(offset-1,-j,3,2,'#ffbf63');r(offset-1,-j,1,2,'#fff2ae');
+ }
  block(-10,-24,21,48,gold);r(4,-22,5,44,'#cf6e42');
  for(let y=-17;y<20;y+=7)r(-8,y,17,2,'#d87942');
  r(-6,-21,3,41,cream);block(-8,-31,17,10,aqua);
@@ -459,33 +650,137 @@ function wandBase(a,t){
   g.arc(h.x,h.y,25+2*Math.cos(t*5),0,Math.PI*2);g.stroke();
  }
 }
-function plume(a){
- const h=gripFor(a);
- g.save();g.translate(a.x,a.y);g.rotate(Math.atan2(a.x-h.x,h.y-a.y));
+function plume(b){
+ g.save();g.translate(b.x,b.y);g.rotate(b.angle);
  for(const i of [-1,1,0]){
   g.save();g.rotate(i*.74);block(-6,i?-25:-32,12,i?25:32,i===1?gold:i?'#ee4d5d':'#ff7361');
   r(-2,i?-20:-27,3,i?17:24,cream);g.restore()
  }
  block(-7,-6,14,14,gold);r(-3,-3,4,4,cream);g.restore();
 }
+// Pixel-art poses for the tussle and wash. Keep the face and markings of the
+// standing frames, articulate the wrists, ankles and tail around the same tip.
+const fur='#ef9037',stripe='#7a3428',sock='#fff1d9',shade='#c45c2d';
+function oval(x,y,w,h,c,b=ink){
+ for(let i=-h;i<=h;i++){
+  const d=Math.round(w*Math.sqrt(1-(i/(h+.35))**2));
+  r(x-d,y+i,2*d+1,1,b);
+  if(Math.abs(i)<h-1&&d>2)r(x-d+2,y+i,2*d-3,1,c);
+ }
+}
+function limb(x,y,u,v,w,c=fur){
+ const count=Math.ceil(Math.hypot(u-x,v-y)/2)+1;
+ for(let k=0;k<2;k++)for(let n=0;n<=count;n++){
+  const t=n/count,d=w-2*k;
+  oval(x+(u-x)*t,y+(v-y)*t,d,d,k?c:ink,k?c:ink);
+ }
+}
+function paw(x,y){
+ oval(x,y,8,6,sock);
+ for(const d of [-3,2])r(x+d,y+1,1,3,'#df916c');
+}
+function face(x,y,closed,angle,lick=0){
+ g.save();g.translate(Math.round(x),Math.round(y));g.rotate(angle);
+ g.beginPath();g.moveTo(-29,-24);g.lineTo(23,-24);g.lineTo(26,-4);
+ g.lineTo(26,10);g.lineTo(16,17);g.lineTo(8,23);g.lineTo(-9,23);g.lineTo(-30,11);g.closePath();g.clip();
+ g.drawImage(sheet,closed?5*152:0,0,152,136,-50,-83,152,136);g.restore();
+ if(lick>0){
+  g.save();g.translate(x,y);g.rotate(angle);
+  oval(-3,10+lick,4,2+lick,'#ff7990','#962e4b');g.restore();
+ }
+}
+function clutch(a,b,t,hand=false){
+ const kicking=a.phase==='kick',sign=a.right?-1:1;
+ const swing=kicking?Math.sin(a.timer*25):0;
+ const bob=kicking?2*swing:Math.sin(t*4);
+ const x=b.x,y=b.y;
+ shadow(x+sign*46,y+20,58,9);
+ g.save();g.translate(Math.round(x),Math.round(y));g.scale(sign,1);
+ // Tail trails behind the hip, away from the front paws.
+ const lift=Math.round(7*Math.sin(t*(kicking?13:4)));
+ for(let pass=0;pass<2;pass++)for(let i=22;i>=0;i--){
+  const q=i/22,X=67+47*q,Y=1-21*Math.sin(q*2.5)-q*q*(22+lift);
+  const c=!pass?ink:i>18?stripe:Math.floor(i/4)%2?fur:shade;
+  oval(X,Y,pass?5:7,pass?5:7,c,c);
+ }
+ // Far hind leg, flank, white belly and collar.
+ const far=25+Math.round(15*swing);
+ limb(58,3,far,13,8,shade);paw(far,13);
+ oval(43,-6+bob,39,24,fur);
+ oval(37,3+bob,27,12,sock,sock);
+ for(let i=0;i<3;i++){
+  const x=40+i*10,y=-28+i+bob;
+  for(let j=0;j<9;j++)r(x+j*.33,y+j,6-Math.floor(j/2),1,stripe);
+ }
+ limb(19,-13,29,-21,4,red);
+ // The far forepaw passes behind the feathers.
+ limb(18,-9,-7,-4,6,shade);paw(-7,-4);
+ g.restore();
+ if(hand)sleeve(-5,-10,.76,1.07);
+ else plume(b);
+ g.save();g.translate(Math.round(x),Math.round(y));g.scale(sign,1);
+ face(13+bob,-32+bob,kicking&&swing>.72,-.24+.05*bob);
+ // One thigh folds as the other leg kicks the shaft.
+ const push=kicking?(1+swing)/2:.12;
+ const contact=clamp(sign*(b.h.x-b.x)*20/(b.h.y-b.y),2,21);
+ const foot=Math.round(38+(contact-38)*push),heel=Math.round(60-18*push);
+ oval(64,0+bob,18,18,fur);
+ r(67,-8+bob,12,3,stripe);r(69,-2+bob,11,3,stripe);
+ limb(61,5,heel,10,9);limb(heel,10,foot,17+Math.round(3*push),7);
+ paw(foot,17+Math.round(3*push));
+ limb(25,0,14,9,7);limb(15,9,3,6,6);paw(2,6);
+ if(kicking&&swing>.45){
+  for(let i=0;i<3;i++)r(foot-16-i*2,14+i*5,7,2,cream);
+ }
+ g.restore();
+ if(hand)return;
+ if(kicking)bubble('ケリケリッ',x+46*sign,y-84);
+ else if(a.timer<.63)bubble('がしっ！',x+43*sign,y-85);
+}
+function wash(x,y,t,right){
+ const phase=t*8,lick=Math.max(0,Math.round(5*Math.sin(phase)));
+ const rub=t%2.2>1.34?Math.round(23*Math.sin((t%2.2-1.34)*Math.PI/.86)):0;
+ g.save();g.translate(Math.round(x),Math.round(y));g.scale(right?-1:1,1);
+ shadow(2,0,46,8);
+ limb(27,-8,51,-8,7);limb(51,-8,58,-14+Math.round(4*Math.sin(t*3)),6,stripe);
+ oval(1,-32,24,34,fur);oval(-9,-34,12,25,sock,sock);
+ oval(19,-18,18,19,fur);r(22,-29,10,3,stripe);r(25,-23,9,3,stripe);
+ paw(14,-2);limb(-7,-24,-9,-5,7);paw(-9,-2);
+ face(-14,-62+lick*.9,true,-.16-rub*.017,rub?0:lick);
+ limb(-16,-26,-26,-40-rub*.45,6);
+ paw(-24-rub*.47,-40-rub);
+ g.restore();
+}
 function drawToy(s){
- const a=s.toy,t=s.catTime,m=a.phase;
- let right=(m==='jump'||m==='end'&&a.result!=='pass'?a.target:a.x)>180;
- wandBase(a,t);
- let x=180,y=149,j=0,f=s.sleepy?31:Math.floor(t*3)%8;
+ const a=s.toy,t=s.catTime,m=a.phase,b=shaft(a);
+ wandBase(a,t,b);
+ if(a.pin){clutch(a,b,t);return}
+ let {x,y}=a.origin;
+ if(m==='groom'){
+  plume(b);wash(x,y,a.timer,x<180);
+  if(a.timer>.39&&a.timer<2.3)bubble('ぺろぺろ',x,y-111);
+  return;
+ }
+ if(m==='walk'){
+  plume(b);
+  const d=a.timer<.28?0:(a.timer-.28)*111;
+  x+=a.right?d:-d;y-=Math.min(45,d*.34);
+  shadow(x,y,50,8);cat(x,y+2*Math.sin(t*19),8+Math.floor(t*9)%4,1,a.right);
+  if(a.timer>.25&&a.timer<1.25)bubble('すたすた',x,y-114);
+  return;
+ }
+ const right=m==='jump'||m==='miss'?a.right:aimRight(a);
+ let j=0,f=s.sleepy?31:Math.floor(t*3)%8;
  if(m==='watch')f=s.sleepy?(a.timer<.3?5:31):16;
  if(m==='wiggle')f=18+Math.floor(t*10)%4;
- if(m==='jump'||m==='end'&&a.result!=='pass'){
-  j=m==='end'?1:clamp(a.timer/.52,0,1);
-  // Commit to one arc. Only follow through with the paw after a catch.
-  const adjust=a.result==='catch'?1-(1-clamp(a.timer/.11,0,1))**2:0;
-  const tx=a.target+(a.x-a.target)*adjust,ty=a.land+(a.y-a.land)*adjust;
-  x+=(clamp(tx+(right?-51:51),72,288)-x)*j;
-  y+=(ty+17-y)*j;
-  f=j===1?(a.result==='catch'?25:17):j<.25?10:22+Math.floor(j*3);
+ if(m==='jump'){
+  j=clamp(a.timer/flightTime(a),0,1);
+  const end=landing(a.target,a.land,right);
+  x+=(end.x-x)*j;y+=(end.y-y)*j;
+  f=j<.25?10:22+Math.floor(j*3);
  }
- shadow(x,y,65,10);
- if(a.result==='catch')plume(a);
+ if(m==='miss'||m==='slip')f=17;
+ shadow(x,y,57,9);
  if(m==='wiggle'){
   // Front paws stay planted. Alternate rear steps shift the haunch and tail.
   g.save();g.translate(x,y);g.scale(right?-1:1,1);
@@ -496,9 +791,59 @@ function drawToy(s){
    g.drawImage(sheet,f%8*152+77,(f>>3)*136+i,75,1,0,i-127,75+d,1);
   }
   g.restore()
- }else cat(x,y-59*Math.sin(j*Math.PI),f,1,right);
- if(a.result!=='catch')plume(a);
- if(m==='end')bubble({pass:'……すぴー',miss:'あれっ？',catch:'がしっ！'}[a.result],x,y-120);
+ }else cat(x,y-(a.catches+a.misses?36:53)*Math.sin(j*Math.PI),f,1,right);
+ plume(b);
+ if(m==='sleep'||m==='miss'||m==='slip')bubble({sleep:'……すぴー',miss:'すかっ',slip:'すぽっ'}[m],x,y-116);
+}
+// Local axes run from fingertip to cuff. Draw beneath the gripping paws.
+function sleeve(x,y,angle,scale){
+ g.save();g.translate(x,y);g.rotate(angle);g.scale(scale,scale);
+ const skin='#ffbd88',dark='#da7853';
+ block(32,-9,150,19,'#498ac5');r(36,4,144,4,'#325991');
+ block(31,-11,9,23,aqua);r(34,-9,2,19,cream);
+ block(13,-10,21,21,skin);r(17,5,14,4,dark);
+ for(let i=3;i>=0;i--){
+  const px=[8,3,0,4][i],py=-10+i*5;
+  block(px,py,20-px,8,skin);r(px+3,py+3,3,2,'#ffdbab');
+ }
+ r(16,-8,10,15,skin);r(19,-11,10,6,skin);
+ limb(15,-10,24,-6,4,skin);
+ g.restore()
+}
+function drawContact(s){
+ const a=s.touch,m=a.phase,t=a.timer;
+ if(m==='grab'||m==='handKick'){
+  const kick=m==='handKick';
+  g.save();g.translate(100,219);g.scale(1.91,1.91);
+  clutch({right:false,phase:kick?'kick':'hold',timer:t},{x:0,y:0,h:{x:80,y:86}},s.catTime,true);
+  g.restore();
+  bubble(kick?'ケリケリッ':'がしっ！',188,68);return;
+ }
+ const ask=m==='ask',quick=m==='bite',nibble=m==='nip';
+ const lifting=ask?Math.max(0,Math.sin(Math.min(t*3.45,Math.PI*2)*1.5)):0;
+ const push=quick?Math.sin(Math.min(1,t/.32)*Math.PI):0;
+ const shut=m==='stroke'||m==='calm'||nibble||ask&&lifting>.28||s.finger>0;
+ shadow(194,292,103,13);
+ cat(204-9*push,291-9*lifting,shut?30:quick?16:Math.floor(s.catTime*3)%8,1.85);
+ if(ask){
+  sleeve(198,156-12*lifting,Math.PI+.12,1.9);
+  if(t<1.4)bubble('ぐいっ',166,90);
+ }else if(quick||nibble||m==='free'){
+  const gentle=a.mood==='nip';
+  const retract=m==='free'?Math.min(1,t/(gentle ? .56:.23)):0;
+  const dx=gentle?6*Math.sin(t*8):push*11;
+  if(a.mood==='wrestle'){
+   sleeve(146-dx+208*retract,231+retract*113,.76,1.86);
+  }else sleeve(151-dx-205*retract,243+retract*53,Math.PI-.22,1.84);
+  if(m!=='free'){
+   oval(149-dx,226,9,gentle?3:6,ink);
+   r(142-dx,223,4,5,sock);r(153-dx,223,4,5,sock);
+   bubble(gentle?'かぷっ':'ガブッ！',135,111);
+  }
+ }else if(m==='stroke'){
+  heart(100,125+Math.sin(s.catTime*6)*5);
+  bubble('ゴロゴロ',190,115);
+ }
 }
 function draw(s){
  g.imageSmoothingEnabled=false;
@@ -506,10 +851,10 @@ function draw(s){
  else{
   g.drawImage(home,0,0,360,360);
   if(s.scene==='toy')drawToy(s);
+  else if(s.scene==='pet'&&!s.finger)drawContact(s);
   else{
-   const t=s.catTime;
    shadow(194,292,103,13);
-   cat(204,291,s.pet>0?30:Math.floor(t*3)%8,1.85);
+   cat(204,291,Math.floor(s.catTime*3)%8,1.85);
    if(s.scene==='food')dish(87,296,1.85,0);
    else if(s.finger>0){
     let shift=Math.round(Math.max(0,.35-s.finger,s.finger-1.25)*145);
@@ -519,8 +864,7 @@ function draw(s){
     for(let i=0;i<3;i++)block(51-shift,222+16*i,38-i*3,19,'#f8b783');
     block(-10-shift,215,43,68,aqua);r(22-shift,217,6,64,cream);
     heart(117,116,1);
-   }else if(s.pet>0)heart(107,122+Math.sin(t*5)*6);
-   else if(s.pet<0)bubble('もうちょっと…',122,118);
+   }
   }
  }
 }
@@ -531,12 +875,17 @@ home.src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAWgAAAEoCAIAAAD63/zuAAAf
 const $=id=>document.getElementById(id),stage=$('stage'),g=stage.getContext('2d'),popup=$('popup');
 const key='sikumilab.cat-days.run.1',config=key+'.options',backup=key+'.previous';
 let s=fresh(),trial=null,normal=null,started=false,problem='',blocked=false,settings={sound:false,vibe:true};
-let last=0,savedAt=0,banner='',until=0,press=null,lastPet=0,audio=null,menu='',lastPanel='',lastEvent='',keys=new Set();
+let last=0,savedAt=0,banner='',until=0,press=null,audio=null,menu='',lastPanel='',lastEvent='',keys=new Set();
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const btn=(id,label,style='')=>'<button data-act="'+id+'" class="'+style+'">'+label+'</button>';
 const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
 const heading=t=>'<h2>'+t+'</h2>';
+function stopBuzz(){
+ stopPurr(true);
+ if(settings.vibe&&(s.scene==='pet'||s.scene==='toy'))navigator.vibrate?.(0);
+}
 function display(k,html){
+ if(!popup.open&&k!=='title')stopBuzz();
  menu=k;keys.clear();press=null;popup.innerHTML=html;
  if(k==='title')popup.querySelector?.('button')?.setAttribute('autofocus','');
  if(!popup.open)popup.showModal();
@@ -606,7 +955,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.3.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.4.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -618,12 +967,12 @@ function purpose(){
  '<h3>お世話のあと　「あ、変わった」</h3><p>自分が動いたり、待ったりしたときの猫の反応に気づき、次の行動を自分で選べた。</p>'+
  '<h3>２日目　「昨日のこと、覚えてる？」</h3><p>手帳を開く前に、昨日の自分の行動と今朝の猫の様子が結びついた。</p></div>'+
  '<p><b>ここまで感じられたら、試作の狙いは達成です。</b>１通りで十分。伝わらなかったところは、ゲームの改善点です。</p>'+
- '<h3>猫じゃらしは、もうひとつの実験</h3><p>猫の構えを見て、羽を引くか、つかまえさせるか迷った？　どちらを選んでも大丈夫です。</p>'+
+ '<h3>猫じゃらしで遊んだら</h3><p>捕まったあと、思わず引っ張り返した？　そのあとの反応に「さっきまであんなに夢中だったのに」と笑えたら、狙いどおりです。</p>'+
  btn('guideBack','戻る','mint'))
 }
 function help(){
- const here=s.scene==='toy'?'画面下の黄色い持ち手をドラッグ。棒の先の羽が動きます。手を止めたり、横に引いたりしてみよう。':
-  s.scene==='pet'?'猫の体を指でなぞれます。手を止めるとどうなるかな？':
+ const here=s.scene==='toy'?'画面下の黄色い持ち手をドラッグ。棒の先の羽が動きます。捕まっても、そのまま横に引けます。「片づける」でいつでも部屋に戻れます。':
+  s.scene==='pet'?'頭や背中を指でなぞります。手を止めたとき、なで続けたときの反応を見てみよう。いつでも部屋に戻れます。':
   s.scene==='food'?'器をタップするか「器に出す」を押せます。部屋に戻ってからも歩けます。':
   '床をタップすると、青い服のあなたが歩きます。猫や器、机にも直接触れます。';
  display('help',heading('どう遊ぶ？')+'<p>'+here+'</p>'+
@@ -645,8 +994,8 @@ function reflection(){
 }
 function settingsPage(){
  display('menu',heading('設定と保存')+'<p>床をタップ、または押したまま動かして移動。PCは方向キーでも歩けます。猫に触れると接写になります。</p>'+
- btn('lab','個別に検証する')+row(btn('sound','効果音 '+(settings.sound?'入':'切')),btn('vibe','振動 '+(settings.vibe?'入':'切')))+
- '<p><small>擬音は常時表示します。振動は対応端末のみ。</small></p>'+
+ btn('lab','個別に検証する')+row(btn('sound','音（ゴロゴロ含む） '+(settings.sound?'入':'切')),btn('vibe','振動 '+(settings.vibe?'入':'切')))+
+ '<p><small>なでると、研究室の「やわらか」23Hzでゴロゴロ。音と振動は別々に切り替えられます。振動は対応端末のみ。</small></p>'+
  (trial?'<p>個別検証中。通しの記録を保護しています。</p>':
  '<h3>このブラウザの記録</h3><p>'+esc(problem||'自動保存。別の端末へ移る場合は書き出してください。')+'</p>'+
  (started?btn('dump','書き出す'):'')+row(btn('load','読み込む'),btn('backup','退避分を確認'))+
@@ -667,26 +1016,41 @@ function lab(){
  (trial?row(btn('retry','同じ条件で再試行','sun'),btn('exit','検証を終了','mint')):'')+
  '<h3>１日目から　距離と視線</h3>'+row(pick('range',{near:'近くにいて',either:'どちらでも',far:'離れて'}),pick('gaze',{either:'どちらでも',look:'見ていて',avert:'見ないで'}))+btn('try','この条件で始める','mint')+
  '<h3>２日目から　昨日の食事</h3>'+row(btn('early','先に戻った'),btn('called','呼ばれて戻った'))+row(btn('stayed','そばにいた'),btn('selfReturn','猫だけ戻った'))+
- '<h3>猫じゃらし</h3>'+row(btn('awake','遊びたい'),btn('sleepy','眠たい'))+btn('back','戻る'))
+ '<h3>猫じゃらし</h3>'+row(btn('awake','遊びたい'),btn('sleepy','眠たい'))+
+ '<h3>なでる</h3>'+row(btn('more','ずっとなでて'),btn('nip','甘噛み'))+
+ row(btn('bite','ガブッ'),btn('wrestle','手を抱えてケリケリ'))+btn('sudden','催促したのに…')+btn('back','戻る'))
 }
 function startTrial(state){
  if(!trial){if(!fromTitle)save();normal=s}
- trial=JSON.stringify(state);s=state;lastEvent='';close()
+ stopBuzz();trial=JSON.stringify(state);s=state;lastEvent='';close()
 }
 function nextDay(){
  if(s.scene!=='room'||!['empty','done'].includes(s.meal))return flash('食事の途中。ひと段落してから。');
  display('day',heading('ひと晩、過ごす？')+'<p>'+(s.meal==='empty'?'この試作では、食事中の接し方が翌朝のしぐさに残ります。今回は食事を見送って、':'')+'２日目の朝に進みます。</p>'+btn('next','おやすみなさい','sun')+btn('back','もう少し起きている'))
 }
-function leaveScene(){s.scene='room';s.pet=0;s.finger=0;s.target=null;s.action='';s.toy=toy();press=null}
+function leaveScene(){
+ stopBuzz();s.touch=newTouch();
+ s.scene='room';s.pet=0;s.finger=0;s.target=null;s.action='';s.toy=toy();press=null;until=0
+}
 function activate(id){
  if(menu==='title'&&!started&&!blocked&&$('catname'))draftName=$('catname').value.trim();
  if(!popup.open&&s.intro&&['hey','call','finger','toy','turn','skip'].includes(id))enterRoom(s);
+ if(petCases.includes(id)){
+  const state=fresh(s.name);state.p={...side};beginPet(state,id);return startTrial(state);
+ }
  if(outcomes.includes(id))return startTrial(fresh(s.name,id));
  if(['sound','vibe'].includes(id)){
   settings[id]=!settings[id];try{localStorage.setItem(config,JSON.stringify(settings))}catch{}
   if(id==='sound')sound();else if(settings.vibe)navigator.vibrate?.(30);return settingsPage()
  }
  switch(id){
+ case 'petAudio':
+  if(s.scene!=='pet')return;
+  stopPurr(true);settings.sound=!settings.sound;
+  try{localStorage.setItem(config,JSON.stringify(settings))}catch{}
+  if(settings.sound)primePurr();
+  if(s.touch.phase==='stroke'&&s.touch.timer<.84)startPurr();
+  break;
  case 'begin':{
   let n=$('catname').value.trim();if(!n){$('catname').focus();return}
   s=firstMorning(n);fromTitle=false;started=true;close();break}
@@ -710,20 +1074,20 @@ function activate(id){
  case 'awake':case 'sleepy':{
   const state=fresh(s.name,'','near','either',id==='sleepy');state.scene='toy';return startTrial(state)}
  case 'retry':return startTrial(JSON.parse(trial));
- case 'exit':s=normal;trial=normal=null;lastEvent='';if(!started||fromTitle)return title();return close();
+ case 'exit':stopBuzz();s=normal;trial=normal=null;lastEvent='';if(!started||fromTitle)return title();return close();
  case 'day':return nextDay();
  case 'next':tomorrow(s);close();break;
  case 'food':move(s,side.x,side.y,s.meal==='empty'?'food':'');break;
  case 'desk':move(s,desk.x,desk.y);break;
  case 'turn':s.look=!s.look;flash(s.look?'目を向けた。':'そっと 目をそらした。',.8);break;
- case 'toy':s.target=null;s.action='';s.scene='toy';s.toy=toy();break;
- case 'resetToy':s.toy=toy();break;
+ case 'toy':s.afterToy=0;s.target=null;s.action='';s.scene='toy';s.toy=toy();break;
  case 'serve':if(serve(s))sound(520);break;
  case 'leave':leaveScene();break;
  case 'pet':move(s,s.cat.x+(s.cat.x<180?43:-43),s.cat.y+6,'pet');break;
  case 'finger':
+  if(s.scene==='pet'&&petLocked(s.touch))return;
   if(dist(s.cat,s.p)>83)return flash('ちょっと、指が届かない。');
-  s.target=null;s.action='';s.scene='pet';s.pet=1.7;s.finger=1.6;flash('すんすん…… ちょん。');note(s,'鼻が、指先にちょんと触れた。');
+  s.target=null;s.action='';beginPet(s);s.finger=1.6;flash('すんすん…… ちょん。');note(s,'鼻が、指先にちょんと触れた。');
   if(settings.vibe)navigator.vibrate?.(18);break;
  case 'call':s.greeting=20;if(['empty','done'].includes(s.meal))s.holding=4;
   flash(s.name+'、おいで。');sound(440);break;
@@ -762,18 +1126,150 @@ function hud(){
   else if(s.meal==='eat'&&s.remaining>7)msg='カリカリ……。\n食べている間も歩いたり、向きを変えたりできます。';
   else if(end)msg=s.day===1?'ひと息ついたら「翌日へ」。遊んでからでも大丈夫。':'どんな２日間だった？　「振り返る」でひと休み。';
  }
- if(s.scene==='toy')msg={wait:'下の黄色い持ち手をドラッグしてみよう。',watch:'耳が、ぴくっ。',wiggle:'おしり、ふりふり……',jump:'ぴょんっ！',end:{catch:'つかまえた！',miss:'すかっ。',pass:'今日は眠いらしい。'}[a.result]}[a.phase];
+ if(room&&s.afterToy>0&&!s.target)msg='下僕「？？？」';
+ if(s.scene==='toy'){
+  msg={wait:'下の黄色い持ち手をドラッグしてみよう。',watch:a.catches?'……また狙ってる。':'耳が、ぴくっ。',
+   wiggle:'おしり、ふりふり……',jump:'ぴょんっ！',miss:'すかっ。',sleep:'……すぴー。',
+   hold:a.catches===1&&!a.tugs?'むぎゅっ。持ち手を引っ張ってみよう。':'ぎゅうう……',
+   kick:'ケリケリケリッ！',slip:'すぽっ！',walk:a.timer<.7?'……':'下僕「？？？」',
+   groom:a.timer<.7?'……':'下僕「？？？」'}[a.phase];
+ }
  if(s.scene==='food')msg='器をタップして、ご飯を出せます。';
- if(s.scene==='pet')msg=s.pet>0?'ゴロゴロゴロ……':'指でそっと なでてみよう。';
+ if(s.scene==='pet')msg=s.finger>0?'すんすん…… ちょん。':({
+  stroke:'ゴロゴロゴロ……',ask:'ぐいっ。',calm:'……ふぅ。',nip:'かぷっ。',bite:'ガブッ！',
+  grab:'がしっ！',handKick:'ケリケリケリッ！',free:s.touch.mood==='nip'?'……。':'下僕「？？？」'
+ })[s.touch.phase]||'頭や背中を指でそっと なでてみよう。';
  const message=performance.now()<until?banner:msg;
  if($('say').textContent!==message)$('say').textContent=message;
- let panelKey=[s.scene,s.day,empty,end,s.look,a.phase==='end',!!trial,!!s.intro].join();
+ let panelKey=[s.scene,s.day,empty,end,s.look,petLocked(s.touch),settings.sound,!!trial,!!s.intro].join();
  if(lastPanel===panelKey)return;lastPanel=panelKey;
  $('panel').innerHTML=room?roomActions():
  s.scene==='food'?row(btn('leave','戻る'),btn('serve','器に出す','sun')):
- s.scene==='toy'?row(btn('leave','片づける'),a.phase==='end'?btn('resetToy','もう一度','sun'):''):
- row(btn('leave','部屋に戻る'),btn('finger','指をさしだす','mint'));
- stage.setAttribute('aria-label',s.intro?'青い服があなたです。床をタップして移動':{room:'家の中。左上に器、右下に机。床を押して移動',food:'器をタップしてご飯を出す',pet:'猫をなでる',toy:'画面下の黄色い持ち手をドラッグして、棒の先の羽を動かす'}[s.scene]);
+ s.scene==='toy'?row(btn('leave','片づける')):
+ row(btn('leave','部屋に戻る'),petLocked(s.touch)?'':btn('finger','指をさしだす','mint'),btn('petAudio',settings.sound?'音を消す':'音を出す'));
+ stage.setAttribute('aria-label',s.intro?'青い服があなたです。床をタップして移動':{room:'家の中。左上に器、右下に机。床を押して移動',food:'器をタップしてご飯を出す',pet:'猫をなでる',toy:'画面下の黄色い持ち手をドラッグして、棒の先の羽を動かす。捕まっても引っ張れる'}[s.scene]);
+}
+
+// もなかのゴロゴロ研究室 v0.1.8 (purr-touch/engine.js): the current やわらか button selects deep.
+const Purr = (() => {
+  const tau = 2*Math.PI;
+  function air(t,seconds) {
+    const x = Math.sin(tau*t/seconds);
+    return .18 + (.76 + .06*x) * Math.pow(Math.abs(x),.46);
+  }
+  function render(freq,breath,harm,tone='deep') {
+    const deep=tone==='deep';
+    const rate=24000, breaths=Math.max(2,Math.round(6/breath));
+    const cycles=Math.round(freq*breath*breaths), seconds=cycles/freq;
+    const frames=Math.round(rate*seconds), actual=seconds/breaths;
+    const samples=new Float32Array(frames);
+    let seed=123477, rumble=0, breeze=0, drift=0, dc=0, round1=0, round2=0, wool=0, peak=.05;
+    for(let i=0;i<frames;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const noise=seed/2147483648-1;
+      rumble+=.046*(noise-rumble);
+      breeze+=.124*(noise-breeze);
+      drift+=.0015*(noise-drift);
+      const t=i/frames*seconds, inhale=Math.sin(tau*t/actual);
+      const env=.23+(.71+.06*inhale)*Math.pow(Math.abs(inhale),.52);
+      const x=t*freq%1, a=tau*x;
+      const body=.29*Math.sin(a)+.16*Math.sin(2*a-.32)+.125*Math.sin(3*a-.51);
+      // Smooth onset and release. Keep the filter memory across pulse boundaries.
+      const onset=1-Math.exp(-((12*x)**2));
+      const end=1-Math.exp(-((6*(1-x))**2));
+      const pulse=onset*end*Math.exp(-2.9*x);
+      const r=x/freq*(1+.058*inhale+.022*Math.sin(3*tau*t/seconds)+.21*drift);
+      const throat=Math.sin(tau*111*r)+.76*Math.sin(tau*207*r+.33)
+        +.33*Math.sin(tau*316*r+.59)+.11*Math.sin(tau*451*r);
+      const airNoise=(breeze-rumble)*(.105+.18*pulse)+rumble*(.46+.28*pulse);
+      const s=env*(body*(1-.48*harm)+harm*(pulse*throat*.99+airNoise)+.035*rumble)*(1+.9*drift);
+      dc+=.0012*(s-dc);
+      round1+=(deep ? .087 : .166)*(Math.tanh((s-dc)*1.24)-round1);
+      round2+=(deep ? .087 : .166)*(round1-round2);
+      // Add a low, rounded third pole only for the muffled comparison.
+      wool+=.053*(round2-wool);
+      samples[i]=deep ? wool : round2;
+      peak=Math.max(peak,Math.abs(samples[i]));
+    }
+    // Fade only the loop seam, leaving the middle of each breath intact.
+    for(let i=0;i<frames;i++)samples[i]*=.9/peak*Math.min(1,i/170,(frames-i-1)/170);
+    return {samples,rate,actual,speed:frames/(rate*seconds)};
+  }
+  // Round absolute pulse times, not period-by-period, to avoid carrying errors.
+  function pattern(freq,mode,breath,follow,first=0,count=Math.round(freq*1.2)){
+    const periods=[], step=1000/freq;
+    for(let n=first;n<first+count;n++){
+      const total=Math.round((n+1)*step)-Math.round(n*step);
+      const depth=follow ? .32+.68*air(n/freq,breath):1;
+      const on=Math.max(1,Math.min(total-1,Math.round(total*[.25,.5,.75][mode]*depth)));
+      periods.push(on,total-on);
+    }
+    // Android implementations can drop the last pause.
+    return periods.slice(0,-1);
+  }
+  return {render,pattern};
+})();
+const purrPreset={tone:'deep',hz:23,harm:1,breath:1.8,mode:2,follow:true};
+const pulseTime=n=>n*1000/purrPreset.hz;
+// The lab fits a whole number of pulses into three breaths to loop cleanly.
+const purrBreaths=Math.max(2,Math.round(6/purrPreset.breath));
+const syncBreath=Math.round(purrPreset.hz*purrPreset.breath*purrBreaths)/(purrPreset.hz*purrBreaths);
+let voice=null,purrBuffer=null,purrTimer=null,purrSpeed=1;
+function primePurr(){
+ if(!settings.sound)return;
+ try{
+  audio??=new AudioContext();audio.resume().catch(()=>{});
+  if(!purrBuffer){
+   const p=purrPreset,r=Purr.render(p.hz,p.breath,p.harm,p.tone);
+   const b=audio.createBuffer(1,r.samples.length,r.rate);
+   b.copyToChannel(r.samples,0);purrBuffer=b;purrSpeed=r.speed;
+  }
+ }catch{}
+}
+function stopPurr(hard=false){
+ const v=voice;
+ if(!v)return;
+ voice=null;
+ clearTimeout(purrTimer);purrTimer=null;
+ if(v.buzz)navigator.vibrate?.(0);
+ if(v.src){
+  const t=audio.currentTime,d=hard ? .012:.095;
+  v.gain.gain.cancelScheduledValues(t);v.gain.gain.setValueAtTime(v.gain.gain.value,t);
+  v.gain.gain.linearRampToValueAtTime(0,t+d);v.src.stop(t+d);
+ }
+}
+function startPurr(){
+ if(voice||(!settings.vibe&&!settings.sound)||document.hidden||popup.open)return;
+ const v=voice={epoch:performance.now(),buzz:!!(settings.vibe&&navigator.vibrate)};
+ primePurr();
+ if(settings.sound&&purrBuffer){
+  const src=v.src=audio.createBufferSource(),gain=v.gain=audio.createGain();
+  src.buffer=purrBuffer;src.loop=true;src.playbackRate.value=purrSpeed;src.connect(gain);gain.connect(audio.destination);
+  v.at=audio.currentTime+.018;
+  gain.gain.setValueAtTime(0,v.at);gain.gain.linearRampToValueAtTime(1,v.at+.075);
+  src.start(v.at);v.epoch=performance.now()+18;
+ }
+ if(!v.buzz)return;
+ let short=2,retries=0;
+ function schedule(first){
+  if(voice!==v||document.hidden||!settings.vibe)return;
+  const now=performance.now(),stamp=v.src&&audio.getOutputTimestamp?.();
+  if(stamp?.performanceTime>0&&stamp.contextTime>0)
+   v.epoch=stamp.performanceTime+(v.at-stamp.contextTime)*1000;
+  const n=Math.max(first,Math.ceil((now-v.epoch-6)/pulseTime(1)));
+  const p=purrPreset,count=Math.round(p.hz*(short>0 ? .24:1.2));
+  purrTimer=setTimeout(()=>{
+   if(voice!==v||document.hidden||!settings.vibe||popup.open)return;
+   const ok=navigator.vibrate(Purr.pattern(p.hz,p.mode,syncBreath,p.follow,n,count));
+   if(!ok){
+    if(retries<5)purrTimer=setTimeout(()=>schedule(n),180*(++retries));
+    return;
+   }
+   short--;retries=0;
+   purrTimer=setTimeout(()=>schedule(n+count),pulseTime(n+count)-pulseTime(n)-65);
+  },Math.max(0,v.epoch+pulseTime(n)-now));
+ }
+ schedule(0);
 }
 
 function coord(e){
@@ -785,13 +1281,12 @@ function interact(pt,down){
   move(s,pt.x,pt.y);save();return;
  }
  if(s.scene==='toy'){
-  if(s.toy.phase==='end')return;
   if(down){
    if(pt.y<wand.strip){
     press=null;flash('画面下の黄色い持ち手を動かしてね。');return;
    }
    // A re-grab close to the grip must not kick the feather away.
-   const h=gripFor(s.toy),onGrip=dist(h,pt)<29;
+   const h=shaft(s.toy).h,onGrip=dist(h,pt)<29;
    press.dx=onGrip?h.x-pt.x:0;press.dy=onGrip?h.y-pt.y:0;
    press.dragged=false;
    if(!onGrip&&s.toy.phase==='wait')moveGrip(s,pt.x,pt.y,true);
@@ -800,9 +1295,17 @@ function interact(pt,down){
    press.dragged=true;moveGrip(s,pt.x+press.dx,pt.y+press.dy);
   }
  }else if(s.scene==='pet'){
-  if(pt.x>81&&pt.x<322&&pt.y>106&&pt.y<297){
-   s.pet=1.3;if(performance.now()-lastPet>350)sound(181);
-   lastPet=performance.now();note(s,'なでると目を細めた。')
+  if(down)primePurr();
+  const inFur=(Math.hypot((pt.x-154)/54,(pt.y-204)/52)<1||
+   Math.hypot((pt.x-222)/75,(pt.y-236)/47)<1);
+  const prev=press.fur;press.fur=inFur?{x:pt.x,y:pt.y}:null;
+  if(!down&&prev&&inFur){
+   press.dragged=true;
+   const length=dist(pt,prev);
+   if(stroke(s,length)){
+    if(s.touch.phase==='stroke')startPurr();
+    else stopPurr(true);
+   }
   }
  }else if(s.scene==='food'){
   if(down&&dist(pt,{x:87,y:296})<58)activate('serve');
@@ -832,7 +1335,7 @@ document.addEventListener('keydown',e=>{
  if(e.key.startsWith('Arrow')){e.preventDefault();keys.add(e.key)}
 });
 document.addEventListener('keyup',e=>keys.delete(e.key));
-window.addEventListener('blur',()=>{keys.clear();press=null});
+window.addEventListener('blur',()=>{keys.clear();press=null;stopBuzz()});
 popup.oncancel=e=>{e.preventDefault();if(menu!=='title')activate('back')};
 $('file').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -851,15 +1354,29 @@ function loop(now){
    const dx=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),dy=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
    move(s,s.p.x+dx*8,s.p.y+dy*8)
   }
-  if(s.scene==='pet'&&s.pet>0){
-   s.pet-=dt;
-   if(s.pet<=0){s.pet=-1;note(s,'手を止めると、こちらを見上げた。')}
-  }
   while(dt>0){const step=Math.min(dt,.04);tick(s,step);dt-=step}
-  const state=s.meal+s.scene+s.toy.phase+!!s.intro;
+  if(voice&&(s.scene!=='pet'||s.touch.phase!=='stroke'||s.touch.timer>.84))stopPurr();
+  const state=s.meal+s.scene+s.toy.phase+s.touch.phase+!!s.intro;
   if(state!==lastEvent){
    if(s.meal==='call'&&s.scene==='room')sound(710);
-   if(s.scene==='toy'&&s.toy.phase==='end'&&s.toy.result!=='pass')sound(330);
+   if(s.scene==='toy'){
+    const phase=s.toy.phase;
+    if(phase==='hold'&&s.toy.catches)sound(330);
+    if(phase==='kick'){
+     sound(155);
+     if(settings.vibe)navigator.vibrate?.([16,86,15,87,18]);
+    }
+    if(phase==='slip')sound(570);
+   }
+   if(s.scene==='pet'&&petLocked(s.touch)){
+    press=null;
+    const beat={nip:[14],bite:[58],handKick:[19,101,18,101,18,101,16]}[s.touch.phase];
+    if(beat&&s.touch.timer<.2){
+     sound(s.touch.phase==='nip'?340:147);
+     if(settings.vibe)navigator.vibrate?.(beat);
+    }
+   }
+   if(press&&press.scene!==s.scene)press=null;
    lastEvent=state;save()
   }
   if(now-savedAt>2500){save();savedAt=now}
@@ -873,7 +1390,7 @@ Promise.all([sheet.decode(),home.decode()]).then(()=>{
   if(raw){
    blocked=true;problem='保存の読み取り失敗';
    const v=JSON.parse(raw);
-   if(valid(v)){upgradeToy(v.toy);s=v;started=true;blocked=false;problem=''}
+   if(valid(v)){upgradeToy(v.toy);upgradeContact(v);s=v;started=true;blocked=false;problem=''}
   }
   const cfg=JSON.parse(localStorage.getItem(config));
   if(cfg)settings=cfg;
@@ -882,5 +1399,5 @@ Promise.all([sheet.decode(),home.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.3.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.4.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
