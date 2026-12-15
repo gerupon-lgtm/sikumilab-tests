@@ -3,11 +3,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 最初の２日間</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.1.0"><link rel="manifest" href="./manifest.webmanifest?v=0.1.0">
+<link rel="icon" href="./icon.svg?v=0.2.0"><link rel="manifest" href="./manifest.webmanifest?v=0.2.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:#fff4d9;background:#131222;font:600 15px/1.55 system-ui,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-main{width:min(100vw,calc(100dvh - 258px),512px);min-width:min(100vw,320px);background:#201e36;box-shadow:0 4px 30px #0c0a19;user-select:none}
+main{width:min(100vw,calc(100dvh - 300px),512px);min-width:min(100vw,320px);background:#201e36;box-shadow:0 4px 30px #0c0a19;user-select:none}
 header,footer,.row{display:flex;align-items:center;gap:6px}
 header{padding:6px 8px;min-height:58px}
 header div{flex:1;min-width:0}
@@ -20,7 +20,7 @@ button.mint{background:#12695f;border-color:#6cc3ab;box-shadow:inset 0 -3px #073
 button.sun{background:#ffda83;color:#352131;border-color:#fff0bb;box-shadow:inset 0 -3px #cb7d44}
 header button{font-size:14px;padding:6px 10px}
 canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-action:none;cursor:pointer}
-#say{color:#ffdd96;display:flex;justify-content:center;align-items:center;text-align:center;min-height:44px;font-size:14px;line-height:1.35;padding:4px 6px}
+#say{color:#ffdd96;display:flex;justify-content:center;align-items:center;text-align:center;min-height:48px;font-size:14px;line-height:1.35;padding:4px 6px}
 #panel{display:grid;gap:6px;padding:0 7px 6px}
 .row>*{flex:1}.row button{padding:5px 1px;font-size:clamp(13px,4vw,16px)}
 #panel .row:last-child button{min-height:47px}
@@ -34,16 +34,37 @@ input,select{padding:8px;border-radius:6px;border:1px solid #938dab;background:#
 #popup .line{border-left:3px solid #ffda83;padding:2px 10px;margin-bottom:7px}
 #popup img{display:block;width:136px;margin:-12px auto 0;image-rendering:pixelated}
 #popup .center{text-align:center}
+#popup h2{line-height:1.35}
+#popup .hero{font-size:24px;letter-spacing:.08em;margin:0 0 2px}
+#popup .lead{color:#fdf2d6;font-size:15px;line-height:1.7;margin:8px 0 13px}
+#popup .inline{display:flex;align-items:center;gap:8px;justify-content:center}
+.inline input{width:52%;text-align:center}
+button.link{border:0;box-shadow:none;background:none;color:#97e6d8;text-decoration:underline;text-underline-offset:4px;font-size:14px;margin:0}
+#popup .split{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#popup .thread{border-left:3px solid #7fdcca;padding-left:12px}
+#popup .thread p{font-size:14px}
+#panel .welcome{display:flex;align-items:center;min-height:96px;text-align:center;justify-content:center;flex-direction:column;background:#2c2a49;border-radius:9px;gap:3px;padding:5px}
+.welcome span{font-size:13px;color:#dad7ee}
+#panel .welcome button{font-size:13px;min-height:39px;padding:5px}
+#panel .choices button{display:flex;justify-content:center;align-items:center;gap:4px;font-size:clamp(13px,3.65vw,16px)}
+.choices svg{width:21px;height:21px;flex:none}
+#panel .signals button{background:#282640;border-color:#6b6886;font-size:14px}
+#panel .signals button:active{background:#49466c}
+header button{padding:5px 8px}
+#say{white-space:pre-line;text-wrap:pretty}
+#popup img{width:102px;margin:-12px auto -3px}
+#popup .startText{color:#a5efe3}
+@media(max-width:359px){.choices svg{width:16px;height:16px}#panel .choices button{gap:2px;font-size:12px}header button{padding:4px 6px}#say{font-size:13px}}
 @media(max-height:580px) and (orientation:landscape){
  main{display:grid;grid-template-columns:min(100dvh,50vw) 1fr;width:min(98vw,960px);align-items:center}
  canvas{grid-row:1/5;grid-column:1}header,#say,#panel,footer{grid-column:2}
 }
 </style>
 <main>
-<header><div><b id="name"></b><small id="time"></small></div><button data-act="book">手帳</button><button data-act="lab">検証</button><button data-act="menu">設定</button></header>
+<header><div><b id="name"></b><small id="time"></small></div><button data-act="book">手帳</button><button data-act="help">遊び方</button><button data-act="menu">設定</button></header>
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><span id="status"></span><span>下僕の日常　v0.1.0</span></footer>
+<footer><span id="status"></span><span>下僕の日常　v0.2.0</span></footer>
 </main>
 <dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -69,10 +90,20 @@ function toy(){
 }
 function fresh(name='もなか',prior='',range='near',gaze='either',sleepy=false){
  return {schema:1,name,prior,range,gaze,sleepy,day:prior?2:1,scene:'room',
-  p:{...desk},cat:{...bowl},target:null,action:'',look:true,near:false,
+  intro:false,greeting:20,p:{...desk},cat:{...bowl},target:null,action:'',look:true,near:false,
   meal:'empty',remaining:13,wait:0,outcome:'',called:false,away:false,solo:false,
   age:0,cue:0,visiting:false,played:false,pet:0,finger:0,catTime:0,holding:0,
   toy:toy(),log:[],clock:8*3600,lead:0,deferred:0,saved:0,revision:0};
+}
+// Only a new playthrough gets the walk-up. Skip and replay never change the saved home.
+function firstMorning(name){
+ const v=fresh(name);
+ v.intro=true;v.cat={x:88,y:221};
+ return v;
+}
+function enterRoom(s){
+ if(!s.intro)return;
+ s.intro=false;s.greeting=0;
 }
 function note(s,msg){
  const d=s.day+'日目　'+msg;
@@ -85,6 +116,7 @@ function tomorrow(s){
  Object.assign(s,n);return true;
 }
 function move(s,x,y,action=''){
+ enterRoom(s);
  s.target={x:clamp(x,26,335),y:clamp(y,132,298)};s.action=action;
 }
 function serve(s){
@@ -121,8 +153,16 @@ function eating(s,dt){
  if(d<73)s.near=true;
  if(d>95)s.near=false;
  if(s.meal==='empty'){
+  if(s.intro)return;
+  if(s.greeting!=null)s.greeting=Math.min(20,s.greeting+dt);
   if(s.holding>0){
    s.holding=Math.max(0,s.holding-dt);walk(c,{x:p.x+(p.x<185?42:-42),y:p.y},111,dt);return;
+  }
+  if(s.day===1&&s.greeting!=null&&s.greeting<2.5){
+   // A few steps, a glance back, then a walk to the dish.
+   if(s.greeting>.42&&s.greeting<1.05)walk(c,{x:77,y:192},65,dt);
+   if(s.greeting>=1.76)walk(c,bowl,70,dt);
+   return;
   }
   if(s.prior==='called'&&!s.visiting){
    if(s.age>.65&&walk(c,{x:p.x+(p.x<185?42:-42),y:p.y},88,dt)){
@@ -205,7 +245,9 @@ function valid(s){
  const choice=(v,...opts)=>opts.includes(v),num=(v,max=1e12)=>Number.isFinite(v)&&v>=0&&v<=max;
  const point=p=>p&&num(p.x,360)&&num(p.y,360);
  const a=s?.toy;
- return !!(s?.schema===1&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=16&&
+ return !!(s?.schema===1&&(s.intro===undefined||s.intro===false||
+  s.intro===true&&s.day===1&&s.meal==='empty'&&s.scene==='room'&&s.target===null)&&
+  (s.greeting===undefined||num(s.greeting,20))&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=16&&
   choice(s.day,1,2)&&choice(s.prior,'','alone',...outcomes)&&choice(s.outcome,'','alone',...outcomes)&&
   choice(s.scene,'room','food','toy','pet')&&choice(s.meal,'empty','done','return','eat','call','watch','follow','pause','solo')&&
   choice(s.range,'near','either','far')&&choice(s.gaze,'look','either','avert')&&
@@ -294,23 +336,47 @@ function roomBase(){
  for(let i=0;i<12;i++)r(251+i*8,103+i%3*3,7,20-i%3*3,[red,cream,aqua,gold][i%4]);
  r(244,95,115,5,'#ec9a4b')
 }
+function floorHint(t){
+ const x=165,y=242;
+ const pulse=t%1.5/1.5;
+ g.save();
+ g.strokeStyle=gold;g.lineWidth=2;g.globalAlpha=1-pulse;
+ g.beginPath();g.arc(x,y,9+23*pulse,0,Math.PI*2);g.stroke();g.restore();
+ block(x-5,y-5,10,10,gold);
+ // Pixel finger on the rug, never on the object the cat is looking at.
+ g.save();g.translate(x+1,y+2+Math.round(Math.abs(Math.sin(t*3))*5));
+ block(-3,-2,9,21,cream);block(-3,9,23,16,cream);block(-9,12,10,9,cream);
+ r(-5,14,20,5,cream);r(-1,7,5,8,cream);
+ r(6,9,2,5,ink);r(12,10,2,5,ink);
+ block(0,22,18,8,aqua);g.restore();
+}
 function drawRoom(s){
  const {cat:c,p,meal:m,catTime:t,prior,age}=s;
  roomBase();
  dish(54,148,.91,m==='empty'?0:s.remaining/13);
+ if(s.intro)floorHint(t);
  if(s.target){let a=s.target;r(a.x-5,a.y,12,3,cream);r(a.x,a.y-5,3,12,cream)}
  if(p.y<c.y)human(s);
- let turn=m==='follow'||m==='call'||m==='watch'||m==='pause'||s.holding>0||
+ const hello=s.greeting, opening=m==='empty'&&s.day===1&&!s.holding;
+ const glance=opening&&(s.intro||hello<.42||hello>=1.05&&hello<1.76||
+  (hello==null||hello>3)&&dist(c,bowl)<3&&age%6.5>4.5);
+ const sniff=opening&&!glance&&dist(c,bowl)<3&&age%6.5<2;
+ let turn=glance||m==='follow'||m==='call'||m==='watch'||m==='pause'||s.holding>0||
    (m==='empty'&&(prior==='stayed'||prior==='called'&&!s.visiting||prior==='selfReturn'&&age>.85&&age<2.7));
- let running=m==='follow'||m==='return'||m==='solo'||m==='empty'&&prior==='called'&&!s.visiting;
+ let running=opening&&((hello>.42&&hello<1.05)||(hello>=1.76&&dist(c,bowl)>2))||m==='follow'||m==='return'||m==='solo'||m==='empty'&&prior==='called'&&!s.visiting;
  let eat=m==='eat',pulse=Math.sin(t*10);
- let frame=eat?(pulse>0?20:17):running?8+Math.floor(t*9)%4:turn?0:Math.floor(t*3)%8;
+ let frame=sniff?(pulse>.4?19:17):eat?(pulse>0?20:17):running?8+Math.floor(t*9)%4:turn?0:Math.floor(t*3)%8;
  shadow(c.x,c.y,28,5);cat(c.x,c.y+(eat?pulse*1.5:running?pulse*2:0),frame,.54,turn&&p.x>c.x);
  if(p.y>=c.y)human(s);
  let label={watch:prior==='early'?'じーっ':'ぴたっ',follow:'トトトッ',call:'にゃー！',eat:'カリカリ',pause:'……',solo:'すたすた',return:'トコトコ'}[m];
  if(m==='empty'&&s.cue>0)label='にゃっ';
  if(m==='empty'&&prior==='stayed'&&age<4)label='じーっ';
  if(m==='done'&&s.remaining===0&&(t%12)<2)label='ぺろっ';
+ if(s.intro){
+  bubble('あなた',p.x,p.y-88);
+  if(age%5<2.6)bubble('にゃっ',c.x,c.y-69);
+ }else if(glance&&hello>=1.05&&hello<1.76)label='ちらっ';
+ else if(glance&&age%6.5>5.2)label='にゃ？';
  if(label)bubble(label,c.x,c.y-74);
 }
 function feather(a){
@@ -387,6 +453,7 @@ const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
 const heading=t=>'<h2>'+t+'</h2>';
 function display(k,html){
  menu=k;keys.clear();press=null;popup.innerHTML=html;
+ if(k==='title')popup.querySelector?.('button')?.setAttribute('autofocus','');
  if(!popup.open)popup.showModal();
  popup.scrollTop=0;last=0;
 }
@@ -442,19 +509,58 @@ function replace(){
 }
 function errorPage(msg){display('error',heading('記録の確認')+'<p>'+msg+'</p>'+btn('menu','設定へ'))}
 let fromTitle=false;
+let draftName='',fromGuide='';
 function title(){
  fromTitle=true;
  const frame=document.createElement('canvas');frame.width=152;frame.height=136;
  frame.getContext('2d').drawImage(sheet,0,0,152,136,0,0,152,136);
- display('title','<div class="center"><small>シクミラボ　／　最初の２日間</small><img src="'+frame.toDataURL()+'" alt="">'+heading('下僕の日常')+
- (started?'<p>'+esc(s.name)+'と暮らす、'+s.day+'日目。</p>'+btn('continue','つづきから','sun'):
+ display('title','<div class="center"><small>シクミラボ　／　最初の２日間</small><img src="'+frame.toDataURL()+'" alt="">'+
+ '<h2 class="hero">下僕の日常</h2><p class="lead"><b>あなたは、この子の下僕です。</b><br>しぐさを見て、お望みを想像してみよう。<br>今日のお世話で、明日は何が変わるかな？</p>'+
+ (started?'<p>'+esc(s.name)+'と暮らす、'+s.day+'日目。</p>'+btn('continue','つづきから','sun')+
+ btn('replay','記録を残して、最初から試す','mint'):
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
- '<p>床をタップして歩こう。<br>器は左上、仕事机は右下。</p><label>この子の名前<input id="catname" maxlength="8" value="もなか"></label>'+btn('begin','一緒に暮らす','sun'))+
- row(btn('lab','個別に検証'),btn('menu','設定・復元'))+'<small>検証版 v0.1.0　／　端末内に保存</small></div>')
+ '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
+ btn('purpose','テストの目的と、見てほしいところ','link')+
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.2.0　／　端末内に保存</small></div>')
+ // On mobile, opening the title should not bring up a keyboard.
+ popup.querySelector?.('button')?.focus({preventScroll:true});
+}
+function purpose(){
+ fromGuide=menu;
+ display('purpose',heading('テストの目的と、見てほしいところ')+
+ '<p>猫のしぐさを見て、自分から接し方を変えたくなるかを試します。<b>今は食事中の接し方だけが、翌朝の動きに残ります。</b></p>'+
+ '<div class="thread"><h3>１日目　「何か言いたいのかな？」</h3><p>猫がどこを見て、どう動いたか。それをきっかけに、やってみたいことが浮かんだ。</p>'+
+ '<h3>お世話のあと　「あ、変わった」</h3><p>自分が動いたり、待ったりしたときの猫の反応に気づき、次の行動を自分で選べた。</p>'+
+ '<h3>２日目　「昨日のこと、覚えてる？」</h3><p>手帳を開く前に、昨日の自分の行動と今朝の猫の様子が結びついた。</p></div>'+
+ '<p><b>ここまで感じられたら、試作の狙いは達成です。</b>１通りで十分。伝わらなかったところは、ゲームの改善点です。</p>'+
+ '<h3>猫じゃらしは、もうひとつの実験</h3><p>猫の構えを見て、羽を引くか、つかまえさせるか迷った？　どちらを選んでも大丈夫です。</p>'+
+ btn('guideBack','戻る','mint'))
+}
+function help(){
+ const here=s.scene==='toy'?'羽を押したまま動かせます。止めたり、引いたりしてみよう。':
+  s.scene==='pet'?'猫の体を指でなぞれます。手を止めるとどうなるかな？':
+  s.scene==='food'?'器をタップするか「器に出す」を押せます。部屋に戻ってからも歩けます。':
+  '床をタップすると、青い服のあなたが歩きます。猫や器、机にも直接触れます。';
+ display('help',heading('どう遊ぶ？')+'<p>'+here+'</p>'+
+  '<h3>猫のしぐさを見て、ひとつ試す</h3><p>どこへ行く？　何を見ている？　気になったら、下のボタンからお世話や声かけを選べます。そっと見守るのも自由です。</p>'+
+  '<h3>そのあとの様子も見てみる</h3><p>自分が動いたとき、猫はどうした？　ゆっくり眺めて、気になることがあれば別の接し方も試せます。</p>'+
+  (s.day===1?'<h3>もうひとつの朝へ</h3><p>ひと息ついたら「翌日へ」。今朝と比べて気づいたことを、あとで手帳と見比べてみよう。</p>':
+  '<h3>今日は２日目</h3><p>「振り返る」で昨日との違いを思い出してみよう。このまま遊び続けても大丈夫です。</p>')+
+  btn('back','遊びに戻る','mint')+btn('purpose','テストの目的と、見てほしいところ','link')+
+  (trial?row(btn('retry','やり直す'),btn('exit','検証を終了')):btn('replay','記録を残して、最初から試す')))
+}
+function reflection(){
+ const hasYesterday=!!s.prior;
+ display('reflect',heading('２日間を振り返る')+
+ '<p>手帳を開く前に、いちばん印象に残った場面を思い出してみてください。</p>'+
+ '<div class="thread"><h3>どのしぐさが気になった？</h3><p>それを見て、自分はどうした？　そのあと猫はどうした？</p>'+
+ '<h3>今朝は、どうだった？</h3><p>昨日と違って見えたことはある？　そう感じたのは、どんなとき？</p></div>'+
+ (hasYesterday?'':'<p>今回は初日の食事を見送ったので、昨日の接し方による変化はありません。手帳から、記録を残したまま初日を試せます。</p>')+
+ btn('book','手帳で見比べる','sun')+btn('purpose','テストの目的と、見てほしいところ','link')+btn('back','部屋に戻る'))
 }
 function settingsPage(){
  display('menu',heading('設定と保存')+'<p>床をタップ、または押したまま動かして移動。PCは方向キーでも歩けます。猫に触れると接写になります。</p>'+
- row(btn('sound','効果音 '+(settings.sound?'入':'切')),btn('vibe','振動 '+(settings.vibe?'入':'切')))+
+ btn('lab','個別に検証する')+row(btn('sound','効果音 '+(settings.sound?'入':'切')),btn('vibe','振動 '+(settings.vibe?'入':'切')))+
  '<p><small>擬音は常時表示します。振動は対応端末のみ。</small></p>'+
  (trial?'<p>個別検証中。通しの記録を保護しています。</p>':
  '<h3>このブラウザの記録</h3><p>'+esc(problem||'自動保存。別の端末へ移る場合は書き出してください。')+'</p>'+
@@ -468,7 +574,7 @@ function book(){
   lines+='<h3>'+d+'日目</h3>'+(list.map(x=>'<p class="line">'+esc(x.slice(4))+'</p>').join('')||'<p>まだ、まっさら。</p>');
  }
  display('book',heading(esc(s.name)+'の手帳')+lines+btn('back','閉じる','mint')+
- (s.day===2?btn('lab','別の１日を試す'):''))
+ (s.day===2?btn('replay','記録を残して、最初から試す'):''))
 }
 function lab(){
  const pick=(id,opts)=>'<select aria-label="'+(id==='range'?'距離':'視線')+'" id="'+id+'">'+Object.entries(opts).map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>';
@@ -484,10 +590,12 @@ function startTrial(state){
 }
 function nextDay(){
  if(s.scene!=='room'||!['empty','done'].includes(s.meal))return flash('食事の途中。ひと段落してから。');
- display('day',heading('ひと晩、過ごす？')+'<p>'+(s.meal==='empty'?'今日はまだ器が空っぽ。食事の記録を残さずに、':'')+'２日目の朝に進みます。</p>'+btn('next','おやすみなさい','sun')+btn('back','もう少し起きている'))
+ display('day',heading('ひと晩、過ごす？')+'<p>'+(s.meal==='empty'?'この試作では、食事中の接し方が翌朝のしぐさに残ります。今回は食事を見送って、':'')+'２日目の朝に進みます。</p>'+btn('next','おやすみなさい','sun')+btn('back','もう少し起きている'))
 }
 function leaveScene(){s.scene='room';s.pet=0;s.finger=0;s.target=null;s.action='';s.toy=toy();press=null}
 function activate(id){
+ if(menu==='title'&&!started&&!blocked&&$('catname'))draftName=$('catname').value.trim();
+ if(!popup.open&&s.intro&&['hey','call','finger','toy','turn','skip'].includes(id))enterRoom(s);
  if(outcomes.includes(id))return startTrial(fresh(s.name,id));
  if(['sound','vibe'].includes(id)){
   settings[id]=!settings[id];try{localStorage.setItem(config,JSON.stringify(settings))}catch{}
@@ -496,10 +604,16 @@ function activate(id){
  switch(id){
  case 'begin':{
   let n=$('catname').value.trim();if(!n){$('catname').focus();return}
-  s=fresh(n);fromTitle=false;started=true;close();break}
+  s=firstMorning(n);fromTitle=false;started=true;close();break}
  case 'continue':fromTitle=false;if(!trial)resume(s,Date.now());close();break;
- case 'back':if(!started&&!trial||!trial&&fromTitle)return title();close();break;
+ case 'back':if(menu==='purpose')return activate('guideBack');if(!started&&!trial||!trial&&fromTitle)return title();close();break;
  case 'book':return book();
+ case 'skip':break;
+ case 'replay':return startTrial(firstMorning(s.name));
+ case 'purpose':return purpose();
+ case 'guideBack':return fromGuide==='title'?title():fromGuide==='reflect'?reflection():help();
+ case 'help':return help();
+ case 'reflect':return reflection();
  case 'menu':return settingsPage();
  case 'lab':return lab();
  case 'dump':return dump();
@@ -526,33 +640,55 @@ function activate(id){
   if(dist(s.cat,s.p)>83)return flash('ちょっと、指が届かない。');
   s.target=null;s.action='';s.scene='pet';s.pet=1.7;s.finger=1.6;flash('すんすん…… ちょん。');note(s,'鼻が、指先にちょんと触れた。');
   if(settings.vibe)navigator.vibrate?.(18);break;
- case 'call':if(['empty','done'].includes(s.meal))s.holding=4;
+ case 'call':s.greeting=20;if(['empty','done'].includes(s.meal))s.holding=4;
   flash(s.name+'、おいで。');sound(440);break;
  case 'hey':flash('こら！　……。');sound(286);break;
  }
  save()
 }
+const icons={
+ food:'<path fill="#fff1c9" d="M2 8h16v5H2z"/><path fill="#ec8265" d="M3 11h14l2 5H1z"/><path fill="#ffc85d" d="M4 6h4v2H4zM9 4h3v4H9zM13 6h3v2h-3z"/>',
+ toy:'<path stroke="#ffe3b1" stroke-width="2" d="M2 18L16 4"/><path fill="#ff7b76" d="M7 11V5h3V3h3V1h6v6h-2v3h-3v2z"/><path fill="#ffda83" d="M6 10h4v4H6z"/>',
+ pet:'<path fill="#ffdab0" d="M5 4h2v6h1V2h2v8h1V3h2v7h1V5h2v9h-2v3h-1v2H7v-2H5v-2H3v-3H1V9h2v2h2z"/>'
+};
+function care(id,text){
+ return btn(id,'<svg aria-hidden="true" viewBox="0 0 20 20">'+icons[id]+'</svg>'+text,'mint')
+}
+function roomActions(){
+ const signals='<div class="row signals">'+btn('hey','こら！')+btn('call','おいで')+btn('finger','指をさしだす')+'</div>';
+ if(s.intro)return '<div class="welcome"><b>まずは、床をタップして歩こう</b><span>青い服の人があなたです。</span>'+btn('skip','操作案内をとばす','link')+'</div>'+signals;
+ const empty=s.meal==='empty',done=s.meal==='done';
+ return '<div class="row choices">'+care('food',empty?'ごはん':'器のそばへ')+care('pet','なでる')+care('toy','猫じゃらし')+'</div>'+
+  row(btn('desk','机へ'),btn('turn',s.look?'目をそらす':'猫を見る'),
+   s.day===1?btn('day','翌日へ',done?'sun':''):btn('reflect','振り返る',done?'sun':''))+signals;
+}
 function hud(){
  const room=s.scene==='room',empty=s.meal==='empty',end=s.meal==='done',a=s.toy;
  $('name').textContent=(trial?'検証・':'')+s.name;
  $('time').textContent=s.day+'日目　'+[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(n=>String(n).padStart(2,'0')).join(' : ');
- $('status').textContent=trial?'検証中・保存なし':problem||'ワンルーム';
+ $('status').textContent=trial?'お試し中・保存なし':problem||'ワンルーム';
  let msg=empty?'床をタップで移動。猫に触れると接写。':end?'器が空っぽになった。':({watch:'顔を上げた。',follow:'こっちへ歩いてくる。',call:'足元で鳴いている。',return:'器に向かっている。',solo:'ひとりで戻っていく。',pause:'器の前で、じっとしている。',eat:'カリカリ、カリカリ。'})[s.meal];
+ if(room){
+  if(s.intro)msg=s.name+'が、こっちを見ている。';
+  else if(s.target)msg='てくてく……';
+  else if(empty&&s.day===2&&s.age<6)msg='２日目の朝。今日はどんな様子かな？';
+  else if(empty&&s.day===1&&s.greeting<2.5)msg='あれ、どこへ行くのかな？';
+  else if(empty)msg='何をしてほしいのかな？\n気になるものや、下のボタンをタップ。';
+  else if(s.meal==='eat'&&s.remaining>7)msg='カリカリ……。\n食べている間も歩いたり、向きを変えたりできます。';
+  else if(end)msg=s.day===1?'ひと息ついたら「翌日へ」。遊んでからでも大丈夫。':'どんな２日間だった？　「振り返る」でひと休み。';
+ }
  if(s.scene==='toy')msg={wait:'羽を指で動かしてみよう。',watch:'耳が、ぴくっ。',wiggle:'おしり、ふりふり……',jump:'ぴょんっ！',end:{catch:'つかまえた！',miss:'すかっ。',pass:'今日は眠いらしい。'}[a.result]}[a.phase];
- if(s.scene==='food')msg='器にご飯を出そう。';
+ if(s.scene==='food')msg='器をタップして、ご飯を出せます。';
  if(s.scene==='pet')msg=s.pet>0?'ゴロゴロゴロ……':'指でそっと なでてみよう。';
  const message=performance.now()<until?banner:msg;
  if($('say').textContent!==message)$('say').textContent=message;
- let panelKey=[s.scene,s.day,empty,end,s.look,a.phase==='end',!!trial].join();
+ let panelKey=[s.scene,s.day,empty,end,s.look,a.phase==='end',!!trial,!!s.intro].join();
  if(lastPanel===panelKey)return;lastPanel=panelKey;
- $('panel').innerHTML=room?
- row(btn('food',empty?'ごはん':'器のそばへ','sun'),btn('desk','机へ'),btn('turn',s.look?'目をそらす':'猫を見る'))+
- row(btn('toy','猫じゃらし','mint'),btn('pet','なでる','mint'),s.day===1?btn('day','翌日へ'):btn('book','振り返る'))+
- row(btn('hey','こら！'),btn('call','おいで'),btn('finger','指をさしだす')):
+ $('panel').innerHTML=room?roomActions():
  s.scene==='food'?row(btn('leave','戻る'),btn('serve','器に出す','sun')):
  s.scene==='toy'?row(btn('leave','片づける'),a.phase==='end'?btn('resetToy','もう一度','sun'):''):
  row(btn('leave','部屋に戻る'),btn('finger','指をさしだす','mint'));
- stage.setAttribute('aria-label',{room:'家の中。左上に器、右下に机。床を押して移動',food:'器をタップしてご飯を出す',pet:'猫をなでる',toy:'羽をドラッグして誘う'}[s.scene]);
+ stage.setAttribute('aria-label',s.intro?'青い服があなたです。床をタップして移動':{room:'家の中。左上に器、右下に机。床を押して移動',food:'器をタップしてご飯を出す',pet:'猫をなでる',toy:'羽をドラッグして誘う'}[s.scene]);
 }
 
 function coord(e){
@@ -560,6 +696,9 @@ function coord(e){
  return {x:(e.clientX-a.left)*360/a.width,y:(e.clientY-a.top)*360/a.height}
 }
 function interact(pt,down){
+ if(s.intro&&down&&dist(pt,{x:s.cat.x,y:s.cat.y-16})>=34&&!(pt.x<75&&pt.y>114&&pt.y<174)&&!(pt.y>297&&pt.x>199)){
+  move(s,pt.x,pt.y);save();return;
+ }
  if(s.scene==='toy'){
   if(s.toy.phase!=='end')touchFeather(s,pt.x,pt.y);
  }else if(s.scene==='pet'){
@@ -570,7 +709,7 @@ function interact(pt,down){
  }else if(s.scene==='food'){
   if(down&&dist(pt,{x:87,y:296})<58)activate('serve');
  }else if(down&&pt.x<75&&pt.y>114&&pt.y<174)activate('food');
- else if(down&&dist(pt,{x:s.cat.x,y:s.cat.y-16})<27)activate('pet');
+ else if(down&&dist(pt,{x:s.cat.x,y:s.cat.y-16})<34)activate('pet');
  else if(down&&pt.y>297&&pt.x>199)activate('desk');
  else move(s,pt.x,pt.y);
 }
@@ -619,7 +758,7 @@ function loop(now){
    if(s.pet<=0){s.pet=-1;note(s,'手を止めると、こちらを見上げた。')}
   }
   while(dt>0){const step=Math.min(dt,.04);tick(s,step);dt-=step}
-  const state=s.meal+s.scene+s.toy.phase;
+  const state=s.meal+s.scene+s.toy.phase+!!s.intro;
   if(state!==lastEvent){
    if(s.meal==='call'&&s.scene==='room')sound(710);
    if(s.scene==='toy'&&s.toy.phase==='end'&&s.toy.result!=='pass')sound(330);
@@ -645,5 +784,5 @@ Promise.all([sheet.decode(),home.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.1.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.2.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
