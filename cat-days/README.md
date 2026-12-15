@@ -1,6 +1,6 @@
-# 下僕の日常　最初の２日間　v0.8.1
+# 下僕の日常　最初の２日間　v0.8.2
 
-[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.8.1)
+[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.8.2)
 
 ## この試作で確かめること
 
@@ -26,7 +26,7 @@
 
 部屋に入ったら、下僕を動かさずに眺めていてもよい。窓の鳥は朝早く来ることも、あとから来ることも、来ない日もある。猫じゃらしを持ってきたら羽や持ち手をタップして遊べる。見守っているとひとりで遊ぶ。誘いに応えなくても失敗や取り逃しはない。食後も部屋の中で過ごせる。
 
-音を入れて器のそばで食事を見守る。粒を注ぐ音に続き、食べ始めると短い「カリッ」が聞こえる。食べるのをやめると音も止まり、また食べ始めると戻る。夜はジングルが消えてから0.35秒置いてフクロウが鳴く。朝の音と演出時間はv0.7.0と同じ。
+音を入れて器のそばで食事を見守る。粒を注ぐ音に続き、食べ始めると短い「カリッ」が聞こえる。食べるのをやめると音も止まり、また食べ始めると戻る。夜はジングルが消えてから0.2秒置いてフクロウが鳴く。朝の音と演出時間はv0.7.0と同じ。
 
 この版で翌朝の違いが生じるのは初日の食事を見届けたとき。猫じゃらしと触れ合いは別の操作体験。初日は「翌日へ」で区切り、２日目は「振り返る」で自分の印象を確かめてから手帳を開ける。
 
@@ -79,4 +79,4 @@
 
 ## 夜の音源
 
-フクロウは thegoosington の [HOOT.wav](https://freesound.org/people/thegoosington/sounds/454842/) を使用。[FocusNotch の素材一覧](https://github.com/metekaganmusaak/focus-notch/blob/c5ed7bc9ad9f17e9ab16195ad7c0288f9ab68445/ASSETS.md) で CC0 として掲載された [pet_owl.wav](https://github.com/metekaganmusaak/focus-notch/blob/c5ed7bc9ad9f17e9ab16195ad7c0288f9ab68445/macos/FocusNotch/Resources/Sounds/pet_owl.wav) を元に、再生速度を0.52倍にして音域・音量と前後の余韻を調整した。8 kHz、16ビット、モノラルでHTMLに収録し、ゲーム中は外部へ音を取りに行かない。
+フクロウは thegoosington の [HOOT.wav](https://freesound.org/people/thegoosington/sounds/454842/) を使用。[FocusNotch の素材一覧](https://github.com/metekaganmusaak/focus-notch/blob/c5ed7bc9ad9f17e9ab16195ad7c0288f9ab68445/ASSETS.md) で CC0 として掲載された [pet_owl.wav](https://github.com/metekaganmusaak/focus-notch/blob/c5ed7bc9ad9f17e9ab16195ad7c0288f9ab68445/macos/FocusNotch/Resources/Sounds/pet_owl.wav) を元に、再生速度を約0.7211倍にして音域・音量と前後の余韻を調整した。試聴版と同じ24 kHz、16ビット、モノラルでHTMLに収録し、ゲーム中は外部へ音を取りに行かない。

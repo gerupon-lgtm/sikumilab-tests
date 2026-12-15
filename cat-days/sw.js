@@ -1,5 +1,5 @@
 'use strict';
-const version='0.8.1', prefix='sikumilab-cat-days-', current=prefix+version;
+const version='0.8.2', prefix='sikumilab-cat-days-', current=prefix+version;
 const base=self.registration.scope;
 const entry=new URL('index.html?v='+version,base).href;
 const assets=['icon.svg','manifest.webmanifest'].map(p=>new URL(p+'?v='+version,base).href);
