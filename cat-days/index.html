@@ -3,12 +3,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 最初の２日間</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.5.0"><link rel="manifest" href="./manifest.webmanifest?v=0.5.0">
+<link rel="icon" href="./icon.svg?v=0.6.0"><link rel="manifest" href="./manifest.webmanifest?v=0.6.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:#fff4d9;background:#131222;font:600 15px/1.55 system-ui,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 main{width:min(100vw,calc(100dvh - 300px),512px);min-width:min(100vw,320px);background:#201e36;box-shadow:0 4px 30px #0c0a19;user-select:none}
 header,footer,.row{display:flex;align-items:center;gap:6px}
+[inert]{pointer-events:none}#panel,#top{transition:opacity .18s ease}
 header{padding:6px 8px;min-height:58px}
 header div{flex:1;min-width:0}
 b{color:#ffda83}#name{display:block;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}small,footer{font-size:12px;color:#c5c5da}
@@ -21,7 +22,7 @@ button.sun{background:#ffda83;color:#352131;border-color:#fff0bb;box-shadow:inse
 header button{font-size:14px;padding:6px 10px}
 canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-action:none;cursor:pointer}
 #say{color:#ffdd96;display:flex;justify-content:center;align-items:center;text-align:center;min-height:48px;font-size:14px;line-height:1.35;padding:4px 6px}
-#panel{display:grid;gap:6px;padding:0 7px 6px}
+#panel{min-height:155px;align-content:center;display:grid;gap:6px;padding:0 7px 6px}
 .row>*{flex:1}.row button{padding:5px 1px;font-size:clamp(13px,4vw,16px)}
 #panel .row:last-child button{min-height:47px}
 footer{justify-content:space-between;padding:2px 10px 7px}#status{color:#84e3ce}
@@ -61,10 +62,10 @@ header button{padding:5px 8px}
 }
 </style>
 <main>
-<header><div><b id="name"></b><small id="time"></small></div><button data-act="book">手帳</button><button data-act="help">遊び方</button><button data-act="menu">設定</button></header>
+<header id="top"><div><b id="name"></b><small id="time"></small></div><button data-act="book">手帳</button><button data-act="help">遊び方</button><button data-act="menu">設定</button></header>
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><span id="status"></span><span>下僕の日常　v0.5.0</span></footer>
+<footer><span id="status"></span><span>下僕の日常　v0.6.0</span></footer>
 </main>
 <dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -554,6 +555,36 @@ function eating(s,dt){
   s.meal='done';s.life.round=0;restCat(s,1.8);note(s,'器が空になった。');
  }
 }
+// Scene changes use foreground time. The morning gesture and eating timers
+// only start once the player can actually see the room and act again.
+const flowLength={dusk:4.15,dawn:4.25,focus:2.35,pour:4.15,back:1.35};
+const flowCut={focus:1.38,pour:3.08,back:.62};
+function beginFlow(s,kind){
+ if(s.flow)return false;
+ s.flow={kind,t:0};return true;
+}
+function tickFlow(s,dt){
+ const f=s.flow,k=f.kind,before=f.t;
+ f.t+=dt;
+ if(k!=='dawn')s.catTime+=dt;
+ if(before<flowCut[k]&&f.t>=flowCut[k]){
+  if(k==='focus')s.scene='food';
+  if(k==='pour')serve(s);
+  if(k==='back')s.scene='room';
+ }
+ if(f.t<flowLength[k])return;
+ delete s.flow;
+ if(k==='dusk'&&tomorrow(s))beginFlow(s,'dawn');
+}
+function validFlow(s){
+ const f=s.flow;
+ if(f===undefined)return true;
+ if(!f||!Object.hasOwn(flowLength,f.kind)||!Number.isFinite(f.t)||f.t<0||f.t>=flowLength[f.kind])return false;
+ if(f.kind==='dusk')return s.scene==='room'&&s.day===1&&['empty','done'].includes(s.meal);
+ if(f.kind==='dawn')return s.scene==='room'&&s.meal==='empty';
+ const after=f.t>=flowCut[f.kind],room=f.kind==='focus'?!after:after;
+ return s.scene===(room?'room':'food')&&s.meal===(after&&f.kind==='pour'?'return':'empty');
+}
 function settle(s){
  let delta=s.deferred,cut=Math.min(s.lead,delta/2);
  s.clock+=delta-cut;s.lead-=cut;s.deferred=0;
@@ -566,6 +597,7 @@ function resume(s,now){
  if(s.scene==='room'&&['empty','done'].includes(s.meal))settle(s);
 }
 function tick(s,dt){
+ if(s.flow)return tickFlow(s,dt);
  s.clock+=6*dt;s.lead+=5*dt;s.catTime+=dt;
  if(s.scene==='pet')return tickPet(s,dt);
  if(s.scene==='toy')return playToy(s,dt);
@@ -575,13 +607,13 @@ function tick(s,dt){
  if(s.action==='pet'&&s.target){
   s.target.x=s.cat.x+(s.cat.x<180?43:-43);s.target.y=Math.min(s.cat.y+6,298);
  }
- if(s.target&&walk(s.p,s.target,144,dt)){
+ if(s.target&&walk(s.p,s.target,s.action==='food'?90:144,dt)){
   s.target=null;
-  if(s.action==='food'&&s.meal==='empty')s.scene='food';
+  if(s.action==='food'&&s.meal==='empty')beginFlow(s,'focus');
   else if(s.action==='pet'&&dist(s.p,s.cat)<82)beginPet(s);
   s.action='';
  }
- if(s.scene==='room')eating(s,dt);
+ if(s.scene==='room'&&!s.flow)eating(s,dt);
  if(s.scene==='room'&&['empty','done'].includes(s.meal))settle(s);
 }
 function validPlay(a,num,point){
@@ -602,7 +634,7 @@ function valid(s){
  if(c!==undefined&&!(c&&choice(s.nature,'','patient','sensitive','playful')&&
   choice(c.phase,'idle','stroke','ask','calm','nip','bite','grab','handKick','free')&&
   choice(c.mood,'',...petCases)&&num(c.timer)&&num(c.travel)&&num(c.requests)&&num(c.limit)))return false;
- return !!(s?.schema===1&&(s.intro===undefined||s.intro===false||
+ return !!(s?.schema===1&&validFlow(s)&&(s.intro===undefined||s.intro===false||
   s.intro===true&&s.day===1&&s.meal==='empty'&&s.scene==='room'&&s.target===null)&&
   (s.greeting===undefined||num(s.greeting,20))&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=16&&
   choice(s.day,1,2)&&choice(s.prior,'','alone',...outcomes)&&choice(s.outcome,'','alone',...outcomes)&&
@@ -829,7 +861,7 @@ function drawRoom(s){
   if(age%5<2.6)bubble('にゃっ',c.x,c.y-69);
  }else if(glance&&hello>=1.05&&hello<1.76)label='ちらっ';
  else if(glance&&age%6.5>5.2)label='にゃ？';
- if(label)bubble(label,c.x,c.y-74);
+ if(label&&!s.flow)bubble(label,c.x,c.y-74);
 }
 function shaft(a){
  const h=gripFor(a),p=heldTip(a);
@@ -1080,7 +1112,7 @@ function draw(s){
   else{
    shadow(194,292,103,13);
    cat(204,291,Math.floor(s.catTime*3)%8,1.85);
-   if(s.scene==='food')dish(87,296,1.85,0);
+   if(s.scene==='food')drawMeal(s);
    else if(s.finger>0){
     let shift=Math.round(Math.max(0,.35-s.finger,s.finger-1.25)*145);
     block(-10-shift,218,93,56,'#e69868');
@@ -1091,6 +1123,86 @@ function draw(s){
     heart(117,116,1);
    }
   }
+ }
+ if(s.flow)drawFlow(s);
+}
+function smooth(t,a,b){
+ const p=clamp((t-a)/(b-a),0,1);
+ return p*p*(3-2*p);
+}
+function drawMeal(s){
+ const t=s.flow?.kind==='pour'?s.flow.t:0;
+ dish(87,296,1.85,clamp((t-.84)/1.08,0,1));
+ if(!t||t>2.6)return;
+ // A scoop comes in from the left. Rotate around its lip, so each
+ // pellet leaves the same point as the scoop tips and the bowl fills.
+ const reach=smooth(t,.03,.61)-smooth(t,1.93,2.56);
+ const tip=smooth(t,.39,.86)-smooth(t,1.7,2.13);
+ const x=-17+96*reach,y=191+12*tip;
+ g.save();g.translate(x,y);g.rotate(tip*.95);
+ block(-119,-5,77,12,'#69c7bd');
+ block(-104,-15,31,28,'#ffbb83');block(-227,-17,135,33,shirt.blue);r(-102,-15,4,27,shirt.stripe);
+ block(-92,-15,25,12,'#ffcb91');r(-84,-5,3,14,'#d98256');
+ for(let i=0;i<Math.ceil(10*(1-clamp((t-.63)/1.02,0,1)));i++)
+  block(-48+i%5*8,-7-6*Math.floor(i/5),10,10,i%2?'#c37137':'#ffa850','#743728');
+ block(-50,0,48,20,'#368d95');block(-45,9,38,14,'#368d95');
+ r(-47,3,42,10,'#67cbbd');r(-42,13,32,5,'#45979d');block(-54,-3,56,9,cream);
+ g.restore();
+ for(let i=0;i<22;i++){
+  const a=(t-.62-i*.048)/.246;
+  if(a<0||a>1)continue;
+  const px=79+(8+((i*17)%37-18))*a,py=203+76*a*a;
+  block(Math.round(px)-4,Math.round(py)-4,9,9,['#e28c43','#ffbe60','#bf6d3c'][i%3],'#713427');
+ }
+}
+function washColor(color,alpha){
+ if(alpha<=0)return;
+ g.save();g.globalAlpha=alpha;r(0,0,360,360,color);g.restore();
+}
+function drawFlow(s){
+ const {kind:k,t}=s.flow;
+ const night='#16162f';
+ if(k==='dusk'){
+  // A last patch of amber light, then the moon appears through the window.
+  washColor('#ff843f',.28*smooth(t,0,.86)*(1-smooth(t,1,2)));
+  washColor('#20194a',.72*smooth(t,.48,2.54));
+  g.save();g.globalAlpha=smooth(t,.79,1.98);
+  g.beginPath();
+  // Follow the inside edges of the curtains, keeping the sash in front.
+  for(let j=0;j<63;j++){
+   const edge=j<39?Math.round(132-j*.65):Math.round(105+(j-39)*.31);
+   g.rect(edge,j,362-2*edge,1);
+  }
+  g.clip();
+  for(let j=0;j<5;j++)r(103,j*12,157,12,['#141735','#21214b','#282b57','#343666','#434070'][j]);
+  for(const [x,y] of [[143,8],[170,24],[219,39],[156,35],[212,7]])r(x,y,2,2,cream);
+  const my=26-11*smooth(t,.85,2.47);
+  oval(202,my,10,10,gold,gold);oval(206,my-3,9,9,'#242650','#242650');
+  r(103,60,157,3,'#434070');
+  for(let i=0;i<26;i++)r(104+i*6,48+(i*17)%8,6,16,'#292850');
+  for(let i=0;i<18;i++)r(104+i*9,53+(i*4)%7,9,12,'#1b203e');
+  r(177,0,8,64,'#504264');r(178,0,2,64,'#685477');
+  r(104,30,154,5,'#504264');r(104,31,154,1,'#685477');
+  g.restore();
+  washColor(night,smooth(t,1.81,4.04));
+ }else if(k==='dawn'){
+  const reveal=smooth(t,1.44,4.12);
+  washColor('#ffbe74',.36*(1-smooth(t,2.42,4.11)));
+  washColor(night,1-reveal);
+  g.save();g.globalAlpha=smooth(t,.1,.91)*(1-smooth(t,1.75,2.88));
+  const y=154-Math.round(smooth(t,.12,1.56)*13);
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4;
+   r(178+Math.cos(a)*22,y+Math.sin(a)*22,4,4,gold);
+  }
+  oval(180,y,14,14,'#ffb360',gold);
+  r(143,156,74,6,night);r(148,156,64,3,gold);r(164,164,32,2,'#f68555');
+  g.textAlign='center';g.textBaseline='middle';g.font='bold 21px sans-serif';g.fillStyle=cream;
+  g.fillText((s.day===1?'１':'２')+'日目の朝',180,198);
+  g.restore();
+ }else{
+  const cut=flowCut[k],end=flowLength[k],start=k==='focus' ? .64:k==='pour'?2.36:0;
+  washColor(night,t<cut?smooth(t,start,cut):1-smooth(t,cut,end));
  }
 }
 
@@ -1106,6 +1218,7 @@ const btn=(id,label,style='')=>'<button data-act="'+id+'" class="'+style+'">'+la
 const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
 const heading=t=>'<h2>'+t+'</h2>';
 function stopBuzz(){
+ stopScore();
  stopPurr(true);
  if(settings.vibe&&(s.scene==='pet'||s.scene==='toy'))navigator.vibrate?.(0);
 }
@@ -1118,6 +1231,7 @@ function display(k,html){
 }
 function close(){
  menu='';popup.close();last=0;lastPanel='';until=0;
+ if(s.flow)draw(s);
 }
 function flash(msg,duration=1.65){banner=msg;until=performance.now()+1000*duration}
 function sound(pitch=450){
@@ -1169,6 +1283,9 @@ function replace(){
 function errorPage(msg){display('error',heading('記録の確認')+'<p>'+msg+'</p>'+btn('menu','設定へ'))}
 let fromTitle=false;
 let draftName='',fromGuide='';
+function sceneSoundButton(){
+ return btn('sceneAudio',settings.sound?'♪ 音あり　（消す）':'♪ 音を出す','link');
+}
 function title(){
  fromTitle=true;
  const frame=document.createElement('canvas');frame.width=152;frame.height=136;
@@ -1179,8 +1296,8 @@ function title(){
  btn('replay','記録を残して、最初から試す','mint'):
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
- btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.5.0　／　端末内に保存</small></div>')
+ sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.6.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -1251,19 +1368,30 @@ function startTrial(state){
 }
 function nextDay(){
  if(s.scene!=='room'||!['empty','done'].includes(s.meal))return flash('食事の途中。ひと段落してから。');
- display('day',heading('ひと晩、過ごす？')+'<p>'+(s.meal==='empty'?'この試作では、食事中の接し方が翌朝のしぐさに残ります。今回は食事を見送って、':'')+'２日目の朝に進みます。</p>'+btn('next','おやすみなさい','sun')+btn('back','もう少し起きている'))
+ display('day',heading('ひと晩、過ごす？')+'<p>'+(s.meal==='empty'?'この試作では、食事中の接し方が翌朝のしぐさに残ります。今回は食事を見送って、':'')+'２日目の朝に進みます。</p>'+btn('next','おやすみなさい','sun')+btn('back','もう少し起きている')+sceneSoundButton())
 }
 function leaveScene(){
  stopBuzz();s.touch=newTouch();
  s.scene='room';s.pet=0;s.finger=0;s.target=null;s.action='';s.toy=toy();press=null;until=0
 }
 function activate(id){
+ if(s.flow&&!popup.open)return;
+ if(!popup.open&&id==='food'&&s.action==='food')return;
+ if(id==='sceneAudio'){
+  settings.sound=!settings.sound;
+  try{localStorage.setItem(config,JSON.stringify(settings))}catch{}
+  if(settings.sound)sound(523);
+  const button=popup.querySelector?.('[data-act=sceneAudio]');
+  if(button)button.textContent=settings.sound?'♪ 音あり　（消す）':'♪ 音を出す';
+  return;
+ }
+ if(['begin','continue','next','replay','food','serve','leave','retry','replace','back'].includes(id)||outcomes.includes(id))unlockScore();
  if(menu==='title'&&!started&&!blocked&&$('catname'))draftName=$('catname').value.trim();
  if(!popup.open&&s.intro&&['hey','call','finger','toy','turn','skip'].includes(id))enterRoom(s);
  if(petCases.includes(id)){
   const state=fresh(s.name);state.p={...side};beginPet(state,id);return startTrial(state);
  }
- if(outcomes.includes(id))return startTrial(fresh(s.name,id));
+ if(outcomes.includes(id)){const state=fresh(s.name,id);beginFlow(state,'dawn');return startTrial(state)}
  if(['sound','vibe'].includes(id)){
   settings[id]=!settings[id];try{localStorage.setItem(config,JSON.stringify(settings))}catch{}
   if(id==='sound')sound();else if(settings.vibe)navigator.vibrate?.(30);return settingsPage()
@@ -1278,12 +1406,12 @@ function activate(id){
   break;
  case 'begin':{
   let n=$('catname').value.trim();if(!n){$('catname').focus();return}
-  s=firstMorning(n);fromTitle=false;started=true;close();break}
+  s=firstMorning(n);beginFlow(s,'dawn');fromTitle=false;started=true;close();break}
  case 'continue':fromTitle=false;if(!trial)resume(s,Date.now());close();break;
  case 'back':if(menu==='purpose')return activate('guideBack');if(!started&&!trial||!trial&&fromTitle)return title();close();break;
  case 'book':return book();
  case 'skip':break;
- case 'replay':return startTrial(firstMorning(s.name));
+ case 'replay':{const state=firstMorning(s.name);beginFlow(state,'dawn');return startTrial(state)}
  case 'purpose':return purpose();
  case 'guideBack':return fromGuide==='title'?title():fromGuide==='reflect'?reflection():help();
  case 'help':return help();
@@ -1301,13 +1429,13 @@ function activate(id){
  case 'retry':return startTrial(JSON.parse(trial));
  case 'exit':stopBuzz();s=normal;trial=normal=null;lastEvent='';if(!started||fromTitle)return title();return close();
  case 'day':return nextDay();
- case 'next':tomorrow(s);close();break;
+ case 'next':if(menu!=='day'||s.flow)return;beginFlow(s,'dusk');close();break;
  case 'food':move(s,side.x,side.y,s.meal==='empty'?'food':'');break;
  case 'desk':move(s,desk.x,desk.y);break;
  case 'turn':s.look=!s.look;flash(s.look?'目を向けた。':'そっと 目をそらした。',.8);break;
  case 'toy':takeWand(s);s.afterToy=0;s.target=null;s.action='';s.scene='toy';s.toy=toy();break;
- case 'serve':if(serve(s))sound(520);break;
- case 'leave':leaveScene();break;
+ case 'serve':if(s.scene==='food'&&s.meal==='empty')beginFlow(s,'pour');break;
+ case 'leave':if(s.scene==='food')beginFlow(s,'back');else leaveScene();break;
  case 'pet':move(s,s.cat.x+(s.cat.x<180?43:-43),s.cat.y+6,'pet');break;
  case 'finger':
   if(s.scene==='pet'&&petLocked(s.touch))return;
@@ -1335,6 +1463,13 @@ function roomActions(){
  return '<div class="row choices">'+care('food',empty?'ごはん':'器のそばへ')+care('pet','なでる')+care('toy','猫じゃらし')+'</div>'+
   row(btn('desk','机へ'),btn('turn',s.look?'目をそらす':'猫を見る'),
    s.day===1?btn('day','翌日へ',done?'sun':''):btn('reflect','振り返る',done?'sun':''))+signals;
+}
+function flowCaption({kind,t}){
+ if(kind==='dusk')return t<1.55?'おやすみなさい。':t<3.6?'ホッ、ホー……':'';
+ if(kind==='dawn')return t<.38?'':t<2.7?'チュン、チュン……':'おはよう、'+s.name+'。';
+ if(kind==='focus')return t<1.38?'ごはんにしようか。':'……。';
+ if(kind==='pour')return t<.72?'……。':t<2?'カラカラ、コロコロ。':'はい、どうぞ。';
+ return '……。';
 }
 function hud(){
  const room=s.scene==='room',empty=s.meal==='empty',end=s.meal==='done',a=s.toy;
@@ -1370,7 +1505,14 @@ function hud(){
   stroke:'ゴロゴロゴロ……',ask:'ぐいっ。',calm:'……ふぅ。',nip:'かぷっ。',bite:'ガブッ！',
   grab:'がしっ！',handKick:'ケリケリケリッ！',free:s.touch.mood==='nip'?'……。':'下僕「？？？」'
  })[s.touch.phase]||'頭や背中を指でそっと なでてみよう。';
- const message=performance.now()<until?banner:msg;
+ const message=s.flow?flowCaption(s.flow):performance.now()<until?banner:msg;
+ const mode=s.flow?.kind||'';
+ const night=mode==='dusk'||mode==='dawn';
+ const light=night?(mode==='dusk'?1-smooth(s.flow.t,.1,2.4):smooth(s.flow.t,2.6,4.2)):1;
+ $('panel').inert=!!mode;$('top').inert=!!mode;
+ $('panel').style.opacity=mode?String(.46*light):'1';
+ $('top').style.opacity=String(light);
+ $('stage').style.cursor=mode?'default':'pointer';
  if($('say').textContent!==message)$('say').textContent=message;
  let panelKey=[s.scene,s.day,empty,end,s.look,petLocked(s.touch),settings.sound,!!trial,!!s.intro].join();
  if(lastPanel===panelKey)return;lastPanel=panelKey;
@@ -1379,6 +1521,89 @@ function hud(){
  s.scene==='toy'?row(btn('leave','片づける')):
  row(btn('leave','部屋に戻る'),petLocked(s.touch)?'':btn('finger','指をさしだす','mint'),btn('petAudio',settings.sound?'音を消す':'音を出す'));
  stage.setAttribute('aria-label',s.intro?'青い服があなたです。床をタップして移動':{room:'家の中。左上に器、右下に机。床を押して移動',food:'器をタップしてご飯を出す',pet:'猫をなでる',toy:'画面下の黄色い持ち手をドラッグして、棒の先の羽を動かす。捕まっても引っ張れる'}[s.scene]);
+}
+
+// Short, original cues rendered locally. Frequencies and envelopes stay the
+// same on resume: restart the buffer at the displayed frame, not at beat one.
+const cueRate=24000;
+function scoreSamples(kind){
+ const samples=new Float32Array(Math.round(cueRate*flowLength[kind]));
+ const tau=2*Math.PI;
+ let seed=417;
+ function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ function add(at,len,fn){
+  const start=Math.round(at*cueRate),n=Math.min(samples.length-start,Math.floor(len*cueRate));
+  for(let i=0;i<n;i++)samples[start+i]+=fn(i/cueRate,i/n);
+ }
+ function bell(at,note,len,gain){
+  const w=tau*440*2**((note-69)/12);
+  add(at,len,(t,x)=>gain*Math.min(1,t/.012)*Math.exp(-4*x)*(1-x*x)*
+   (Math.sin(w*t)+.29*Math.sin(2.003*w*t)*Math.exp(-6*x)+.13*Math.sin(3*w*t)*Math.exp(-10*x)));
+ }
+ function phrase(notes){
+  for(const [at,note,len,gain] of notes){
+   bell(at,note,len,gain);bell(at+.145,note,len*.83,gain*.115);
+  }
+ }
+ function hoot(at,len,freq,amp){
+  for(const [delay,level] of [[0,1],[.135,.19],[.265,.065]]){
+   let phase=0;
+   add(at+delay,len,(t,x)=>{
+    const hz=freq*(.90+.13*Math.sin(Math.PI*x**.58)-.06*x+.008*Math.sin(tau*5*t));
+    phase+=tau*hz/cueRate;
+    return level*amp*Math.sin(Math.PI*x)**.8*(Math.sin(phase)+.21*Math.sin(2*phase)+.06*Math.sin(3*phase));
+   });
+  }
+ }
+ function tweet(at,len,pitch,up,amp){
+  let phase=0;
+  add(at,len,(t,x)=>{
+   phase+=tau*(pitch+up*x+450*Math.sin(Math.PI*x)+95*Math.sin(tau*24*t))/cueRate;
+   return amp*Math.sin(Math.PI*x)**1.4*(Math.sin(phase)+.11*Math.sin(2*phase));
+  });
+ }
+ if(kind==='dusk'){
+  phrase([[.06,74,1.14,.105],[.41,71,1.22,.099],[.76,69,1.03,.075],[1.08,64,1.53,.08],[1.11,67,1.55,.089]]);
+  hoot(1.64,.4,467,.125);hoot(2.13,1.02,416,.157);hoot(3.3,.55,387,.075);
+ }else if(kind==='dawn'){
+  tweet(.28,.135,2430,480,.037);tweet(.46,.19,3190,-1260,.041);
+  tweet(.92,.11,2280,590,.031);tweet(1.075,.17,2960,-870,.033);
+  tweet(2.72,.108,2310,700,.028);tweet(2.87,.19,3070,-920,.032);
+  phrase([[.65,55,2.1,.075],[.68,67,1.18,.104],[1.06,71,1.31,.1],[1.43,74,1.34,.095],
+          [1.82,76,1.14,.082],[2.16,74,1.08,.072],[2.53,59,1.53,.065],[2.55,67,1.48,.098],[2.58,71,1.41,.06]]);
+ }else if(kind==='focus'){
+  phrase([[.08,67,.87,.073],[.4,71,.98,.066],[.74,74,1.28,.064]]);
+ }else if(kind==='pour'){
+  // Uneven dry pellets landing in a ceramic bowl.
+  for(let i=0;i<32;i++){
+   const at=.8+i*.032+random()*.032,hz=760+random()*990;
+   add(at,.066,(t,x)=>Math.min(1,t/.001)*Math.exp(-7*x)*
+     (.046*Math.sin(tau*hz*t)+.052*(2*random()-1)));
+  }
+  bell(1.92,84,.42,.043);bell(2.04,79,.72,.036);
+ }
+ return samples;
+}
+let currentScore=null;
+function unlockScore(){
+ if(!settings.sound)return;
+ try{audio??=new AudioContext();audio.resume().catch(()=>{})}catch{}
+}
+function stopScore(){
+ try{currentScore?.src?.stop()}catch{}
+ currentScore=null;
+}
+function syncScore(f){
+ if(currentScore?.flow===f)return;
+ stopScore();
+ if(!f||f.kind==='back'||!settings.sound||!audio)return;
+ const cue=currentScore={flow:f};
+ try{
+  const a=scoreSamples(f.kind),b=audio.createBuffer(1,a.length,cueRate);
+  b.copyToChannel(a,0);
+  const src=cue.src=audio.createBufferSource();
+  src.buffer=b;src.connect(audio.destination);src.start(0,f.t);
+ }catch{} // Sound is optional. The visual sequence always runs.
 }
 
 // もなかのゴロゴロ研究室 v0.1.8 (purr-touch/engine.js): the current やわらか button selects deep.
@@ -1549,11 +1774,11 @@ function interact(pt,down){
  else move(s,pt.x,pt.y);
 }
 stage.onpointerdown=e=>{
- if(press||popup.open)return;e.preventDefault();stage.setPointerCapture(e.pointerId);
+ if(press||popup.open||s.flow)return;e.preventDefault();stage.setPointerCapture(e.pointerId);
  press={id:e.pointerId,scene:s.scene,...coord(e)};interact(press,true)
 };
 stage.onpointermove=e=>{
- if(press?.id!==e.pointerId||press.scene!==s.scene)return;
+ if(s.flow||press?.id!==e.pointerId||press.scene!==s.scene)return;
  let pt=coord(e);if(press.dragged||dist(pt,press)>4)interact(pt,false)
 };
 stage.onlostpointercapture=stage.onpointercancel=stage.onpointerup=e=>{if(press?.id===e.pointerId)press=null};
@@ -1564,7 +1789,7 @@ document.addEventListener('click',e=>{
  activate(b.dataset.act);hud();
 });
 document.addEventListener('keydown',e=>{
- if(popup.open)return;
+ if(popup.open||s.flow)return;
  if(e.key==='Escape'&&s.scene!=='room')activate('leave');
  if(e.key.startsWith('Arrow')){e.preventDefault();keys.add(e.key)}
 });
@@ -1582,19 +1807,21 @@ function pause(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('pagehide',pause);
 function loop(now){
- let dt=last?Math.min((now-last)/1000,.5):0;last=now;
+ let dt=last?Math.min((now-last)/1000,s.flow?1.5:.5):0;last=now;
  if(!popup.open&&!document.hidden){
-  if(s.scene==='room'&&keys.size){
+  if(!s.flow&&s.scene==='room'&&keys.size){
    const dx=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),dy=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
    move(s,s.p.x+dx*8,s.p.y+dy*8)
   }
   while(dt>0){const step=Math.min(dt,.04);tick(s,step);dt-=step}
   if(voice&&(s.scene!=='pet'||s.touch.phase!=='stroke'||s.touch.timer>.84))stopPurr();
-  const state=s.meal+s.scene+s.toy.phase+s.touch.phase+s.life.phase+!!s.intro;
+  if(s.flow){keys.clear();press=null;until=0}
+  syncScore(s.flow);
+  const state=(s.flow?.kind||'')+s.meal+s.scene+s.toy.phase+s.touch.phase+s.life.phase+!!s.intro;
   if(state!==lastEvent){
    if(s.meal==='call'&&s.scene==='room')sound(710);
-   if(s.scene==='room'&&s.life.phase==='notice')sound(1120);
-   if(s.scene==='room'&&s.life.phase==='offer')sound(540);
+   if(!s.flow&&s.scene==='room'&&s.life.phase==='notice')sound(1120);
+   if(!s.flow&&s.scene==='room'&&s.life.phase==='offer')sound(540);
    if(s.scene==='toy'){
     const phase=s.toy.phase;
     if(phase==='hold'&&s.toy.catches)sound(330);
@@ -1635,5 +1862,5 @@ Promise.all([sheet.decode(),home.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.5.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.6.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
