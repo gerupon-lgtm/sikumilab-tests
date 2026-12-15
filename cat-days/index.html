@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 最初の２日間</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.6.0"><link rel="manifest" href="./manifest.webmanifest?v=0.6.0">
+<link rel="icon" href="./icon.svg?v=0.7.0"><link rel="manifest" href="./manifest.webmanifest?v=0.7.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:#fff4d9;background:#131222;font:600 15px/1.55 system-ui,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -65,7 +65,7 @@ header button{padding:5px 8px}
 <header id="top"><div><b id="name"></b><small id="time"></small></div><button data-act="book">手帳</button><button data-act="help">遊び方</button><button data-act="menu">設定</button></header>
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><span id="status"></span><span>下僕の日常　v0.6.0</span></footer>
+<footer><span id="status"></span><span>下僕の日常　v0.7.0</span></footer>
 </main>
 <dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -189,6 +189,8 @@ function tickPet(s,dt){
 }
 function upgradeContact(s){
  s.life??=roomLife();
+ // Existing visits must finish before another bird can come.
+ s.life.birdIn??=s.life.previous==='notice'?laterBird():firstBird();
  if(!s.touch){
   s.touch=newTouch();s.nature='';
   if(s.scene==='pet'&&s.pet>0&&!s.finger){
@@ -199,8 +201,15 @@ function upgradeContact(s){
 // The cat has its own rhythm while the room is open. Eating, direct contact
 // and a call take precedence. A dropped wand stays where it was left.
 const rack={x:302,y:182};
+// Delay in free room time, independent of the order of the cat's activities.
+function firstBird(){
+ const roll=Math.random();
+ if(roll<.2)return -1;
+ return roll<.48?2.3+Math.random()*5.1:12+Math.random()*44;
+}
+function laterBird(){return 95+Math.random()*85}
 function roomLife(){
- return {phase:'rest',time:0,pause:5.4,previous:'',round:0,right:false,
+ return {phase:'rest',time:0,pause:5.4+Math.random()*2.8,birdIn:firstBird(),previous:'',round:0,right:false,
   wand:{...rack},goal:{...bowl},cooldown:0};
 }
 const activities=['rest','notice','window','chatter','watchSky','fetch','carry','offer',
@@ -251,6 +260,7 @@ function living(s,dt){
  if(!l||!['empty','done'].includes(s.meal)||s.holding>0||s.action)return false;
  const empty=s.meal==='empty';
  if(empty&&((s.day===2&&s.age<8)||(s.day===1&&s.greeting<2.5)))return false;
+ if(l.birdIn>0)l.birdIn=Math.max(0,l.birdIn-dt);
  l.time+=dt;l.cooldown=Math.max(0,l.cooldown-dt);
  const m=l.phase,t=l.time;
  const go=(goal,speed)=>{
@@ -263,15 +273,16 @@ function living(s,dt){
   else restCat(s,2.5+Math.random()*4);
  }
  if(m==='rest'){
+  const bird=l.birdIn===0&&l.previous!=='notice';
   if(t<l.pause)return false;
-  // Vary later visits. The first unscripted moment is visible on a short visit.
-  let choices=['notice','zoom','rub'];
+  let choices=['zoom','rub'];
   if(!s.sleepy&&!l.cooldown)choices.push('fetch');
   if(!empty)choices.push('wash');
   choices=choices.filter(a=>a!==l.previous);
-  let act=choices[Math.floor(Math.random()*choices.length)];
-  if(!l.round)act=empty?'notice':choices.includes('fetch')?'fetch':'zoom';
-  else if(l.round===1&&choices.includes('fetch'))act='fetch';
+  // Keep an invitation within reach even on a morning without birds.
+  const offer=choices.includes('fetch')&&(empty?l.round===1:l.round===0);
+  const act=offer?'fetch':bird?'notice':choices[Math.floor(Math.random()*choices.length)];
+  if(act==='notice')l.birdIn=laterBird();
   l.previous=act;l.round++;next(act);
   l.goal={x:c.x<180?281:82,y:207};
   return true;
@@ -344,7 +355,7 @@ function fresh(name='もなか',prior='',range='near',gaze='either',sleepy=false
 // Only a new playthrough gets the walk-up. Skip and replay never change the saved home.
 function firstMorning(name){
  const v=fresh(name);
- v.intro=true;v.life.pause=2.9;v.cat={x:88,y:221};
+ v.intro=true;v.life.pause=2.6+Math.random()*3.4;v.cat={x:88,y:221};
  return v;
 }
 function enterRoom(s){
@@ -486,6 +497,15 @@ function morningPose(s){
  if(s.prior==='stayed')return 'gaze';
  if(s.prior==='selfReturn'&&s.age>.85&&s.age<2.7)return 'glance';
  return '';
+}
+// Jaw and sound share the active meal clock. Brief gaps between mouthfuls
+// freeze together when the cat lifts its head or the player opens a menu.
+const bites=[.28,.81,1.38,2.32,2.86,3.58,4.63,5.11,5.72,6.61,7.23,8.35,8.91,9.43,10.36,10.95,11.78,12.35,12.79];
+function mouth(s){
+ const elapsed=13-s.remaining;
+ let index=0;
+ while(index+1<bites.length&&elapsed>=bites[index+1]-.14)index++;
+ return {index,age:elapsed-bites[index]};
 }
 function eating(s,dt){
  const c=s.cat,p=s.p;
@@ -629,6 +649,7 @@ function valid(s){
  const point=p=>p&&num(p.x,360)&&num(p.y,360);
  const a=s?.toy,c=s?.touch,l=s?.life;
  if(l!==undefined&&!(l&&activities.includes(l.phase)&&num(l.time)&&num(l.round)&&num(l.pause)&&
+  (l.birdIn===undefined||l.birdIn===-1||num(l.birdIn,180))&&
   num(l.cooldown)&&typeof l.right==='boolean'&&point(l.wand)&&point(l.goal)&&
   choice(l.previous,'','notice','zoom','rub','wash','fetch')))return false;
  if(c!==undefined&&!(c&&choice(s.nature,'','patient','sensitive','playful')&&
@@ -834,8 +855,8 @@ function drawRoom(s){
  const waitLong=m==='watch'&&prior==='early';
  let turn=glance||!!pose||m==='follow'||m==='call'||m==='watch'||m==='pause'||s.holding>0;
  let running=opening&&((hello>.42&&hello<1.05)||(hello>=1.76&&dist(c,bowl)>2))||m==='follow'||m==='return'||m==='solo'||pose==='approach'&&age>.65;
- let eat=m==='eat',pulse=Math.sin(t*10);
- let frame=sniff?(pulse>.4?19:17):eat?(pulse>0?20:17):running?8+Math.floor(t*9)%4:turn?0:Math.floor(t*3)%8;
+ let eat=m==='eat',pulse=Math.sin(t*10),bite=eat?mouth(s).age:0;
+ let frame=sniff?(pulse>.4?19:17):eat?(bite<.13?20:17):running?8+Math.floor(t*9)%4:turn?0:Math.floor(t*3)%8;
  let lift=0;
  if(pose==='gaze'||pose==='greet'||waitLong){
   // Blink and flick the tail while holding eye contact.
@@ -848,7 +869,7 @@ function drawRoom(s){
   frame=age<3.2?18:age<4.5?20:Math.floor(t*3)%8;
  }
  if(waitLong&&s.wait<.48)frame=20-Math.floor(s.wait*9);
- shadow(c.x,c.y,28,5);cat(c.x,c.y+(eat?pulse*1.5:running?pulse*2:lift),frame,.54,turn&&p.x>c.x);
+ shadow(c.x,c.y,28,5);cat(c.x,c.y+(eat?2*Math.max(0,1-Math.abs(bite)/.14):running?pulse*2:lift),frame,.54,turn&&p.x>c.x);
  if(p.y>=c.y)human(s);
  let label={watch:prior==='early'?'じーっ':'ぴたっ',follow:'トトトッ',call:'にゃー！',eat:'カリカリ',pause:'……',solo:'すたすた',return:'トコトコ'}[m];
  if(m==='empty'&&s.cue>0)label='にゃっ';
@@ -1040,7 +1061,9 @@ function drawToy(s){
  shadow(x,y,57,9);
  if(m==='wiggle'){
   // Front paws stay planted. Alternate rear steps shift the haunch and tail.
-  g.save();g.translate(x,y);g.scale(right?-1:1,1);
+  // Fractional landings blend adjacent 1px rows with the background.
+  // Snap only the drawing origin, keeping aim and contact positions precise.
+  g.save();g.translate(Math.round(x),Math.round(y));g.scale(right?-1:1,1);
   const dx=Math.round(Math.sin(a.timer*16)*6);
   for(let i=0;i<136;i++){
    const d=Math.round(dx*clamp((119-i)/55,0,1));
@@ -1218,7 +1241,7 @@ const btn=(id,label,style='')=>'<button data-act="'+id+'" class="'+style+'">'+la
 const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
 const heading=t=>'<h2>'+t+'</h2>';
 function stopBuzz(){
- stopScore();
+ stopScore();stopCrunch();
  stopPurr(true);
  if(settings.vibe&&(s.scene==='pet'||s.scene==='toy'))navigator.vibrate?.(0);
 }
@@ -1297,7 +1320,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.6.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.7.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -1465,7 +1488,7 @@ function roomActions(){
    s.day===1?btn('day','翌日へ',done?'sun':''):btn('reflect','振り返る',done?'sun':''))+signals;
 }
 function flowCaption({kind,t}){
- if(kind==='dusk')return t<1.55?'おやすみなさい。':t<3.6?'ホッ、ホー……':'';
+ if(kind==='dusk')return t<1.42?'おやすみなさい。':t<2.46?'ホーゥ……':t<3.96?'ホッ、ホー、ホー……':'';
  if(kind==='dawn')return t<.38?'':t<2.7?'チュン、チュン……':'おはよう、'+s.name+'。';
  if(kind==='focus')return t<1.38?'ごはんにしようか。':'……。';
  if(kind==='pour')return t<.72?'……。':t<2?'カラカラ、コロコロ。':'はい、どうぞ。';
@@ -1545,14 +1568,25 @@ function scoreSamples(kind){
    bell(at,note,len,gain);bell(at+.145,note,len*.83,gain*.115);
   }
  }
- function hoot(at,len,freq,amp){
-  for(const [delay,level] of [[0,1],[.135,.19],[.265,.065]]){
-   let phase=0;
-   add(at+delay,len,(t,x)=>{
-    const hz=freq*(.90+.13*Math.sin(Math.PI*x**.58)-.06*x+.008*Math.sin(tau*5*t));
-    phase+=tau*hz/cueRate;
-    return level*amp*Math.sin(Math.PI*x)**.8*(Math.sin(phase)+.21*Math.sin(2*phase)+.06*Math.sin(3*phase));
-   });
+ // A hollow vowel with a breathy onset, a nearly level centre and a
+ // falling tail. Reflect the same call very softly into the distance.
+ function hoot(at,len,freq,amp,fall){
+  let phase=0,wind=0,slow=0;
+  const start=Math.round(at*cueRate),n=Math.round(len*cueRate);
+  for(let i=0;i<n;i++){
+   const t=i/cueRate,x=i/n;
+   wind+=.23*(2*random()-1-wind);slow+=.003*(wind-slow);
+   const rise=1-Math.exp(-t/.028),tail=Math.max(0,(x-.55)/.45);
+   const hz=freq*(.79+.21*rise-fall*tail*tail+.013*Math.sin(tau*3.15*t)+.046*slow);
+   phase+=tau*hz/cueRate;
+   const throat=Math.sin(phase)+(.12+.13*(1-rise))*Math.sin(2*phase+.4)+.031*Math.sin(3*phase+.7);
+   const env=rise**2*(1-x**3)**1.45*(1+.037*Math.sin(tau*7.4*t)+.4*slow);
+   const breath=wind*(.045+.62*(1-rise)+.16*tail);
+   const sample=amp*env*(throat+breath);
+   samples[start+i]+=sample;
+   for(const [lag,gain] of [[1069,.088],[2043,.067],[3523,.038],[5243,.018]]){
+    if(start+i+lag<samples.length)samples[start+i+lag]+=sample*gain;
+   }
   }
  }
  function tweet(at,len,pitch,up,amp){
@@ -1564,7 +1598,10 @@ function scoreSamples(kind){
  }
  if(kind==='dusk'){
   phrase([[.06,74,1.14,.105],[.41,71,1.22,.099],[.76,69,1.03,.075],[1.08,64,1.53,.08],[1.11,67,1.55,.089]]);
-  hoot(1.64,.4,467,.125);hoot(2.13,1.02,416,.157);hoot(3.3,.55,387,.075);
+  hoot(1.46,.69,326,.142,.145);
+  hoot(2.46,.165,302,.092,.085);
+  hoot(2.67,.42,349,.151,.105);
+  hoot(3.14,.73,311,.141,.18);
  }else if(kind==='dawn'){
   tweet(.28,.135,2430,480,.037);tweet(.46,.19,3190,-1260,.041);
   tweet(.92,.11,2280,590,.031);tweet(1.075,.17,2960,-870,.033);
@@ -1604,6 +1641,55 @@ function syncScore(f){
   const src=cue.src=audio.createBufferSource();
   src.buffer=b;src.connect(audio.destination);src.start(0,f.t);
  }catch{} // Sound is optional. The visual sequence always runs.
+}
+
+// A husk breaking, a few smaller fractures, then a soft, muffled crunch.
+// Short noise bursts avoid the pitched ring of pellets landing in the bowl.
+function crunchSamples(variant){
+ const out=new Float32Array(Math.round(.192*cueRate));
+ let seed=3601+variant*809;
+ function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+ function crack(at,duration,level,brightness){
+  const start=Math.round(at*cueRate),n=Math.round(duration*cueRate);
+  let soft=0,body=0;
+  for(let i=0;i<n&&start+i<out.length;i++){
+   soft+=brightness*(rand()*2-1-soft);
+   body+=.12*(soft-body);
+   const env=Math.min(1,i/12)*Math.exp(-5*i/n)*(1-i/n);
+   out[start+i]+=level*env*(soft-body);
+  }
+ }
+ const strength=.78+.22*rand();
+ crack(0,.089,.19*strength,.36);
+ for(let i=0;i<7;i++)crack(.005+.005*i+rand()*.004,.011+.022*rand(),strength*(.16-i*.014),.55+.3*rand());
+ const next=.057+rand()*.038;
+ crack(next,.086,.137,.32);
+ for(let i=0;i<5;i++)crack(next+i*.009+rand()*.006,.022+rand()*.02,.11-i*.018,.42+.24*rand());
+ return out;
+}
+const crunchBuffers=[];
+let chewing=null,lastBite=null;
+function stopCrunch(){
+ try{chewing?.src.stop()}catch{}
+ chewing=null;
+}
+function syncCrunch(s){
+ if(!settings.sound||!audio||document.hidden||popup.open||s.flow||s.scene!=='room'||s.meal!=='eat'){
+  stopCrunch();return;
+ }
+ const {index,age}=mouth(s);
+ if(age<0||age>=.13||(lastBite?.meal===s&&lastBite.index===index))return;
+ try{
+  const v=index%6;
+  if(!crunchBuffers[v]){
+   const data=crunchSamples(v),b=audio.createBuffer(1,data.length,cueRate);
+   b.copyToChannel(data,0);crunchBuffers[v]=b;
+  }
+  const src=audio.createBufferSource();
+  src.buffer=crunchBuffers[v];src.connect(audio.destination);
+  src.playbackRate.value=.94+.023*((index*3)%7);
+  src.start();chewing={index,src};lastBite={meal:s,index};
+ }catch{} // Muted or unsupported devices still show the same mouth movement.
 }
 
 // もなかのゴロゴロ研究室 v0.1.8 (purr-touch/engine.js): the current やわらか button selects deep.
@@ -1816,7 +1902,7 @@ function loop(now){
   while(dt>0){const step=Math.min(dt,.04);tick(s,step);dt-=step}
   if(voice&&(s.scene!=='pet'||s.touch.phase!=='stroke'||s.touch.timer>.84))stopPurr();
   if(s.flow){keys.clear();press=null;until=0}
-  syncScore(s.flow);
+  syncScore(s.flow);syncCrunch(s);
   const state=(s.flow?.kind||'')+s.meal+s.scene+s.toy.phase+s.touch.phase+s.life.phase+!!s.intro;
   if(state!==lastEvent){
    if(s.meal==='call'&&s.scene==='room')sound(710);
@@ -1862,5 +1948,5 @@ Promise.all([sheet.decode(),home.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.6.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.7.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
