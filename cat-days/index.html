@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 最初の２日間</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.4.0"><link rel="manifest" href="./manifest.webmanifest?v=0.4.0">
+<link rel="icon" href="./icon.svg?v=0.5.0"><link rel="manifest" href="./manifest.webmanifest?v=0.5.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:#fff4d9;background:#131222;font:600 15px/1.55 system-ui,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -64,7 +64,7 @@ header button{padding:5px 8px}
 <header><div><b id="name"></b><small id="time"></small></div><button data-act="book">手帳</button><button data-act="help">遊び方</button><button data-act="menu">設定</button></header>
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><span id="status"></span><span>下僕の日常　v0.4.0</span></footer>
+<footer><span id="status"></span><span>下僕の日常　v0.5.0</span></footer>
 </main>
 <dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -187,6 +187,7 @@ function tickPet(s,dt){
  }
 }
 function upgradeContact(s){
+ s.life??=roomLife();
  if(!s.touch){
   s.touch=newTouch();s.nature='';
   if(s.scene==='pet'&&s.pet>0&&!s.finger){
@@ -194,9 +195,147 @@ function upgradeContact(s){
   }else s.pet=0;
  }
 }
+// The cat has its own rhythm while the room is open. Eating, direct contact
+// and a call take precedence. A dropped wand stays where it was left.
+const rack={x:302,y:182};
+function roomLife(){
+ return {phase:'rest',time:0,pause:5.4,previous:'',round:0,right:false,
+  wand:{...rack},goal:{...bowl},cooldown:0};
+}
+const activities=['rest','notice','window','chatter','watchSky','fetch','carry','offer',
+ 'swat','pounce','zoom','dash','stare','rub','settle','wash','returnBowl'];
+function roomPhase(l,phase){l.phase=phase;l.time=0}
+function restCat(s,seconds){
+ const l=s.life;
+ if(!l)return;
+ roomPhase(l,'rest');l.pause=seconds;
+}
+function stopActivity(s){
+ const l=s.life;
+ if(!l)return;
+ if(l.phase==='carry')l.wand=carriedWand(s);
+ restCat(s,5.5);
+}
+function carriedWand(s){
+ return {x:s.cat.x+(s.life.right?23:-23),y:s.cat.y-13};
+}
+function wandOnFloor(s){
+ return s.life&&s.life.phase!=='carry'&&['empty','done'].includes(s.meal);
+}
+// Use the same endpoints for rendering and for taps anywhere along the stick.
+function floorWand(s){
+ const l=s.life,tip=l.wand,offered=l.phase==='offer';
+ const sign=offered?(l.right?-1:1):(tip.x>180?1:-1);
+ const tilt=offered ? .13 : .35;
+ return {tip,sign,tilt,dx:sign*32*Math.cos(tilt),dy:32*Math.sin(tilt)};
+}
+function hitsWand(s,pt){
+ if(!wandOnFloor(s)||(pt.x<75&&pt.y>114&&pt.y<174))return false;
+ const {tip,dx,dy}=floorWand(s);
+ const k=clamp(((pt.x-tip.x)*dx+(pt.y-tip.y)*dy)/(dx*dx+dy*dy),0,1);
+ const distance=dist(pt,{x:tip.x+k*dx,y:tip.y+k*dy});
+ return distance<18&&distance<dist(pt,{x:s.cat.x,y:s.cat.y-16})-4;
+}
+function takeWand(s){
+ const l=s.life;
+ if(l.phase==='offer'||l.phase==='carry')note(s,'持ってきた猫じゃらしで、一緒に遊んだ。');
+ stopActivity(s);l.wand={...rack};l.cooldown=38;
+}
+function foot(s){
+ const p=s.p;
+ return {x:p.x+(p.x<180?58:-58),y:clamp(p.y-3,163,282)};
+}
+function living(s,dt){
+ const l=s.life,c=s.cat;
+ if(!l||!['empty','done'].includes(s.meal)||s.holding>0||s.action)return false;
+ const empty=s.meal==='empty';
+ if(empty&&((s.day===2&&s.age<8)||(s.day===1&&s.greeting<2.5)))return false;
+ l.time+=dt;l.cooldown=Math.max(0,l.cooldown-dt);
+ const m=l.phase,t=l.time;
+ const go=(goal,speed)=>{
+  if(Math.abs(goal.x-c.x)>1)l.right=goal.x>c.x;
+  return walk(c,goal,speed,dt);
+ };
+ const next=phase=>roomPhase(l,phase);
+ function finish(){
+  if(empty)next('returnBowl');
+  else restCat(s,2.5+Math.random()*4);
+ }
+ if(m==='rest'){
+  if(t<l.pause)return false;
+  // Vary later visits. The first unscripted moment is visible on a short visit.
+  let choices=['notice','zoom','rub'];
+  if(!s.sleepy&&!l.cooldown)choices.push('fetch');
+  if(!empty)choices.push('wash');
+  choices=choices.filter(a=>a!==l.previous);
+  let act=choices[Math.floor(Math.random()*choices.length)];
+  if(!l.round)act=empty?'notice':choices.includes('fetch')?'fetch':'zoom';
+  else if(l.round===1&&choices.includes('fetch'))act='fetch';
+  l.previous=act;l.round++;next(act);
+  l.goal={x:c.x<180?281:82,y:207};
+  return true;
+ }
+ if(m==='notice'){
+  l.right=c.x<176;
+  if(t>.83)next('window');
+ }else if(m==='window'){
+  if(go({x:161,y:139},145))next('chatter');
+ }else if(m==='chatter'){
+  l.right=t<2.1;
+  if(t>.4)note(s,'窓の鳥を見て、カカカッと口を動かした。');
+  if(t>3.5)next('watchSky');
+ }else if(m==='watchSky'){
+  if(t>1.95)finish();
+ }else if(m==='fetch'){
+  const sign=l.wand.x>180?-1:1;
+  if(go({x:l.wand.x+sign*23,y:l.wand.y+13},108)){
+   l.right=s.p.x>c.x;next('carry');
+  }
+ }else if(m==='carry'){
+  const f=foot(s);
+  if(go(f,150)){
+   l.right=s.p.x>c.x;
+   l.wand={x:clamp(c.x+(l.right?29:-29),55,305),y:clamp(c.y+9,182,282)};
+   note(s,'猫じゃらしをくわえてきて、足元に置いた。');
+   next('offer');
+  }
+ }else if(m==='offer'){
+  l.right=l.wand.x>c.x;
+  if(t>5.4){
+   l.goal={x:l.wand.x<180?254:107,y:232};next('swat');
+  }
+ }else if(m==='swat'){
+  l.right=l.goal.x>c.x;
+  if(t>.3&&walk(l.wand,l.goal,302,dt))next('pounce');
+ }else if(m==='pounce'){
+  if(go({x:l.wand.x+(l.right?-19:19),y:l.wand.y+1},239)){
+   note(s,'自分で弾いた羽に、自分で飛びついた。');
+   l.cooldown=28;next('wash');
+  }
+ }else if(m==='zoom'||m==='dash'){
+  if(go(l.goal,m==='zoom'?199:252)){
+   if(m==='zoom'){l.goal={x:l.goal.x>180?116:264,y:256};next('dash')}
+   else next('stare');
+  }
+ }else if(m==='stare'){
+  if(t>.52)note(s,'急に走るのをやめて、何もないところを見ていた。');
+  if(t>3.95)finish();
+ }else if(m==='rub'){
+  if(go(foot(s),98)||t>5){l.right=s.p.x>c.x;next('settle')}
+ }else if(m==='settle'){
+  if(t<1.1)go({x:s.p.x+(l.right?-28:28),y:clamp(s.p.y+4,154,296)},49);
+  if(t>1&&dist(c,s.p)<42)note(s,'呼んでいないのに、足元にすり寄ってきた。');
+  if(t>4.1||dist(c,s.p)>88)finish();
+ }else if(m==='wash'){
+  if(t>3.1)finish();
+ }else if(m==='returnBowl'&&go(bowl,90)){
+  restCat(s,3.1+Math.random()*2.7);
+ }
+ return true;
+}
 function fresh(name='もなか',prior='',range='near',gaze='either',sleepy=false){
  return {schema:1,name,prior,range,gaze,sleepy,day:prior?2:1,scene:'room',
-  intro:false,afterToy:0,greeting:20,p:{...desk},cat:{...bowl},target:null,action:'',look:true,near:false,
+  life:roomLife(),intro:false,afterToy:0,greeting:20,p:{...desk},cat:{...bowl},target:null,action:'',look:true,near:false,
   meal:'empty',remaining:13,wait:0,outcome:'',called:false,away:false,solo:false,
   age:0,cue:0,visiting:false,played:false,nature:'',touch:newTouch(),pet:0,finger:0,catTime:0,holding:0,
   toy:toy(),log:[],clock:8*3600,lead:0,deferred:0,saved:0,revision:0};
@@ -204,7 +343,7 @@ function fresh(name='もなか',prior='',range='near',gaze='either',sleepy=false
 // Only a new playthrough gets the walk-up. Skip and replay never change the saved home.
 function firstMorning(name){
  const v=fresh(name);
- v.intro=true;v.cat={x:88,y:221};
+ v.intro=true;v.life.pause=2.9;v.cat={x:88,y:221};
  return v;
 }
 function enterRoom(s){
@@ -223,6 +362,7 @@ function tomorrow(s){
 }
 function move(s,x,y,action=''){
  enterRoom(s);
+ if(action)stopActivity(s);
  s.target={x:clamp(x,26,335),y:clamp(y,132,298)};s.action=action;
 }
 function serve(s){
@@ -351,8 +491,9 @@ function eating(s,dt){
  const d=dist(p,bowl);
  if(d<73)s.near=true;
  if(d>95)s.near=false;
+ if(s.action==='pet'&&['empty','done'].includes(s.meal))return;
  if(s.meal==='empty'){
-  if(s.intro)return;
+  if(s.intro){if(s.age<2.65)return;enterRoom(s)}
   if(s.greeting!=null)s.greeting=Math.min(20,s.greeting+dt);
   if(s.holding>0){
    s.holding=Math.max(0,s.holding-dt);walk(c,{x:p.x+(p.x<185?42:-42),y:p.y},111,dt);return;
@@ -363,6 +504,7 @@ function eating(s,dt){
    if(s.greeting>=1.76)walk(c,bowl,70,dt);
    return;
   }
+  if(living(s,dt))return;
   if(s.prior==='called'&&!s.visiting){
    if(s.age>.65&&walk(c,{x:p.x+(p.x<185?42:-42),y:p.y},88,dt)){
     s.visiting=true;s.cue=2.5;note(s,'ご飯の前に、こちらへ迎えに来た。');
@@ -374,7 +516,7 @@ function eating(s,dt){
  }
  if(s.meal==='done'){
   if(s.holding>0){s.holding=Math.max(0,s.holding-dt);walk(c,{x:p.x+(p.x<185?42:-42),y:p.y},102,dt)}
-  else walk(c,{x:182+65*Math.sin(Math.floor(s.age/7)*3.8),y:230},52,dt);
+  else living(s,dt);
   return;
  }
  if(s.meal==='solo'){
@@ -409,7 +551,7 @@ function eating(s,dt){
  s.away=false;s.called=false;s.wait=0;s.meal='eat';s.remaining=Math.max(0,s.remaining-dt);
  if(!s.remaining){
   if(!s.outcome){s.outcome=s.near?'stayed':'alone';note(s,records[s.outcome])}
-  s.meal='done';note(s,'器が空になった。');
+  s.meal='done';s.life.round=0;restCat(s,1.8);note(s,'器が空になった。');
  }
 }
 function settle(s){
@@ -453,7 +595,10 @@ function validPlay(a,num,point){
 function valid(s){
  const choice=(v,...opts)=>opts.includes(v),num=(v,max=1e12)=>Number.isFinite(v)&&v>=0&&v<=max;
  const point=p=>p&&num(p.x,360)&&num(p.y,360);
- const a=s?.toy,c=s?.touch;
+ const a=s?.toy,c=s?.touch,l=s?.life;
+ if(l!==undefined&&!(l&&activities.includes(l.phase)&&num(l.time)&&num(l.round)&&num(l.pause)&&
+  num(l.cooldown)&&typeof l.right==='boolean'&&point(l.wand)&&point(l.goal)&&
+  choice(l.previous,'','notice','zoom','rub','wash','fetch')))return false;
  if(c!==undefined&&!(c&&choice(s.nature,'','patient','sensitive','playful')&&
   choice(c.phase,'idle','stroke','ask','calm','nip','bite','grab','handKick','free')&&
   choice(c.mood,'',...petCases)&&num(c.timer)&&num(c.travel)&&num(c.requests)&&num(c.limit)))return false;
@@ -473,6 +618,7 @@ function valid(s){
 }
 
 const ink='#251e37', cream='#fff1c9', red='#cd384c', aqua='#2d9890', gold='#ffd86d';
+const shirt={blue:'#498ac5',shadow:'#345b9d',light:'#538ecc',stripe:cream};
 function r(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
 function block(x,y,w,h,c,b=ink){
  r(x+2,y,w-4,h,b);r(x,y+2,w,h-4,b);r(x+2,y+2,w-4,h-4,c);
@@ -510,8 +656,8 @@ function human(s){
   let x=side*6-5;block(x,-17,11,15+side*stride,'#62415a');
   block(x,-8+side*stride,14,9,cream);r(x+2,-4+side*stride,10,2,'#d79051')
  }
- block(-12,-36,24,23,'#345b9d');r(-10,-31,19,8,'#538ecc');r(-10,-25,20,3,cream);
- block(-12,-31,11,17,'#4979bf');block(-10,-19,10,8,'#ffbf84');
+ block(-12,-36,24,23,shirt.shadow);r(-10,-31,19,8,shirt.light);r(-10,-25,20,3,shirt.stripe);
+ block(-12,-31,11,17,shirt.blue);r(-10,-23,7,2,shirt.stripe);block(-10,-19,10,8,'#ffbf84');
  block(-16,-59,32,28,'#6c3932');block(-5,-52,22,21,'#ffbf84');
  r(-14,-54,18,18,'#743e32');r(-11,-62,21,7,ink);r(-10,-60,19,9,'#86412b');r(-6,-58,12,4,'#b85d36');
  r(2,-55,16,6,'#70342a');r(4,-50,5,6,'#70342a');r(-4,-42,6,7,'#e89160');r(11,-45,3,6,ink);r(9,-38,6,3,'#f68a75');r(15,-36,2,2,ink);
@@ -560,15 +706,94 @@ function floorHint(t){
  block(-3,-2,9,21,cream);block(-3,9,23,16,cream);block(-9,12,10,9,cream);
  r(-5,14,20,5,cream);r(-1,7,5,8,cream);
  r(6,9,2,5,ink);r(12,10,2,5,ink);
- block(0,22,18,8,aqua);g.restore();
+ block(0,22,18,8,shirt.blue);g.restore();
+}
+function littleWand(tip,sign,tilt=0){
+ g.save();g.translate(Math.round(tip.x),Math.round(tip.y));g.scale(sign,1);g.rotate(tilt);
+ r(0,-2,33,4,ink);r(1,-1,32,2,'#ffa75b');block(22,-5,16,10,gold);
+ r(25,-3,2,6,'#d07339');r(30,-3,2,6,'#d07339');
+ g.save();g.rotate(-Math.PI/2);g.scale(.49,.49);plume({x:0,y:0,angle:0});g.restore();
+ g.restore();
+}
+function drawFloorWand(s){
+ const {tip,sign,tilt}=floorWand(s);
+ littleWand(tip,sign,tilt);
+}
+function sparrow(l,t){
+ const f=l.phase,elapsed=l.time;
+ if(!['notice','window','chatter','watchSky'].includes(f))return;
+ const land=f==='notice'?Math.min(1,elapsed/.72):1,leave=f==='watchSky'?Math.min(1,elapsed/.62):0;
+ if(leave>=1)return;
+ const hop=f==='chatter'?clamp((elapsed-1.75)*2.3,0,1):leave?1:0;
+ const x=118+land*97-hop*64-leave*60;
+ const y=73-(1-land)*50-leave*80-14*Math.sin(Math.PI*hop);
+ g.save();g.translate(Math.round(x),Math.round(y));
+ for(const d of [0,5])r(d-2,5,2,5,'#67303c');
+ r(5,-1,12,4,ink);r(7,-3,11,4,ink);r(8,-2,9,2,'#745875');
+ oval(1,0,10,8,'#fff0c7');oval(-6,-6,7,7,'#674253');
+ r(-16,-5,5,3,'#ff9a2e');r(-9,-8,3,3,cream);
+ const flap=land<1||leave>0?Math.round(8*Math.sin(t*23)):0;
+ oval(4,-3+flap,7,5,'#9a6146');r(1,-3+flap,7,2,'#efab58');
+ g.restore();
+}
+function drawLivingCat(s){
+ const l=s.life,phase=l.phase,c=s.cat,t=s.catTime,u=l.time;
+ const moving=['window','zoom','dash','carry','fetch','rub','pounce','returnBowl'].includes(phase);
+ const d=l.right?1:-1;
+ let frame=moving?8+Math.floor(t*11)%4:Math.floor(t*3)%8;
+ let up=moving?Math.sin(t*21)*1.5:0;
+ let label='';
+ if(phase==='notice')label='ピッ';
+ if(phase==='chatter'){
+  frame=Math.floor(t*12)%2?16:0;up=frame===16?0:-2;
+  if(u%1.55<.92)label='カカカッ';
+ }
+ if(phase==='watchSky'||phase==='stare'){
+  frame=u<.19?17:u>3.45?5:0;up=-2;
+  if(phase==='stare'&&u<1)label='ピタッ';
+ }
+ if(phase==='offer'){
+  frame=u%2.2<.85?19:1;
+  if(u>1&&u<2.35)label='にゃっ';
+ }
+ if(phase==='carry')frame=8+Math.floor(t*9)%4;
+ if(phase==='pounce'){frame=22;up=-11*Math.sin(clamp(u/.42,0,1)*Math.PI)}
+ if(phase==='swat'){frame=23;if(u<.56)label='ていっ'}
+ if(phase==='zoom'||phase==='dash')label='ダダダッ';
+ if(phase==='settle'){frame=30;up=Math.sin(u*5)*2;if(u>.55&&u<1.6)label='すりっ'}
+ if(phase==='wash'){
+  g.save();g.translate(c.x,c.y);g.scale(.6,.6);wash(0,0,u,l.right);g.restore();
+ }else{
+  shadow(c.x,c.y,27,5);
+  const tilt=phase==='stare'||phase==='chatter'||phase==='watchSky';
+  if(tilt){
+   // Lift the muzzle while leaving all four paws on the floor.
+   g.save();g.translate(Math.round(c.x),Math.round(c.y+up));g.scale(-d*.54,.54);
+   g.beginPath();g.rect(-14,-115,92,131);g.rect(-80,-25,68,42);g.clip();
+   cat(0,0,frame,1);g.restore();
+   g.save();g.translate(c.x,c.y+up);g.scale(-d*.54,.54);
+   face(-26,-49,frame===5,.29,phase==='chatter'&&frame===16?1:0);g.restore();
+  }else cat(c.x,c.y+up,frame,.54,l.right);
+ }
+ if(phase==='carry')littleWand(carriedWand(s),d,.42+Math.sin(t*13)*.1);
+ if(label)bubble(label,phase==='chatter'?83:c.x,c.y-73);
 }
 function drawRoom(s){
  const {cat:c,p,meal:m,catTime:t,prior,age}=s;
  roomBase();
  dish(54,148,.91,m==='empty'?0:s.remaining/13);
+ const l=s.life;
+ sparrow(l,t);
+ if(wandOnFloor(s)&&l.phase!=='offer')drawFloorWand(s);
  if(s.intro)floorHint(t);
  if(s.target){let a=s.target;r(a.x-5,a.y,12,3,cream);r(a.x,a.y-5,3,12,cream)}
  if(p.y<c.y)human(s);
+ if(l.phase!=='rest'){
+  drawLivingCat(s);
+  if(p.y>=c.y)human(s);
+  if(l.phase==='offer')drawFloorWand(s);
+  return;
+ }
  const hello=s.greeting, opening=m==='empty'&&s.day===1&&!s.holding;
  const glance=opening&&(s.intro||hello<.42||hello>=1.05&&hello<1.76||
   (hello==null||hello>3)&&dist(c,bowl)<3&&age%6.5>4.5);
@@ -598,7 +823,7 @@ function drawRoom(s){
  if(pose==='gaze'&&age%6.5<4)label='じーっ';
  if(pose==='glance')label='ちらっ';
  if(pose==='approach'&&age>.65)label='トトトッ';
- if(m==='done'&&s.remaining===0&&(t%12)<2)label='ぺろっ';
+ if(m==='done'&&s.remaining===0&&!l.round&&l.time<1.6)label='ぺろっ';
  if(s.intro){
   bubble('あなた',p.x,p.y-88);
   if(age%5<2.6)bubble('にゃっ',c.x,c.y-69);
@@ -799,8 +1024,8 @@ function drawToy(s){
 function sleeve(x,y,angle,scale){
  g.save();g.translate(x,y);g.rotate(angle);g.scale(scale,scale);
  const skin='#ffbd88',dark='#da7853';
- block(32,-9,150,19,'#498ac5');r(36,4,144,4,'#325991');
- block(31,-11,9,23,aqua);r(34,-9,2,19,cream);
+ block(32,-9,150,19,shirt.blue);r(36,4,144,4,shirt.shadow);
+ block(31,-11,9,23,shirt.blue);r(34,-9,2,19,shirt.stripe);
  block(13,-10,21,21,skin);r(17,5,14,4,dark);
  for(let i=3;i>=0;i--){
   const px=[8,3,0,4][i],py=-10+i*5;
@@ -862,7 +1087,7 @@ function draw(s){
     block(42-shift,200,94,24,'#ffc48a');
     r(42-shift,216,37,11,'#ffc48a');
     for(let i=0;i<3;i++)block(51-shift,222+16*i,38-i*3,19,'#f8b783');
-    block(-10-shift,215,43,68,aqua);r(22-shift,217,6,64,cream);
+    block(-10-shift,215,43,68,shirt.blue);r(-8-shift,269,39,12,shirt.shadow);r(22-shift,217,6,64,shirt.stripe);
     heart(117,116,1);
    }
   }
@@ -955,7 +1180,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.4.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.5.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -963,7 +1188,7 @@ function purpose(){
  fromGuide=menu;
  display('purpose',heading('テストの目的と、見てほしいところ')+
  '<p>猫のしぐさを見て、自分から接し方を変えたくなるかを試します。<b>今は食事中の接し方だけが、翌朝の動きに残ります。</b></p>'+
- '<div class="thread"><h3>１日目　「何か言いたいのかな？」</h3><p>猫がどこを見て、どう動いたか。それをきっかけに、やってみたいことが浮かんだ。</p>'+
+ '<div class="thread"><h3>手を止めたとき</h3><p>「今度は何をするんだろう」と、もう少し眺めていたくなった。</p><h3>１日目　「何か言いたいのかな？」</h3><p>猫がどこを見て、どう動いたか。それをきっかけに、やってみたいことが浮かんだ。</p>'+
  '<h3>お世話のあと　「あ、変わった」</h3><p>自分が動いたり、待ったりしたときの猫の反応に気づき、次の行動を自分で選べた。</p>'+
  '<h3>２日目　「昨日のこと、覚えてる？」</h3><p>手帳を開く前に、昨日の自分の行動と今朝の猫の様子が結びついた。</p></div>'+
  '<p><b>ここまで感じられたら、試作の狙いは達成です。</b>１通りで十分。伝わらなかったところは、ゲームの改善点です。</p>'+
@@ -974,7 +1199,7 @@ function help(){
  const here=s.scene==='toy'?'画面下の黄色い持ち手をドラッグ。棒の先の羽が動きます。捕まっても、そのまま横に引けます。「片づける」でいつでも部屋に戻れます。':
   s.scene==='pet'?'頭や背中を指でなぞります。手を止めたとき、なで続けたときの反応を見てみよう。いつでも部屋に戻れます。':
   s.scene==='food'?'器をタップするか「器に出す」を押せます。部屋に戻ってからも歩けます。':
-  '床をタップすると、青い服のあなたが歩きます。猫や器、机にも直接触れます。';
+  '床をタップすると、青い服のあなたが歩きます。猫や器、机、床の猫じゃらしにも触れます。';
  display('help',heading('どう遊ぶ？')+'<p>'+here+'</p>'+
   '<h3>猫のしぐさを見て、ひとつ試す</h3><p>どこへ行く？　何を見ている？　気になったら、下のボタンからお世話や声かけを選べます。そっと見守るのも自由です。</p>'+
   '<h3>そのあとの様子も見てみる</h3><p>自分が動いたとき、猫はどうした？　ゆっくり眺めて、気になることがあれば別の接し方も試せます。</p>'+
@@ -1080,16 +1305,16 @@ function activate(id){
  case 'food':move(s,side.x,side.y,s.meal==='empty'?'food':'');break;
  case 'desk':move(s,desk.x,desk.y);break;
  case 'turn':s.look=!s.look;flash(s.look?'目を向けた。':'そっと 目をそらした。',.8);break;
- case 'toy':s.afterToy=0;s.target=null;s.action='';s.scene='toy';s.toy=toy();break;
+ case 'toy':takeWand(s);s.afterToy=0;s.target=null;s.action='';s.scene='toy';s.toy=toy();break;
  case 'serve':if(serve(s))sound(520);break;
  case 'leave':leaveScene();break;
  case 'pet':move(s,s.cat.x+(s.cat.x<180?43:-43),s.cat.y+6,'pet');break;
  case 'finger':
   if(s.scene==='pet'&&petLocked(s.touch))return;
   if(dist(s.cat,s.p)>83)return flash('ちょっと、指が届かない。');
-  s.target=null;s.action='';beginPet(s);s.finger=1.6;flash('すんすん…… ちょん。');note(s,'鼻が、指先にちょんと触れた。');
+  stopActivity(s);s.target=null;s.action='';beginPet(s);s.finger=1.6;flash('すんすん…… ちょん。');note(s,'鼻が、指先にちょんと触れた。');
   if(settings.vibe)navigator.vibrate?.(18);break;
- case 'call':s.greeting=20;if(['empty','done'].includes(s.meal))s.holding=4;
+ case 'call':stopActivity(s);s.greeting=20;if(['empty','done'].includes(s.meal))s.holding=4;
   flash(s.name+'、おいで。');sound(440);break;
  case 'hey':flash('こら！　……。');sound(286);break;
  }
@@ -1105,7 +1330,7 @@ function care(id,text){
 }
 function roomActions(){
  const signals='<div class="row signals">'+btn('hey','こら！')+btn('call','おいで')+btn('finger','指をさしだす')+'</div>';
- if(s.intro)return '<div class="welcome"><b>まずは、床をタップして歩こう</b><span>青い服の人があなたです。</span>'+btn('skip','操作案内をとばす','link')+'</div>'+signals;
+ if(s.intro)return '<div class="welcome"><b>床をタップで歩けます</b><span>青い服の人があなたです。眺めていても大丈夫。</span>'+btn('skip','操作案内をとばす','link')+'</div>'+signals;
  const empty=s.meal==='empty',done=s.meal==='done';
  return '<div class="row choices">'+care('food',empty?'ごはん':'器のそばへ')+care('pet','なでる')+care('toy','猫じゃらし')+'</div>'+
   row(btn('desk','机へ'),btn('turn',s.look?'目をそらす':'猫を見る'),
@@ -1122,9 +1347,15 @@ function hud(){
   else if(s.target)msg='てくてく……';
   else if(empty&&s.day===2&&s.age<6)msg='２日目の朝。今日はどんな様子かな？';
   else if(empty&&s.day===1&&s.greeting<2.5)msg='あれ、どこへ行くのかな？';
-  else if(empty)msg='何をしてほしいのかな？\n気になるものや、下のボタンをタップ。';
+  else if(empty)msg='床をタップで移動。猫や道具にも触れられます。';
   else if(s.meal==='eat'&&s.remaining>7)msg='カリカリ……。\n食べている間も歩いたり、向きを変えたりできます。';
-  else if(end)msg=s.day===1?'ひと息ついたら「翌日へ」。遊んでからでも大丈夫。':'どんな２日間だった？　「振り返る」でひと休み。';
+  else if(end)msg=s.life.round?'……。':s.day===1?'ひと息ついたら「翌日へ」。':'どんな２日間だった？　「振り返る」でひと休み。';
+ }
+ if(room&&s.life.phase!=='rest'){
+  const l=s.life;
+  msg=({notice:'……！',window:'タタタッ',chatter:'カカカッ、カカッ。',watchSky:'……。',
+   fetch:'とことこ。',carry:'……んにゃ。',offer:'ころん。',swat:'ていっ。',pounce:'たっ！',
+   zoom:'ダダダッ！',dash:'ダダダダッ！',stare:'……。',rub:'とことこ。',settle:'すりっ。',wash:'ぺろ、ぺろ。',returnBowl:'とことこ。'})[l.phase];
  }
  if(room&&s.afterToy>0&&!s.target)msg='下僕「？？？」';
  if(s.scene==='toy'){
@@ -1277,6 +1508,9 @@ function coord(e){
  return {x:(e.clientX-a.left)*360/a.width,y:(e.clientY-a.top)*360/a.height}
 }
 function interact(pt,down){
+ if(s.scene==='room'&&down&&hitsWand(s,pt)){
+  activate('toy');return;
+ }
  if(s.intro&&down&&dist(pt,{x:s.cat.x,y:s.cat.y-16})>=34&&!(pt.x<75&&pt.y>114&&pt.y<174)&&!(pt.y>297&&pt.x>199)){
   move(s,pt.x,pt.y);save();return;
  }
@@ -1356,9 +1590,11 @@ function loop(now){
   }
   while(dt>0){const step=Math.min(dt,.04);tick(s,step);dt-=step}
   if(voice&&(s.scene!=='pet'||s.touch.phase!=='stroke'||s.touch.timer>.84))stopPurr();
-  const state=s.meal+s.scene+s.toy.phase+s.touch.phase+!!s.intro;
+  const state=s.meal+s.scene+s.toy.phase+s.touch.phase+s.life.phase+!!s.intro;
   if(state!==lastEvent){
    if(s.meal==='call'&&s.scene==='room')sound(710);
+   if(s.scene==='room'&&s.life.phase==='notice')sound(1120);
+   if(s.scene==='room'&&s.life.phase==='offer')sound(540);
    if(s.scene==='toy'){
     const phase=s.toy.phase;
     if(phase==='hold'&&s.toy.catches)sound(330);
@@ -1399,5 +1635,5 @@ Promise.all([sheet.decode(),home.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.4.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.5.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
