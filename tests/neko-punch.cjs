@@ -30,6 +30,53 @@ test(`for(level=0;level<3;level++){
  assert.equal(scene,'invite');assert.equal(R+L,0);
 }
 console.log('early close, feint, three launch windows, late release, cancel OK')`);
+test(`
+function untilScene(want,h=1/60){
+ for(let i=0;i<1000&&scene!==want;i++)tick(h);
+ assert.equal(scene,want);
+}
+function dodge(h){
+ start();down();untilScene('pounce',h);tick(.1);up();
+ assert(miss);assert(!held);
+}
+for(level=0;level<3;level++){
+ for(const hz of [30,60,120]){
+  const h=1/hz;
+  for(const when of [0,.08,.2,.46,.72]){
+   dodge(h);
+   let t=0;
+   for(;t<when;t+=h)tick(h);
+   down();assert(held);assert.equal(source,2);assert(resolving());
+   for(;t<1.3&&scene!=='stalk';t+=h)tick(h);
+   assert.equal(scene,'stalk');assert(held);
+   assert.equal(L,1);assert.equal(R,0);
+   assert(Math.abs(t-(deadline-.1+.68))<2*h+.0001);
+   untilScene('pounce',h);up();untilScene('invite',h);assert.equal(L,2);
+  }
+ }
+}
+level=1;
+for(const cancelHow of ['up','pointercancel','lostpointercapture','pause']){
+ for(const phase of ['pounce','point']){
+  dodge(1/60);untilScene(phase);
+  down();assert(held);
+  if(cancelHow==='up')up();
+  else if(cancelHow==='pause'){toggle();tick(3);toggle()}
+  else events[cancelHow]({pointerId:2});
+  assert(!held);untilScene('invite');assert.equal(L,1);assert.equal(R,0);
+ }
+}
+dodge(1/60);down();up();down();untilScene('stalk');up();assert.equal(scene,'hop');
+untilScene('invite');assert.equal(R,1);assert.equal(L,1);
+dodge(1/60);L=2;down();assert(!held);untilScene('point');down();assert(!held);
+untilScene('end');assert.equal(L,3);assert.equal(R,0);assert.equal(source,null);
+start();down();untilScene('point');up();down();untilScene('stalk');assert.equal(R,1);assert(held);
+start();down();up();assert.equal(scene,'hop');down();untilScene('stalk');assert(held);assert.equal(R,1);
+const key={key:' ',preventDefault(){}};
+start();events.keydown(key);untilScene('pounce');events.keyup(key);events.keydown(key);
+untilScene('stalk');assert.equal(source,'space');assert.equal(L,1);
+console.log('45 re-press timings, cancel, pause, final point, hit, early close and Space OK')
+`);
 const version=src.match(/const version='([^']+)'/)[1];
 for (const f of ['index.html','neko-punch/index.html','neko-punch/manifest.webmanifest','neko-punch/sw.js','neko-punch/README.md']) {
  const data=fs.readFileSync(f,'utf8');
