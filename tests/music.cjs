@@ -42,7 +42,9 @@ async function dojo(){
  await state("tick(demoDelay); for(let i=0;i<4000;i++){tick(.02);syncDojoMusic()}",'');
  assert(vm.runInContext("demo&&!calls.size&&!speaking",env));
  assert.deepEqual(heard,[]);assert.deepEqual(scores,[]);
- await state("tap(180,334,1)",'dojo');
+ await state("tap(180,334,1)",'');
+ assert(vm.runInContext("demo",env));
+ await state("tap(180,551,1)",'dojo');
  assert.equal(vm.runInContext("scene",env),'intro');
  assert.equal(scores[0][1],.2);await state("home()",'');scores.length=0;
  await state("scene='invite'",'dojo');

@@ -138,6 +138,43 @@ assert(!sound&&pending.every(src=>src.stopped));assert(!activeEffects.size);
 console.log('Both point signals, single + double slap, bite, miss, early release, mute and pause OK');
 `)
 
+// The demo shares the menu layout. Its live commentary and hand cue must
+// remain readable even if a browser also needs an audio-unlock prompt.
+test(`
+ const bars=[],words=new Map();
+ sound=true;
+ const realBar=bar;
+ bar=(...args)=>{bars.push(args.slice(0,4));realBar(...args)};
+ const realLabel=label;
+ label=(msg,x,y,...args)=>{words.set(msg,[x,y]);realLabel(msg,x,y,...args)};
+ function layout(){
+  words.clear();bars.length=0;
+  draw();
+  assert.deepStrictEqual(bars,[[12,522,336,66]]);
+  assert.deepStrictEqual(words.get(playText()),[180,551]);
+  assert.deepStrictEqual(words.get('速さ'),[31,489]);
+ }
+ layout();assert(!words.has('PRESS'));
+ tick(demoDelay);layout();
+ assert.deepStrictEqual(words.get('PRESS'),[49,551]);
+ assert.deepStrictEqual(words.get('手を開いて誘おう'),[180,441]);
+ assert.deepStrictEqual(words.get('グー'),[45,607]);
+ assert.deepStrictEqual(words.get('長押しでパー'),[210,607]);
+ assert.deepStrictEqual(words.get('タップで効果音を聞く'),[180,639]);
+ tick(.47);tick(.02);layout();
+ assert.deepStrictEqual(words.get('パー'),[45,607]);
+ assert.deepStrictEqual(words.get('飛び出すまで、そのまま…'),[210,607]);
+ for(const [x,y] of [[180,347],[180,441],[50,607],[180,639],[180,513],[180,590]]){
+  tap(x,y,2);assert(demo);
+ }
+ for(const [x,y] of [[49,551],[180,551],[345,584]]){
+  for(const attract of [false,true]){
+   home();if(attract)tick(demoDelay);
+   tap(x,y,2);assert(!demo&&scene==='intro');
+  }
+ }
+ console.log('Fixed menu and demo start button, hints, audio prompt and no playfield start OK');
+`)
 // Attract mode runs the normal judges with a separate, virtual hand.
 const mainKey='sikumilab.cat-days.run.1',dojoKey='monaka.dojo.hand.v1';
 memory['monaka.dojo.sound.v1']='on';
@@ -192,7 +229,8 @@ test(`
   assert.deepStrictEqual([elapsed,turn,source,held],before);
   tap(288,489,2);assert(demo&&level===2);
   events.pointerdown({preventDefault(){},clientX:206,clientY:373,isPrimary:true,pointerId:2});
-  up();assert(!demo);assert.equal(scene,'intro');assert.equal(level,2);
+  up();assert(demo&&scene===state,'Tapping the old center prompt must not start a match');
+  down();up();assert(!demo);assert.equal(scene,'intro');assert.equal(level,2);
   assert(!held&&source===null&&!miss&&!early&&!progress&&L+R+turn===0);
   tick(introDuration);assert.equal(scene,'invite');tick(9);assert(!demo);
  }
@@ -229,12 +267,12 @@ test(`
  function walk(n){for(let i=0;i<n*60;i++){tick(1/60);syncDojoMusic();assert.equal(dojoMusic.track,'')}}
  tick(demoDelay);assert(waitingForTap());for(const [id,b] of effects)buffers.set(b,id);
  walk(8);assert(!fired.length&&!activeEffects.size);
- gesture=true;tap(180,605,1);assert(demo&&!waitingForTap());
+ gesture=true;tap(180,639,1);assert(demo&&!waitingForTap());
  walk(54);for(const id of ['slap','bite','second','swish','safe','caught','early'])assert(fired.includes(id));
  assert(!speaking&&!calls.size);tap(290,20,1);assert(!sound&&!activeEffects.size);
  const total=fired.length;walk(6);assert.equal(fired.length,total);
  tap(290,20,1);assert(sound&&demo);walk(6);
- const live=[...activeEffects];assert(live.length);tap(180,333,1);
+ const live=[...activeEffects];assert(live.length);tap(180,551,1);
  assert(!demo&&live.every(x=>x.stopped)&&!activeEffects.size);
  console.log('No queued sounds before audio unlock, all 7 effects, mute and stop at game start OK');
 `);
