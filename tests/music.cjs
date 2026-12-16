@@ -42,6 +42,8 @@ async function dojo(){
  await state("tick(demoDelay); for(let i=0;i<4000;i++){tick(.02);syncDojoMusic()}",'');
  assert(vm.runInContext("demo&&!calls.size&&!speaking",env));
  assert.deepEqual(heard,[]);assert.deepEqual(scores,[]);
+ await state("for(let i=0;i<250&&showingResult();i++)tick(.02)",'');
+ assert(vm.runInContext("!showingResult()",env));
  await state("tap(180,334,1)",'');
  assert(vm.runInContext("demo",env));
  await state("tap(180,551,1)",'dojo');
@@ -51,7 +53,7 @@ async function dojo(){
  await state("audio.currentTime+=6;paused=true",'');
  await state("paused=false",'dojo');
  assert(scores[1][1]>5);
- await state("scene='end'",'');
+ await state("change('end');tick(resultDuration)",'');
  await state("start()",'dojo');assert.equal(scores[2][1],.2);
  vm.runInContext("tick(.02)",env);
  assert.equal(vm.runInContext('scene',env),'intro');
@@ -64,7 +66,9 @@ async function dojo(){
  for(const result of ['win','lose']){
   await state("L="+(result==='win'?3:0)+";R=3-L;change('point');tick(1.5)",'');
   assert.equal(heard.at(-1),result);
-  await state("start()",'dojo');assert.equal(stopped.at(-1),result);
+  await state("tap(120,572,1)",'');
+  assert.notEqual(stopped.at(-1),result);
+  await state("tick(resultDuration);tap(120,572,1)",'dojo');assert.equal(stopped.at(-1),result);
  }
  await state("L=3;R=0;change('point');tick(1.5);home()",'');
  assert.deepEqual(heard,['fight','win','lose']);

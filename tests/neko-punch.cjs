@@ -15,7 +15,7 @@ tick(5*beat);down();up();events.keydown({key:' ',preventDefault(){}});assert(!he
 toggle();tick(4);assert.equal(elapsed,5*beat);toggle();
 tick(2*beat);draw();assert.equal(scene,'intro');down();tick(beat+.001);
 assert.equal(scene,'invite');assert(!held);up();assert.equal(R+L,0);
-scene='end';tap(111,555,1);assert.equal(scene,'intro');tick(introDuration);
+change('end');tick(resultDuration);tap(111,555,1);assert.equal(scene,'intro');tick(introDuration);
 assert.equal(scene,'invite');home();tap(285,21,1);assert(!sound);
 down();tick(introDuration);assert.equal(scene,'invite');assert(!held);
 console.log('Intro blocks early touches, keyboard, pause and replay OK')`)
@@ -80,7 +80,7 @@ for(const cancelHow of ['up','pointercancel','lostpointercapture','pause']){
 dodge(1/60);down();up();tick(introDuration);down();untilScene('stalk');up();assert.equal(scene,'hop');
 untilScene('invite');assert.equal(R,1);assert.equal(L,1);
 dodge(1/60);L=2;down();assert(!held);untilScene('point');down();assert(!held);
-untilScene('end');assert.equal(L,3);assert.equal(R,0);assert.equal(source,null);
+untilScene('end');assert.equal(L,3);assert.equal(R,0);assert.equal(source,null);tick(resultDuration);
 start();tick(introDuration);down();untilScene('point');up();down();untilScene('stalk');assert.equal(R,1);assert(held);
 start();tick(introDuration);down();up();assert.equal(scene,'hop');down();untilScene('stalk');assert(held);assert.equal(R,1);
 const key={key:' ',preventDefault(){}};
@@ -175,6 +175,40 @@ test(`
  }
  console.log('Fixed menu and demo start button, hints, audio prompt and no playfield start OK');
 `)
+// Do not let the press that hit a disabled button launch the next match.
+test(`
+ const captions=[],buttons=[];
+ const logLabel=label,logBar=bar;
+ label=(msg,...rest)=>{captions.push(msg);logLabel(msg,...rest)};
+ bar=(x,y,...rest)=>{if(x===12)buttons.push(y);logBar(x,y,...rest)};
+ function checkLocked(){
+  const prev=[scene,L,R,demo,elapsed,turn];
+  captions.length=buttons.length=0;draw();
+  assert(!captions.includes('PRESS')&&!buttons.includes(demo?522:544));
+  if(demo)assert(captions.includes(playText()));
+  else if(scene==='end')assert(captions.includes('もう一回')&&captions.includes(L===3?'YOU WIN!':'YOU LOSE!'));
+  down();up();
+  for(const key of ['Enter',' ']){
+   events.keydown({key,preventDefault(){}});events.keyup({key});
+  }
+  assert.deepStrictEqual([scene,L,R,demo,elapsed,turn],prev);
+ }
+ for(const attract of [true,false])for(const won of [true,false]){
+  home();if(attract)beginDemo();
+  L=won?3:2;R=5-L;change('point');checkLocked();
+  tick(normalReturn+.01);assert.equal(scene,'end');checkLocked();
+  toggle();tick(10);assert.equal(elapsed,0);toggle();checkLocked();
+  tick((attract?2.6:resultDuration)-.01);checkLocked();
+  down();events.keydown({key:' ',preventDefault(){}});
+  tick(.02);events.keydown({key:' ',repeat:true,preventDefault(){}});
+  up();events.keyup({key:' '});
+  assert.equal(scene,attract?'invite':'end');assert(!held);
+  captions.length=buttons.length=0;draw();
+  assert(buttons.includes(attract?522:544));assert.equal(captions.includes('PRESS'),attract);
+  down();up();assert.equal(scene,'intro');assert(!demo&&L===0&&R===0);
+ }
+ console.log('Third point, both winner screens, paused time, held keys and fresh restart OK');
+`)
 // Attract mode runs the normal judges with a separate, virtual hand.
 const mainKey='sikumilab.cat-days.run.1',dojoKey='monaka.dojo.hand.v1';
 memory['monaka.dojo.sound.v1']='on';
@@ -198,7 +232,8 @@ test(`
     const before=scene;tick(dt);syncDojoMusic();assert(!dojoMusic.track);
     if(scene===before)continue;
     stages.add(scene);lines.length=0;draw();
-    assert(lines.includes('PRESS')&&lines.includes(playText())&&lines.includes('DEMO'));
+    assert(lines.includes(playText())&&lines.includes('DEMO'));
+    assert.equal(lines.includes('PRESS'),L!==3&&R!==3);
     assert(!lines.some(s=>s.includes('もなか')||s.includes('＋1')));
     if(scene==='point')attacks.add(early?'early':miss?'miss':kind);
     if(scene==='end')outcomes.push([L,R]);
@@ -230,6 +265,9 @@ test(`
   tap(288,489,2);assert(demo&&level===2);
   events.pointerdown({preventDefault(){},clientX:206,clientY:373,isPrimary:true,pointerId:2});
   up();assert(demo&&scene===state,'Tapping the old center prompt must not start a match');
+  if(state==='end'){
+   down();up();assert(demo&&scene==='end');tick(2.7);assert(demo&&scene==='invite');
+  }
   down();up();assert(!demo);assert.equal(scene,'intro');assert.equal(level,2);
   assert(!held&&source===null&&!miss&&!early&&!progress&&L+R+turn===0);
   tick(introDuration);assert.equal(scene,'invite');tick(9);assert(!demo);
@@ -272,6 +310,9 @@ test(`
  assert(!speaking&&!calls.size);tap(290,20,1);assert(!sound&&!activeEffects.size);
  const total=fired.length;walk(6);assert.equal(fired.length,total);
  tap(290,20,1);assert(sound&&demo);walk(6);
+ // The exact round at this time depends on the cat's random windup.
+ for(let i=0;i<300&&showingResult();i++)tick(1/60);
+ assert(!showingResult());
  const live=[...activeEffects];assert(live.length);tap(180,551,1);
  assert(!demo&&live.every(x=>x.stopped)&&!activeEffects.size);
  console.log('No queued sounds before audio unlock, all 7 effects, mute and stop at game start OK');
