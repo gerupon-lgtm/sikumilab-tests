@@ -9,7 +9,7 @@ h1{font-size:1.4rem}pre{white-space:pre-wrap;font:inherit;font-variant-numeric:t
 iframe{position:fixed;left:-2400px;top:0;border:none;pointer-events:none}
 </style>
 <h1>下僕の日常　画面配置の試験</h1>
-<p>各サイズでコメント欄と操作ボタンの位置、文字の収まりを調べます。確認用の一時データだけを使います。</p>
+<p>各サイズで図鑑の通知、コメント欄と操作ボタンの位置、文字の収まりを調べます。確認用の一時データだけを使います。</p>
 <pre id="report" role="status">準備中</pre>
 <iframe tabindex="-1" aria-hidden="true" inert title="検証用画面" allow="autoplay 'none'"></iframe>
 <script>
@@ -20,7 +20,7 @@ const paint=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 async function test(){
  // Use the trial entry only. Do not start a normal game, change preferences
  // or simulate any user input on a saved home.
- frame.src='../cat-days/?v=0.14.2#events';
+ frame.src='../cat-days/?v=0.15.0#events';
  const w=frame.contentWindow;
  const $=id=>w.document.getElementById(id);
  for(let i=0;i<600&&!$('checkList');i++)await paint();
@@ -54,7 +54,15 @@ async function test(){
    const v=w.fresh('もなか');
    show(v,bar);check(kind,true);
    v.name='もなかあずききなこ';v.day=99;v.look=false;
-   v.meal='eat';v.diary.discovery={id:'duck',t:1};w.hud();check('食事と図鑑',true);
+   v.meal='eat';w.witness(v,'duck');v.diary.discovery.t=1;w.hud();check('食事と図鑑',true);
+   const notice=$('albumToast'),card=notice.querySelector('.collection');
+   if(!card||!notice.textContent.includes('手を伸ばしただけなのに'))errors.add('図鑑名');
+   else{
+    const r=card.getBoundingClientRect(),stage=$('stage').getBoundingClientRect();
+    if(r.left<stage.left||r.right>stage.right||r.top<stage.top||r.bottom>stage.bottom)errors.add('通知の位置');
+    if(card.scrollWidth>card.clientWidth+1||card.querySelector('strong').offsetHeight>25)errors.add('図鑑名の折り返し');
+    if([notice,card,...card.querySelectorAll('*')].some(el=>w.getComputedStyle(el).pointerEvents!=='none'))errors.add('通知が操作を妨害');
+   }
    $('camera').textContent='■ 停止';$('masterAudio').textContent='音 OFF';
    $('status').textContent='別画面で更新済み・保存停止';
    $('say').textContent='下僕のレベルがあがった！\n「終身名誉下僕」\n次のカードに 1 個、繰り越した。';
