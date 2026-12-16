@@ -1,6 +1,26 @@
-# 下僕の日常　猫と暮らす日々　v0.17.0
+# 下僕の日常　猫と暮らす日々　v0.18.0
 
-[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.17.0)
+[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0)
+
+## 本編 v0.18.0　部屋の見え方と台所
+
+横置きは左に部屋、右に操作を配置。床を短く押すとそこまで歩き、長押ししてから指を滑らせると離すまで歩きます。赤い鍋を押すと台所へ。料理のあとは、袋に注目。
+
+お世話の一言は下のコメント欄に表示。初めてのお世話と満タンでは猫がカードを押します。昇格のときはカードが消えてから新しい称号が出ます。手帳では好きなだけ眺められます。
+
+[いつものひと遊び](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=quiet-stamp) ／ [満タンから昇格](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=promotion) ／ [２個の繰り越し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=rollover) ／ [図鑑の連続登録](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=again)
+
+[袋がずれる](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=flour) ／ [前足だけ白い](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=paw) ／ [洗って乾かす](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=bath) ／ [洗ったばかりなのに](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=white-again) ／ [夜中の大運動会](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=night) ／ [追加公演](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=encore)
+
+[横置きや通知を静止画で比べる](https://gerupon-lgtm.github.io/sikumilab-tests/tests/cat-days-layout.html?v=0.18.0)　画面サイズと場面を選択。下に16サイズの測定結果が出ます。
+
+### 台所からお風呂へ
+
+- 料理のあとは袋をしまえます。間に合わなかったら白い前足をタオルで拭くか、粉の山を見守ります。
+- 猫と床はどちらからでも。白いところをなぞり、シャワーのあと水滴を拭きます。風が好きな子なら風を当てても乾きます。扉を閉めると新しい足跡を防げます。
+- 床は粉の山と５か所の足跡を拭きます。両方きれいになったら１個。台所から部屋へ戻ると押印。途中のまま翌朝に進んでも残りを片づけられます。
+- 台所で中断したときは「つづきから」か「あとで続ける・部屋へ」。後者は途中の状態を残し、赤い鍋を押すと再開します。キーボードでは K でも入れます。
+- 台所で料理を終えた瞬間が端末の現地時刻で０時以上４時未満なら、その日最初の１回だけ運動会を抽選します。昼間でも「イベント確認」で試せます。皿の試算は追加公演だけです。
 
 ## ねこぱんち道場の開始音声
 
@@ -10,13 +30,13 @@
 
 「手帳」を開くと、日ごとの件数と直近の記録が読めます。見出しを押すと開閉できます。「日別」では遊びだけを日ごとに追えます。「種類別」では昨日の出来事だけに絞ることもできます。日付はゲーム内の「何日目」です。
 
-[30日分の日記を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.17.0#event=diary)。「確認を始める」を押すと150件の見本が開きます。「閉じる」→「終了」で元に戻ります。普段の記録には加わりません。
+[30日分の日記を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=diary)。「確認を始める」を押すと150件の見本が開きます。「閉じる」→「終了」で元に戻ります。普段の記録には加わりません。
 
 ## あるある図鑑を集める
 
 初めて見たしぐさや結末が「あるある図鑑」に増えると、画面上部に肉球の本、見出し、集めた数と全種類が出ます。「手帳」→「あるある図鑑」で残りの数を確認でき、初めて見たときの様子を再生できます。
 
-[連続登録を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.17.0#event=again)。「確認を始める」を押してそのまま待つと、「延長戦」「横っ跳び」が順に出ます。普段の記録は変わりません。
+[連続登録を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=again)。「確認を始める」を押してそのまま待つと、「延長戦」「横っ跳び」が順に出ます。普段の記録は変わりません。
 
 ## 表示が切り替わるときの確認
 
@@ -24,7 +44,7 @@
 
 ## イベントをすぐ確認する
 
-[イベント確認を開く](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.17.0#events)。タイトルの「個別に検証」→「イベント確認」、プレイ中の「設定」→「イベント確認」からも開けます。14分類・81件。普段の部屋に一覧は出ません。
+[イベント確認を開く](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#events)。タイトルの「個別に検証」→「イベント確認」、プレイ中の「設定」→「イベント確認」からも開けます。16分類・91件。普段の部屋に一覧は出ません。
 
 1. 種類を選ぶか、名前や図鑑の見出しで検索します。「毛づくろい」なら部屋の２場面と猫じゃらしの接写が並びます。
 2. 名前を押すと準備済みの場面が動き出します。音の設定は本編と共通です。足元を歩く、羽を引くなど、途中からいつも通り操作できます。
@@ -33,17 +53,17 @@
 
 「詳細」または確認中の場面名から説明を開き、Web版では「リンクをコピー」でその場面のURLを取得できます。直リンクは短い反応を見逃さないように「確認を始める」で待ちます。準備から試すときは「個別検証の条件から試す」がある項目か、従来の「個別に検証」を使います。
 
-[なでた後の毛づくろい](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.17.0#event=groom) ／ [19個目のカード](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.17.0#event=card) ／ [昇格](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.17.0#event=promotion) ／ [２個押して繰り越し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.17.0#event=rollover) ／ [砂をかけて猛ダッシュ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.17.0#event=tray-dash)
+[なでた後の毛づくろい](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=groom) ／ [19個目のカード](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=card) ／ [昇格](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=promotion) ／ [２個押して繰り越し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=rollover) ／ [砂をかけて猛ダッシュ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.0#event=tray-dash)
 
 ## 「あと１個」を試す
 
 「個別に検証」→「あと１個・ごはん」。Lv.5 見習い下僕、19 / 20 から始まる。「← もどる」→「ごはん」→「器に出す」。猫が最後の金色のマスに押し、C7-B で「一人前の下僕」に昇格。左下の肉球、または「手帳」→「スタンプカード」で、前の満タンのカードと次のカードを行き来できる。通常の保存には混ざらない。「遊び方」→「検証を終了」で戻る。
 
-「２個押して繰越し」では「← もどる」のあと、左の開封済みの箱をタップ。最後の１個と新しい１個は別のカードに押す。初めての用事、満タンと昇格は大きく、繰り返しのお世話は短く表示。５個ごとに金色、５列４段。20個で次の称号へ。最高位から先もカードは残る。
+「２個押して繰越し」では「← もどる」のあと、左の開封済みの箱をタップ。最後の１個と新しい１個は別のカードに押す。初めての用事、満タンと昇格は大きく、繰り返しのお世話はコメントとスタンプ数だけを表示。５個ごとに金色、５列４段。20個で次の称号へ。最高位から先もカードは残る。
 
 | お世話 | １日１回の押印 |
 | --- | --- |
-| ごはんを出す、扉を開ける、水を替える、猫じゃらしの羽を捕まえる | 各１個 |
+| ごはんを出す、扉を開ける、水を替える、猫じゃらしの羽を捕まえる、小麦粉の後始末 | 各１個 |
 | 通販の箱を空にする、トイレの砂をならす | 各２個 |
 
 旧版のご飯の２個と、すでに得た称号は維持。新しく出したご飯は１個。昇格ごとの必要数と配点は試作用。最初の昇格の呼び名はカード下部で選べる。違う種類のお世話２つで猫吸い１回。「なでる」→「猫吸い」で顔を寄せると使う。手を引けば保留。

@@ -4,23 +4,66 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>下僕の日常　画面配置の試験</title>
 <style>
-body{max-width:50rem;margin:2em auto;padding:0 1rem;font:16px/1.65 system-ui;background:#18162b;color:#fff2d5}
+body{max-width:58rem;margin:2em auto;padding:0 1rem;font:16px/1.65 system-ui;background:#18162b;color:#fff2d5}
 h1{font-size:1.4rem}pre{white-space:pre-wrap;font:inherit;font-variant-numeric:tabular-nums}
 iframe{position:fixed;left:-2400px;top:0;border:none;pointer-events:none}
+#area{overflow:hidden;margin-top:12px;background:#131222}
+iframe.preview{position:static;transform-origin:0 0}
+select{font:inherit;color:inherit;background:#363659;padding:5px 9px;margin:3px 8px 3px 0;border:1px solid #a1a6c8;border-radius:6px}
+h1{margin-bottom:4px}p{margin-top:0;color:#d2d0df}
 </style>
 <h1>下僕の日常　画面配置の試験</h1>
-<p>各サイズで日記の切り替え、図鑑の通知、コメント欄と操作ボタンの位置、文字の収まりを調べます。確認用の一時データだけを使います。</p>
+<p>各サイズで日記の切り替え、図鑑の通知、部屋の表示幅、コメント欄と操作ボタンの位置、文字の収まりを調べます。確認用の一時データだけを使います。</p>
+<section id="demo" style="position:absolute;left:-3000px;width:844px">
+<label>画面 <select id="size"></select></label>
+<label>場面 <select id="scene"><option value="room">部屋</option><option value="notice">図鑑登録</option><option value="quiet">いつものひと遊び</option><option value="stamp">押印</option><option value="award">昇格</option><option value="flour">台所</option><option value="bath">お風呂</option></select></label>
+<div id="area"><iframe tabindex="-1" aria-hidden="true" inert title="検証用画面" allow="autoplay 'none'"></iframe></div>
+<small>選んだ大きさで描いた静止画です。表示幅に収まるよう縮小します。</small>
+</section>
 <pre id="report" role="status">準備中</pre>
-<iframe tabindex="-1" aria-hidden="true" inert title="検証用画面" allow="autoplay 'none'"></iframe>
+
 <script>
 'use strict';
 const frame=document.querySelector('iframe'),report=document.getElementById('report');
-const sizes=[[320,568],[360,640],[375,667],[390,844],[412,915],[430,932],[768,1024],[1280,936],[568,320],[640,360],[844,390],[932,430]];
+const sizes=[[320,568],[360,640],[375,667],[390,844],[412,915],[430,932],[768,1024],[1024,768],[1180,820],[1280,936],[568,320],[640,360],[740,320],[844,390],[915,412],[932,430]];
 const paint=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+// The live game paints each still. Keep the trial paused with the existing
+// modal pause mechanism and hide only the pause dialog in this inert frame.
+function previews(w){
+ const demo=document.getElementById('demo'),area=document.getElementById('area');
+ const size=document.getElementById('size'),scene=document.getElementById('scene');
+ for(const [x,y] of sizes)size.add(new Option(x+' × '+y,x+'x'+y));
+ size.value='844x390';
+ const style=w.document.createElement('style');
+ style.textContent='#popup{opacity:0}#popup::backdrop{background:transparent}#albumToast .collection{animation:none}';
+ w.document.head.append(style);
+ function fit(){
+  const [width,height]=size.value.split('x').map(Number);
+  const factor=Math.min(area.clientWidth/width,1);
+  frame.width=width;frame.height=height;frame.style.transform='scale('+factor+')';
+  area.style.height=Math.ceil(height*factor)+'px';
+ }
+ function show(){
+  const v=w.fresh('もなか'),id=scene.value;
+  if(id==='notice')w.witness(v,'duck');
+  if(id==='quiet'){w.seedPrints(v,4);w.complete(v,'toy');v.diary.stamp.t=1.5}
+  if(id==='award'||id==='stamp'){
+   w.seedPrints(v,99);w.checkMeal(v,'stamp');
+   w.prepareUntil(v,()=>v.diary.stamp.t>=(id==='stamp'?.68:4.6));
+  }
+  if(id==='flour'||id==='bath')w.kitchenCheck(v,id);
+  w.startTrial(v);w.hud();w.draw(v);w.display('layout','');
+ }
+ demo.removeAttribute('style');frame.className='preview';
+ fit();show();
+ size.onchange=()=>{fit();show()};
+ scene.onchange=show;
+ window.addEventListener('resize',()=>{fit();show()});
+}
 async function test(){
  // Use the trial entry only. Do not start a normal game, change preferences
  // or simulate any user input on a saved home.
- frame.src='../cat-days/?v=0.16.1#events';
+ frame.src='../cat-days/?v=0.18.0#events';
  const w=frame.contentWindow;
  const $=id=>w.document.getElementById(id);
  for(let i=0;i<600&&!$('checkList');i++)await paint();
@@ -31,6 +74,7 @@ async function test(){
  let failures=0;
  for(const [width,height] of sizes){
   frame.width=width;frame.height=height;await paint();
+  let roomSize;
   const errors=new Set(),rects=new Map(),heights=new Set();
   function same(key,el){
    const position=box(el);
@@ -39,8 +83,20 @@ async function test(){
   }
   function check(tag,room=false){
    heights.add($('say').offsetHeight);
-   for(const key of ['stage','top','panel','say','badge','masterAudio','camera','status'])same(key,$(key));
+   for(const key of ['playfield','top','panel','say','badge','masterAudio','camera','status'])same(key,$(key));
    for(const el of w.document.querySelectorAll('header button'))same('上部 '+el.dataset.act,el);
+   const canvas=$('stage').getBoundingClientRect(),field=$('playfield').getBoundingClientRect();
+   if(room){
+    same('部屋の倍率',$('stage'));
+    roomSize=Math.round(field.width)+' × '+Math.round(field.height);
+    if(width>height){
+     if(field.right>$('panel').getBoundingClientRect().left+1||field.top<-.5||field.bottom>height+1)errors.add('横置きの範囲');
+     if(field.width<Math.min(1.15*height,width-306,0.65*width,740)-1)errors.add('部屋の幅');
+     const y=py=>canvas.top+canvas.height*py/360;
+     if(y(43)<field.top||y(333)>field.bottom)errors.add('扉・台所の見切れ');
+    }
+   }else if($('playfield').dataset.room==='no'&&(canvas.top<field.top-1||canvas.bottom>field.bottom+1))errors.add('接写の見切れ');
+   if(width>height&&w.document.querySelector('footer').getBoundingClientRect().bottom>height+1)errors.add('下部のはみ出し');
    if(room)for(const el of $('panel').querySelectorAll('button'))same('部屋 '+el.dataset.act,el);
    for(const el of w.document.querySelectorAll('main button:not(#name),#say,#time,#status,footer>span:last-child,#panel,.welcome')){
     if(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)
@@ -59,6 +115,7 @@ async function test(){
    if(!card||!notice.textContent.includes('手を伸ばしただけなのに'))errors.add('図鑑名');
    else{
     const r=card.getBoundingClientRect(),stage=$('stage').getBoundingClientRect();
+    if(!w.getComputedStyle(card).backgroundColor.startsWith('rgba('))errors.add('通知の透過');
     if(r.left<stage.left||r.right>stage.right||r.top<stage.top||r.bottom>stage.bottom)errors.add('通知の位置');
     if(card.scrollWidth>card.clientWidth+1||card.querySelector('strong').offsetHeight>25)errors.add('図鑑名の折り返し');
     if([notice,card,...card.querySelectorAll('*')].some(el=>w.getComputedStyle(el).pointerEvents!=='none'))errors.add('通知が操作を妨害');
@@ -71,6 +128,10 @@ async function test(){
    show(w.firstMorning('もなか'),bar);check('導入');
    for(const el of $('panel').querySelectorAll('.signals button'))same('部屋 '+el.dataset.act,el);
    for(const id of ['topLap','vacuumTest','stepSand','topBite']){show(w.extraState(id),bar);check(id)}
+   const kit=w.fresh('もなか');
+   w.enterKitchen(kit);show(kit,bar);check('台所');
+   w.cook(kit);w.prepareUntil(kit,()=>kit.kitchen.phase==='reach');
+   w.beginRace(kit.kitchen,2);w.hud();check('大運動会');
    const cat=w.fresh('もなかあずききなこ');
    w.beginPet(cat,'quiet');show(cat,bar);check('接写');
    same('接写の戻る',$('panel').querySelector('[data-act=leave]'));
@@ -109,9 +170,10 @@ async function test(){
   if(!end||end.offsetHeight>25)errors.add('日記の折り返し');
   w.activate('back');
   failures+=errors.size;
-  report.textContent+=width+' × '+height+'　'+[...heights].join('/')+' px　'+(errors.size?[...errors].join('、'):'OK')+'\n';
+  report.textContent+=width+' × '+height+'　部屋 '+roomSize+'　コメント '+[...heights].join('/')+' px　'+(errors.size?[...errors].join('、'):'OK')+'\n';
  }
- frame.remove();report.textContent+=failures?'要確認 '+failures+'件':'全サイズ合格';
+ report.textContent+=failures?'要確認 '+failures+'件':'全サイズ合格';
+ previews(w);
 }
 test().catch(e=>{frame.remove();report.textContent+='\n試験中断　'+e.message});
 </script>
