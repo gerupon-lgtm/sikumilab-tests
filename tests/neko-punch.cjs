@@ -160,7 +160,7 @@ test(`
  assert.deepStrictEqual(words.get('手を開いて誘おう'),[180,441]);
  assert.deepStrictEqual(words.get('グー'),[45,607]);
  assert.deepStrictEqual(words.get('長押しでパー'),[210,607]);
- assert.deepStrictEqual(words.get('タップで効果音を聞く'),[180,639]);
+ assert.deepStrictEqual(words.get('タップでデモの音を出す'),[180,639]);
  tick(.47);tick(.02);layout();
  assert.deepStrictEqual(words.get('パー'),[45,607]);
  assert.deepStrictEqual(words.get('飛び出すまで、そのまま…'),[210,607]);
@@ -307,9 +307,9 @@ test(`
  walk(8);assert(!fired.length&&!activeEffects.size);
  gesture=true;tap(180,639,1);assert(demo&&!waitingForTap());
  walk(54);for(const id of ['slap','bite','second','swish','safe','caught','early'])assert(fired.includes(id));
- assert(!speaking&&!calls.size);tap(290,20,1);assert(!sound&&!activeEffects.size);
+ assert(!speaking&&!calls.size);tap(290,20,1);assert(!demoSound&&sound&&!activeEffects.size);
  const total=fired.length;walk(6);assert.equal(fired.length,total);
- tap(290,20,1);assert(sound&&demo);walk(6);
+ tap(290,20,1);assert(demoSound&&sound&&demo);walk(6);
  // The exact round at this time depends on the cat's random windup.
  for(let i=0;i<300&&showingResult();i++)tick(1/60);
  assert(!showingResult());
@@ -318,3 +318,80 @@ test(`
  console.log('No queued sounds before audio unlock, all 7 effects, mute and stop at game start OK');
 `);
 assert.equal(memory[dojoKey],originalStats);
+
+// Match mute is persistent. The demo defaults to audible effects independently.
+const savedSound=memory['monaka.dojo.sound.v1'];
+memory['monaka.dojo.sound.v1']='off';
+test(`
+ const fired=[];
+ audio={state:'running',currentTime:0,
+  createBuffer(_,n){return {getChannelData:()=>new Float32Array(n)}},
+  createBufferSource(){return {connect(){},stop(){},start(){fired.push(this.buffer)}}}
+ };
+ assert(!sound&&demoSound);
+ tick(demoDelay);assert(demo&&effectsOn());
+ for(let i=0;i<360;i++){tick(1/60);syncDojoMusic()}
+ assert(fired.includes(effects.get('slap'))&&fired.includes(effects.get('caught')));
+ assert(!calls.size&&!speaking&&!dojoMusic.track);
+ tap(290,23,42);assert(!effectsOn());
+ const count=fired.length;
+ for(let i=0;i<2400;i++)tick(1/60);
+ assert.equal(fired.length,count);assert(!demoSound&&demo);
+ tap(290,23,42);assert(effectsOn()&&!sound);
+ home();start();assert(!effectsOn()&&!demo&&!sound&&!dojoMusic.track);
+ assert.equal(localStorage.getItem(soundKey),'off');
+ console.log('Audible demo with muted match, separate mute and repeated demo OK');
+`);
+test(`
+ let gesture=false;
+ audio={state:'suspended',resume(){if(gesture)this.state='running'}};
+ tick(4.9);assert(waitingForTap());
+ tap(180,286,2);assert(waitingForTap());assert.equal(scene,'menu');
+ gesture=true;up();assert(!waitingForTap());
+ tick(.11);assert(demo&&effectsOn()&&!sound&&audio.state==='running');
+ audio.state='interrupted';up();assert(!waitingForTap());
+ assert(!activeEffects.size&&!calls.size&&!speaking&&!dojoMusic.track);
+ console.log('Touch release unlock before demo, uninterrupted countdown, interrupted audio resume OK');
+`);
+memory['monaka.dojo.sound.v1']=savedSound;
+
+// Only visible time awaiting the player's first press counts. Restrict this
+// to real matches, including the pause before a later exchange.
+test(`
+ const words=[],prevLabel=label;label=(word,...args)=>{words.push(word);prevLabel(word,...args)};
+ const statsBefore=JSON.stringify(stats),saved=localStorage.getItem(saveKey);
+ assert.equal(idleLimit,10);
+ for(level=0;level<3;level++)for(const [left,right] of [[0,0],[2,0],[1,2],[2,2]]){
+  start();tick(introDuration);assert.equal(scene,'invite');
+  L=left;R=right;turn=left+right;
+  tick(6.99);words.length=0;draw();assert(!words.includes('…まだ？'));
+  tick(.02);draw();assert(words.includes('…まだ？'));
+  const at=elapsed;
+  toggle();tick(19);toggle();assert.equal(elapsed,at);
+  events.blur();tick(50);events.focus();assert(paused);toggle();assert.equal(elapsed,at);
+  document.hidden=true;events.visibilitychange();tick(30);
+  document.hidden=false;events.visibilitychange();assert(paused);toggle();
+  assert.equal(elapsed,at);
+  tick(.065,2.98);assert.equal(scene,'invite');
+  tick(.011);assert.equal(scene,'leave');assert(!held&&!demo);
+  assert.deepStrictEqual([L,R,turn],[left,right,left+right]);
+  down();up();events.keydown({key:'Enter',preventDefault(){}});
+  assert.equal(scene,'leave');words.length=0;draw();
+  assert(words.includes(catName+'は飽きたようだ。'));
+  assert(!words.some(x=>/YOU WIN|YOU LOSE|PRESS|勝ち！|＋1/.test(x)));
+  tick(1);draw();toggle();tick(15);toggle();assert.equal(scene,'leave');
+  tick(walkAwaySeconds-1+.01);
+  assert(demo&&!held&&scene==='invite'&&L===0&&R===0&&turn===0);
+  assert.equal(JSON.stringify(stats),statsBefore);assert.equal(localStorage.getItem(saveKey),saved);
+  tick(.35);down();up();assert(!demo&&scene==='intro');
+ }
+ level=1;start();tick(introDuration);tick(9.99);down();assert.equal(scene,'stalk');
+ tick(.25);assert.equal(scene,'stalk');assert(held);
+ for(let i=0;i<400&&scene!=='pounce';i++)tick(.02);
+ assert.equal(scene,'pounce');up();tick(deadline);assert.equal(scene,'point');
+ tick(returnTime());assert.equal(scene,'invite');assert.equal(elapsed,0);
+ const savedAfterPoint=localStorage.getItem(saveKey);
+ tick(9.99);assert.equal(scene,'invite');tick(.02);assert.equal(scene,'leave');
+ tick(walkAwaySeconds);assert(demo);assert.equal(localStorage.getItem(saveKey),savedAfterPoint);
+ console.log('10s first and next press, 3 speeds, all scores, pause and timeout without a win or reward OK');
+`);

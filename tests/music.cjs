@@ -74,6 +74,16 @@ async function dojo(){
  assert.deepEqual(heard,['fight','win','lose']);
  await state("sound=false;start();tick(6*beat);L=3;change('point');tick(1.5)",'');
  assert.deepEqual(heard,['fight','win','lose']);
+ await state("tick(resultDuration);sound=true;start()",'dojo');
+ const beforeIdle=heard.slice();
+ await state("waitForMusic=false;tick(introDuration);tick(9.99)",'dojo');
+ await state("tick(.02)",'');
+ assert.equal(vm.runInContext("scene",env),'leave');
+ await state("tick(walkAwaySeconds);tick(.3)",'');
+ assert(vm.runInContext("demo&&!speaking&&!bonus&&L+R===0",env));
+ assert.deepEqual(heard,beforeIdle);
+ await state("tap(180,551,1)",'dojo');assert.equal(scores.at(-1)[1],.2);
+ console.log('Idle exit stops the match track, skips result cues and restarts from the intro OK');
  console.log('dojo start, pause, replay and mute OK');
 }
 (async()=>{await offline('cat-days',4);await offline('neko-punch',4);await dojo()})().catch(e=>{console.error(e);process.exitCode=1});
