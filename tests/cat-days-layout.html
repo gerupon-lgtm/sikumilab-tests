@@ -20,7 +20,7 @@ const paint=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 async function test(){
  // Use the trial entry only. Do not start a normal game, change preferences
  // or simulate any user input on a saved home.
- frame.src='../cat-days/?v=0.16.0#events';
+ frame.src='../cat-days/?v=0.16.1#events';
  const w=frame.contentWindow;
  const $=id=>w.document.getElementById(id);
  for(let i=0;i<600&&!$('checkList');i++)await paint();
@@ -103,7 +103,11 @@ async function test(){
   if(!more)errors.add('日記の続き');
   else{w.activate(more.dataset.act);if(group.querySelectorAll('p').length<=16)errors.add('日記の追加')}
   pages();w.book(true,'30');pages();
-  w.activate('journal-daily');w.book(false,'care');pages();w.activate('back');
+  w.activate('journal-daily');w.book(false,'care');pages();
+  w.book(false,'play');pages();
+  const end=[...$('journalList').querySelectorAll('details[open] .phrase')].find(el=>el.textContent==='足元に置いた。');
+  if(!end||end.offsetHeight>25)errors.add('日記の折り返し');
+  w.activate('back');
   failures+=errors.size;
   report.textContent+=width+' × '+height+'　'+[...heights].join('/')+' px　'+(errors.size?[...errors].join('、'):'OK')+'\n';
  }

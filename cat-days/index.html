@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.16.0"><link rel="manifest" href="./manifest.webmanifest?v=0.16.0">
+<link rel="icon" href="./icon.svg?v=0.16.1"><link rel="manifest" href="./manifest.webmanifest?v=0.16.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -121,6 +121,8 @@ input,select{padding:8px;border-radius:6px;border:1px solid #938dab;background:#
 .journalRows{padding:2px 10px}
 .journalRows h3{font-size:14px;margin:9px 0 0}
 .journalRows p{margin:0;padding:9px 0;display:flex;gap:9px;font-size:14px;line-height:1.65;align-items:baseline}
+.journalRows p>span{flex:1;min-width:0}
+.journalRows .phrase{display:inline-block;max-width:100%;vertical-align:top;text-wrap:balance}
 .journalRows p+p{border-top:1px dashed #524e69}
 .journalRows small{flex:0 0 6em;color:#85dfca;line-height:1.5;font-weight:600}
 #popup .notebook .journalMore{margin:6px 0;color:#a4f5e7}
@@ -244,7 +246,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.16.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.16.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -3410,7 +3412,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.16.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.16.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -3796,6 +3798,11 @@ function journalGroups(index,byKind,filter){
 }
 const journalBatch=16;
 let journalView=null;
+// Keep short phrases together. A longer phrase still wraps within the
+// available width, without inserting line breaks into the saved text.
+function journalSentence(text){
+ return text.split(/(?<=[、。])(?=.)/u).map(part=>'<span class="phrase">'+esc(part)+'</span>').join('');
+}
 function journalRows(i,start=0){
  const {byKind,groups}=journalView,rows=groups[i].rows;
  let stop=Math.min(start+journalBatch,rows.length);
@@ -3807,7 +3814,7 @@ function journalRows(i,start=0){
  for(let n=start;n<stop;n++){
   const {day,kind,text}=rows[n];
   if(byKind&&(n===0||rows[n-1].day!==day))html+='<h3>'+dayLabel(day)+'</h3>';
-  html+='<p>'+(byKind?'':'<small>'+topics[kind]+'</small>')+'<span>'+esc(text)+'</span></p>';
+  html+='<p>'+(byKind?'':'<small>'+topics[kind]+'</small>')+'<span>'+journalSentence(text)+'</span></p>';
  }
  if(stop<rows.length)html+=btn('journal-more-'+i+'-'+stop,'続きを読む（残り'+(rows.length-stop)+'件）','journalMore');
  return html;
@@ -4693,7 +4700,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.16.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.16.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -5304,7 +5311,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.16.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.16.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  const filter=$('checkGroup'),query=$('checkQuery');
  filter.value=checkGroup;query.value=checkQuery;
@@ -5315,12 +5322,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.16.0#event='+c.id;
+ return location.origin+location.pathname+'?v=0.16.1#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.16.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.16.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -5725,5 +5732,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.16.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.16.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
