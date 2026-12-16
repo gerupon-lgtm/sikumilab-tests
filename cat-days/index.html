@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.15.0"><link rel="manifest" href="./manifest.webmanifest?v=0.15.0">
+<link rel="icon" href="./icon.svg?v=0.16.0"><link rel="manifest" href="./manifest.webmanifest?v=0.16.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -94,7 +94,47 @@ dialog button{width:100%;margin:4px 0}
 h2{font-size:20px;color:#ffdb8f;margin:0 0 9px}h3{font-size:16px;color:#80e3ce;margin:14px 0 5px}
 p{margin:6px 0 12px;font-weight:500}
 input,select{padding:8px;border-radius:6px;border:1px solid #938dab;background:#17152b;font-size:16px;width:100%;margin:5px 0}
-#popup .line{border-left:3px solid #ffda83;padding:2px 10px;margin-bottom:7px}
+/* Only the pages turn. Keep controls outside the scrolling diary. */
+#popup:has(.notebook){padding:12px 14px}
+.notebook{height:min(78dvh,650px);display:flex;flex-direction:column;gap:6px}
+.bookTitle,.journalTools{display:flex;align-items:center;gap:6px}
+#popup .bookTitle h2{font-size:18px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+#popup .notebook button,#journalFilter{margin:0;font-size:14px;padding:4px;min-height:43px}
+#popup .bookTitle button{width:66px;min-height:38px}
+.journalTools{border-top:1px solid #655978;padding-top:8px}
+.journalTools button{flex:1 1 0}
+.journalTools button[aria-pressed=true]{background:#106961;color:#fff6d8;border-color:#72e3c6;box-shadow:inset 0 -3px #074544}
+#journalFilter{flex:0 0 46%;font-size:16px}
+.bookCount{font-size:13px;color:#d2cde3;font-variant-numeric:tabular-nums;text-align:right;line-height:18px}
+#journalList{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 3px;overflow-wrap:anywhere;line-break:strict}
+#popup #journalList details,.blankDay{background:#1b1a30;border:1px solid #484764;border-radius:8px;margin:0 0 7px}
+#popup #journalList details[open]{border-color:#68cbb7}
+#journalList summary,.blankDay{display:flex;align-items:center;gap:8px;min-height:46px;padding:7px 10px;color:#fff1d3;list-style:none;cursor:pointer}
+#journalList summary::-webkit-details-marker{display:none}
+#journalList summary:before{content:"";border:5px solid transparent;border-left:8px solid #ffda83;transform-origin:4px 50%}
+#journalList details[open] summary:before{transform:rotate(90deg)}
+#journalList details[open] summary{background:#104b4e;border-radius:7px 7px 0 0}
+#journalList summary small,.blankDay small{margin-left:auto;color:#ffdb88;font-size:14px;font-variant-numeric:tabular-nums}
+#journalList summary:focus-visible,.journalRows :focus-visible{outline:2px solid #ffdb88;outline-offset:-2px}
+.blankDay,.blankPage{color:#c2bbd2;cursor:default}
+.blankPage{margin:18px 10px;text-align:center}
+.journalRows{padding:2px 10px}
+.journalRows h3{font-size:14px;margin:9px 0 0}
+.journalRows p{margin:0;padding:9px 0;display:flex;gap:9px;font-size:14px;line-height:1.65;align-items:baseline}
+.journalRows p+p{border-top:1px dashed #524e69}
+.journalRows small{flex:0 0 6em;color:#85dfca;line-height:1.5;font-weight:600}
+#popup .notebook .journalMore{margin:6px 0;color:#a4f5e7}
+@media(max-width:355px){
+ #popup:has(.notebook){padding:10px}
+ #journalFilter{font-size:14px}
+ .journalRows p{gap:6px}
+}
+@media(max-height:560px){
+ #popup:has(.notebook){max-height:98dvh;padding:6px 10px}
+ .notebook{height:calc(98dvh - 18px);gap:3px}
+ #popup .notebook button,#journalFilter{min-height:36px}
+ .journalTools{padding-top:4px}
+}
 #popup img{display:block;width:136px;margin:-12px auto 0;image-rendering:pixelated}
 #popup .center{text-align:center}
 #popup h2{line-height:1.35}
@@ -204,7 +244,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.15.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.16.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -257,9 +297,9 @@ function judgeHand(s){
  if(a.miss){a.me++;d.sulks=Math.min(3,(d.sulks||0)+1)}
  else a.cat++;
  if(a.cat===3){
-  d.catWins=(d.catWins||0)+1;d.sulks=0;note(s,s.name+'の勝ち。……もう一回。');
+  d.catWins=(d.catWins||0)+1;d.sulks=0;note(s,s.name+diaryLines.dojo.win);
  }else if(a.me===3){
-  d.myWins=(d.myWins||0)+1;note(s,'三度かわした。ぷいっと、そっぽを向かれた。');
+  d.myWins=(d.myWins||0)+1;note(s,diaryLines.dojo.dodge);
  }
  if(matchFinal(a))a.held=false;
  matchPhase(a,'point');
@@ -282,7 +322,7 @@ function tickMatch(s,dt){
   }else if(a.held)serveHand(a);
   else matchPhase(a,'invite');
  }else if(m==='leave'&&a.t>=2.4){
-  note(s,s.name+'は あきた。勝負はおあずけ。');exitMatch(s);
+  note(s,s.name+diaryLines.dojo.bored);exitMatch(s);
  }
 }
 function exitMatch(s){
@@ -324,9 +364,9 @@ function goToFixture(s,id){
 function arrive(s,id){
  const h=s.house;
  if(id==='water'&&!h.water){
-  h.water=true;note(s,'器をすすいで、新しい水を入れた。');complete(s,'water');
+  h.water=true;note(s,diaryLines.food.water);complete(s,'water');
  }else if(id==='seat'){
-  roomPhase(s.life,'sitDown');note(s,'ベッドのふちに腰をおろした。');
+  roomPhase(s.life,'sitDown');note(s,diaryLines.rest.seat);
  }else if(id==='tray'&&!h.tray){
   s.chore='scoop';h.bits??=7;h.raked??=0;
  }
@@ -345,14 +385,14 @@ function cleanAt(s,pt,old=pt){
    for(let i=0;i<3;i++)if(sweepHit(old,pt,{x:93+i*87,y:179},50))h.raked|=1<<i;
    if(h.raked===7){
     delete s.chore;delete h.bits;delete h.raked;h.tray=true;
-    note(s,'トイレの砂をならした。');complete(s,'tray');roomPhase(s.life,'toTray');
+    note(s,diaryLines.care.rake);complete(s,'tray');roomPhase(s.life,'toTray');
    }
   }
  }else if(s.chore==='vacuum'){
   const head={x:clamp(pt.x,10,350),y:clamp(pt.y,20,350)};
   h.sand=h.sand.filter(p=>!sweepHit(old,head,p,18));h.head=head;
   if(!h.sand.length){
-   note(s,'床の砂を全部吸い取った。');delete s.chore;delete h.head;
+   note(s,diaryLines.care.vacuum);delete s.chore;delete h.head;
    if(s.life.phase==='scoot')restCat(s,2);
   }
  }
@@ -372,7 +412,7 @@ function wake(s){
 function lapReturn(s,secs,roll=Math.random()){
  if(!inLap(s)||secs<300)return;
  if(roll<.36){
-  wake(s);note(s,'戻ると、膝が軽くなっていた。');
+  wake(s);note(s,diaryLines.rest.away);
  }else if(roll<.75)roomPhase(s.life,'bellyUp');
 }
 function startHide(s,tail){
@@ -417,8 +457,8 @@ function momentTick(s,dt){
   if(t>.6&&go({x:p.x+7,y:p.y-8},108))to('onLap');
  }else if(inLap(s)){
   if(t>.48){
-   if(m==='onLap'){note(s,'膝の上で眠ってしまった。');witness(s,'lap')}
-   else{note(s,'膝の上で、おなかを上にして眠っていた。');witness(s,'belly')}
+   if(m==='onLap'){note(s,diaryLines.rest.lap);witness(s,'lap')}
+   else{note(s,diaryLines.rest.belly);witness(s,'belly')}
   }
   if(m==='onLap'&&t>32)to('bellyUp');
  }else if(m==='toTray'){
@@ -426,12 +466,12 @@ function momentTick(s,dt){
  }else if(m==='digging'){
   if(t>1.34&&t-dt<=1.34){
    if(h.scatter??(Math.random()<(s.nature==='sensitive'?.45:.8)))h.sand=grains.map(p=>({...p}));
-   note(s,h.sand.length?'勢いよく砂をかけた。床にも、ぱらぱら。':'壁をかいた。砂はこぼれなかった。');
+   note(s,h.sand.length?diaryLines.care.spill:diaryLines.care.clean);
   }
   if(t>1.95)to('dashOut');
  }else if(m==='dashOut'){
   if(go({x:74,y:191},305)){
-   note(s,'掃除が終わったとたんに使って、猛ダッシュ。');witness(s,'dashOut');restCat(s,5);
+   note(s,diaryLines.care.dash);witness(s,'dashOut');restCat(s,5);
   }
  }else if(m==='grit'){
   if(t>.17)witness(s,'grit');
@@ -441,7 +481,7 @@ function momentTick(s,dt){
  }else if(m==='checkpoint'){
   if(t<.18)walk(c,sideOfFoot(s),165,dt);
   if(t>.32&&t-dt<=.32&&dist(c,sideOfFoot(s))<6){
-   note(s,'足首に前足をちょいと引っ掛けた。');witness(s,'checkpoint');
+   note(s,diaryLines.gesture.checkpoint);witness(s,'checkpoint');
   }
   if(t>.64)restCat(s,3);
  }else if(m==='circle'){
@@ -451,18 +491,18 @@ function momentTick(s,dt){
   walk(p,a,198,dt);
   if(t>.36)walk(c,{x:l.goal.x-41*side,y:l.goal.y},131,dt);
   if(t>1.4&&dist(p,l.goal)<3){
-   note(s,'行く先に回り込んだ。一瞬、目が合った。');to('breakAway');
+   note(s,diaryLines.play.block);to('breakAway');
   }
  }else if(m==='breakAway'){
   if(t>.91){
    l.right=c.x<p.x?false:true;
    if(go({x:p.x>180?43:313,y:180},219)){
-    note(s,'脇をすり抜けて、もう一度逃げた。');witness(s,'around');to('tagTurn');
+    note(s,diaryLines.play.detour);witness(s,'around');to('tagTurn');
    }
   }
  }else if(m==='reinvite'){
   if(go(foot(s),153)){
-   h.invited=true;to('sideJump');note(s,'片づけたのに、また誘いに来た。');witness(s,'again');
+   h.invited=true;to('sideJump');note(s,diaryLines.play.again);witness(s,'again');
   }
  }else if(m==='chaseStart'){
   if(go({x:55,y:117},162))startHide(s,Math.random()<.55);
@@ -476,7 +516,7 @@ function momentTick(s,dt){
   }
  }else if(m==='scratch'){
   if(t>.88&&!h.scuffs){
-   h.scuffs=true;note(s,'ソファの端で、爪を立てるところを見てしまった。');witness(s,'caught');
+   h.scuffs=true;note(s,diaryLines.room.caught);witness(s,'caught');
   }
   if(t>2.25)out();
  }else if(m==='sideJump'){
@@ -500,12 +540,12 @@ function momentTick(s,dt){
 function checkFloor(s){
  const h=s.house;
  if(h.unseen&&dist(s.p,{x:55,y:114})<100&&dist(s.p,s.cat)<120){
-  h.unseen=false;note(s,'ソファの傷と、そのそばにいる猫。現場は見ていない。');witness(s,'clue');
+  h.unseen=false;note(s,diaryLines.room.clue);witness(s,'clue');
  }
  if(!freeRoom(s)||s.chore||s.action||s.life.phase!=='rest'||!s.target)return;
  const i=h.sand.findIndex(q=>dist(s.p,q)<11);
  if(i===-1)return;
- h.sand.splice(i,1);roomPhase(s.life,'grit');note(s,'猫砂を踏んだ。足の裏に一粒。');
+ h.sand.splice(i,1);roomPhase(s.life,'grit');note(s,diaryLines.care.grit);
 }
 function validMoments(s){
  const h=s.house,p=s.life?.phase;
@@ -564,7 +604,7 @@ function upgradeDiary(s){
  if(!s.diary){
   s.diary=newDiary();
   // Only credit a pre-upgrade serving that was actually recorded.
-  for(let day=1;day<=Math.min(2,s.day);day++)if(s.log.includes(day+'日目　器にご飯を出した。'))s.diary.jobs.push(day+'food');
+  for(let day=1;day<=Math.min(2,s.day);day++)if(s.log.includes(day+'日目　'+diaryLines.food.serve))s.diary.jobs.push(day+'food');
  }
  if(s.diary.mornings===undefined||!s.house){
   // Keep the value of every v0.12 serving and the title already granted.
@@ -630,13 +670,13 @@ function useObject(s,kind){
  if(kind==='door'&&h.door==='shut'){
   h.door='open';
   h.doorPlan||=Math.random()<(s.nature==='playful'?.68:.48)?'through':'pass';
-  note(s,'廊下の扉を開けた。');complete(s,'door');
+  note(s,diaryLines.room.open);complete(s,'door');
  }else if(kind==='box'&&h.box==='sealed'){
-  h.box='unpacked';note(s,'通販の箱を開けた。中身は、猫用のクッション。');
+  h.box='unpacked';note(s,diaryLines.room.unpack);
  }else if(kind==='box'&&h.box==='unpacked'){
   h.box='placed';
   h.boxPlan||=Math.random()<(s.nature==='sensitive'?.5:.76)?'nest':'ignore';
-  note(s,'中身を出して、空き箱を床に置いた。');complete(s,'box');
+  note(s,diaryLines.room.put);complete(s,'box');
  }
  if(kind==='box'&&h.box==='placed'){
   roomPhase(s.life,'toBox');
@@ -667,7 +707,7 @@ function checkRoom(s,dt){
  const t=l.time+=dt;
  if(m==='silent'){
   l.right=c.x<s.p.x;
-  if(t>1.25&&t-dt<=1.25){note(s,'名前を呼ぶと、声を出さずに口だけ開けた。');witness(s,'silent')}
+  if(t>1.25&&t-dt<=1.25){note(s,diaryLines.gesture.silent);witness(s,'silent')}
   if(t>2.3)finish();
  }else if(m==='toDoor'){
   if(go(doorAt,124))next('doorWait');
@@ -679,11 +719,11 @@ function checkRoom(s,dt){
   if(t<.65)go({x:316,y:91},112);
   else if(t>1.4)go(doorAt,103);
   if(t>1.95){
-   h.door='through';note(s,'廊下に出た。すぐ戻ってきた。');witness(s,'through');finish();
+   h.door='through';note(s,diaryLines.room.through);witness(s,'through');finish();
   }
  }else if(m==='turnAway'){
   if(go({x:182,y:213},97)){
-   h.door='pass';note(s,'開けた扉の前で考えたあと、部屋の奥へ戻った。');witness(s,'pass');finish();
+   h.door='pass';note(s,diaryLines.room.pass);witness(s,'pass');finish();
   }
  }else if(m==='toBox'){
   if(go({x:92,y:241},118))next('boxWait');
@@ -695,14 +735,14 @@ function checkRoom(s,dt){
   if(go(boxAt,108))next('inBox');
  }else if(m==='inBox'){
   if(t>.87&&h.box==='placed'){
-   h.box='nest';note(s,'こちらが離れたとたん、空き箱にすっぽり。');witness(s,'nest');
+   h.box='nest';note(s,diaryLines.room.nest);witness(s,'nest');
   }
   if(t>5){l.goal={x:135,y:234};next('boxOut')}
  }else if(m==='boxOut'){
   if(go(l.goal,173))finish();
  }else if(m==='pastBox'){
   if(go({x:181,y:251},105)){
-   h.box='ignore';note(s,'空き箱をのぞいて、隣のラグに落ち着いた。');witness(s,'ignore');restCat(s,3.5);
+   h.box='ignore';note(s,diaryLines.room.ignore);witness(s,'ignore');restCat(s,3.5);
   }
  }
  return true;
@@ -738,7 +778,7 @@ function tickSniff(s,dt){
  const d=s.diary,a=d.sniff;
  a.t=Math.min(6,a.t+dt);
  if(a.tried&&a.t>=1.95&&a.t-dt<1.95){
-  note(s,({zen:'顔を寄せても、遠くを見たまま。下僕は大満足。',bliss:'あごを預けてくれた。ふわっと、おひさまの匂い。',escape:'顔を寄せると、ひらりと逃げた。'})[d.ticket]);
+  note(s,diaryLines.touch[d.ticket]);
   witness(s,d.ticket);
  }
 }
@@ -886,7 +926,7 @@ function tickHug(s,dt){
  a.t=Math.min(5,a.t+dt);
  const at={duck:1.55,slipOut:3.05,cuddle:2.5}[a.result];
  if(a.t>=at&&a.t-dt<at){
-  note(s,{duck:'手を伸ばすと、腕の下をすり抜けた。',slipOut:'抱き上げたはずなのに、腕の中からするり。',cuddle:'抱き上げると、腕に体を預けてきた。'}[a.result]);
+  note(s,diaryLines.touch[a.result]);
   witness(s,a.result);
  }
 }
@@ -968,7 +1008,7 @@ function offerFinger(s){
 }
 function contentCat(s){
  s.pet=0;touchPhase(s.touch,'content');
- note(s,'なでていると、満足そうに目を閉じた。');
+ note(s,diaryLines.touch.content);
 }
 const petCases=['more','nip','bite','wrestle','sudden'];
 // Trust survives the night. A feeling lasts across short visits, including
@@ -1029,16 +1069,16 @@ function stroke(s,travel){
   s.pet=0;
   if(a.travel<168){
    touchPhase(a,'refuse');
-   note(s,'手を近づけると、すっと身を引いた。');
+   note(s,diaryLines.touch.pullBack);
   }else{
-   a.mood='nip';touchPhase(a,'nip');note(s,'指先を、かぷっと甘噛みした。');
+   a.mood='nip';touchPhase(a,'nip');note(s,diaryLines.touch.nip);
   }
   return true;
  }
  if((a.mood==='sudden'&&again)||(a.mood!=='more'&&a.travel>=a.limit)){
   const gentle=a.mood==='nip';
   touchPhase(a,gentle?'nip':'bite');s.pet=0;
-  note(s,gentle?'指先を、かぷっと甘噛みした。':'いきなり手にガブッ。');
+  note(s,gentle?diaryLines.touch.nip:diaryLines.touch.bite);
  }else{
   if(again&&!s.contact.rewarded){
    s.contact.trust=Math.min(1,s.contact.trust+.08);s.contact.rewarded=true;
@@ -1047,8 +1087,8 @@ function stroke(s,travel){
    contentCat(s);return true;
   }
   touchPhase(a,'stroke');s.pet=1;
-  if(isPurring(s))note(s,'喉が小さく鳴りだした。');
-  note(s,'なでると目を細めた。');
+  if(isPurring(s))note(s,diaryLines.touch.purr);
+  note(s,diaryLines.touch.eyes);
  }
  return true;
 }
@@ -1058,7 +1098,7 @@ function tickPet(s,dt){
   const before=noseTime(s);
   s.finger=Math.max(0,s.finger-dt);
   if(before<noseAt&&noseTime(s)>=noseAt)
-   note(s,s.contact.tone==='cross'?'匂いをかいで、少し離れた。':'鼻が、指先にちょんと触れた。');
+   note(s,s.contact.tone==='cross'?diaryLines.touch.shy:diaryLines.touch.nose);
   return;
  }
  c.timer+=dt;
@@ -1070,15 +1110,15 @@ function tickPet(s,dt){
    contentCat(s);
   }else if(c.mood==='more'||(c.mood==='sudden'&&c.requests===0)||(c.travel<c.limit*.56&&c.requests===0)){
    c.requests++;touchPhase(c,'ask');
-   note(s,'手を止めると、頭をぐいっと押しつけてきた。');
+   note(s,diaryLines.touch.rub);
   }else touchPhase(c,'calm');
  }else if(c.phase==='ask'&&c.timer>2.7)touchPhase(c,'calm');
  else if(c.phase==='calm'&&c.timer>1.6){
   c.travel=0;c.requests=0;touchPhase(c,'idle');
  }else if(c.phase==='bite'&&c.timer>.46&&c.mood==='wrestle'){
-  touchPhase(c,'grab');note(s,'手を両前足で抱え込んだ。');
+  touchPhase(c,'grab');note(s,diaryLines.touch.grab);
  }else if(c.phase==='grab'&&c.timer>.45){
-  touchPhase(c,'handKick');note(s,'下僕の手に、後ろ足でケリケリ。');
+  touchPhase(c,'handKick');note(s,diaryLines.touch.handKick);
  }else if((c.phase==='handKick'&&c.timer>1.45)||(c.phase==='nip'&&c.timer>.68)||(c.phase==='bite'&&c.timer>.56)){
   touchPhase(c,'free');
  }else if(c.phase==='free'&&c.timer>.63){
@@ -1158,7 +1198,7 @@ function hitsWand(s,pt){
 }
 function takeWand(s){
  const l=s.life;
- if(l.phase==='offer'||l.phase==='carry')note(s,'持ってきた猫じゃらしで、一緒に遊んだ。');
+ if(l.phase==='offer'||l.phase==='carry')note(s,diaryLines.play.offer);
  stopActivity(s);l.wand={...rack};l.cooldown=38;
 }
 function foot(s){
@@ -1225,11 +1265,11 @@ function tickTap(s,dt){
  }else if(m==='peek'){
   if(t>.92)restCat(s,3);
  }else if(m==='hop'){
-  if(t>.18)note(s,'その場でぴょんと跳ねた。');
+  if(t>.18)note(s,diaryLines.gesture.hop);
   if(t>.88)restCat(s,3.1);
  }else if(m==='flee'){
   if(t>.14&&walk(c,l.goal,235,dt)){
-   note(s,'さっと逃げて、離れたところから見ている。');
+   note(s,diaryLines.gesture.flee);
    l.right=p.x>c.x;roomPhase(l,'lookBack');
   }
  }else if(m==='lookBack'){
@@ -1242,7 +1282,7 @@ function tickTap(s,dt){
   else if(t>3.2)restCat(s,2);
  }else{
   if(Math.abs(c.x+(l.right?32:-32)-p.x)>7||Math.abs(c.y-11-p.y)>7||t>2.05)restCat(s,4);
-  else if(t>.43)note(s,'立ち上がって、膝に前足をちょこんとのせた。');
+  else if(t>.43)note(s,diaryLines.gesture.knee);
  }
  return true;
 }
@@ -1290,12 +1330,12 @@ function living(s,dt){
   if(go({x:161,y:139},145))next('chatter');
  }else if(m==='chatter'){
   l.right=t<2.1;
-  if(t>.4)note(s,'窓の鳥を見て、カカカッと口を動かした。');
+  if(t>.4)note(s,diaryLines.window.chatter);
   if(t>3.5)next('watchSky');
  }else if(m==='watchSky'){
   if(t>2.65)next('droop');
  }else if(m==='droop'){
-  if(t>.48)note(s,'鳥が飛び去った窓に向かって、もう少しだけカカカッ。うなだれた。');
+  if(t>.48)note(s,diaryLines.window.gone);
   if(t>2.15){l.right=sideFor(s.p,c);next('seekOwner')}
  }else if(m==='seekOwner'){
   // Approach at a walk. A moving player may get away from the ambush.
@@ -1309,7 +1349,7 @@ function living(s,dt){
   if(dist(c,atSide(s.p,l.right,38))>10){finish();return true}
   const impact=nip ? .32 : .44;
   if(t>impact&&t-dt<=impact){
-   note(s,nip?'鳥がいなくなったら、なぜか足をかじられた。':'窓とこっちを交互に見て、長々と鳴いた。');
+   note(s,nip?diaryLines.window.ankle:diaryLines.window.protest);
    if(nip)offended(s);
   }
   if(t>(nip?1.55:3.1))finish();
@@ -1323,7 +1363,7 @@ function living(s,dt){
   if(go(f,150)){
    l.right=s.p.x>c.x;
    l.wand={x:clamp(c.x+(l.right?29:-29),55,305),y:clamp(c.y+9,182,282)};
-   note(s,'猫じゃらしをくわえてきて、足元に置いた。');
+   note(s,diaryLines.play.fetch);
    next('offer');
   }
  }else if(m==='offer'){
@@ -1336,7 +1376,7 @@ function living(s,dt){
   if(t>.3&&walk(l.wand,l.goal,302,dt))next('pounce');
  }else if(m==='pounce'){
   if(go({x:l.wand.x+(l.right?-19:19),y:l.wand.y+1},239)){
-   note(s,'自分で弾いた羽に、自分で飛びついた。');
+   note(s,diaryLines.play.solo);
    l.cooldown=28;next('wash');
   }
  }else if(m==='zoom'||m==='dash'){
@@ -1345,13 +1385,13 @@ function living(s,dt){
    else next('stare');
   }
  }else if(m==='stare'){
-  if(t>.52)note(s,'急に走るのをやめて、何もないところを見ていた。');
+  if(t>.52)note(s,diaryLines.gesture.stare);
   if(t>3.95)finish();
  }else if(m==='rub'){
   if(go(foot(s),98)||t>5){l.right=s.p.x>c.x;next('settle')}
  }else if(m==='settle'){
   if(t<1.1)go({x:s.p.x+(l.right?-28:28),y:clamp(s.p.y+4,154,296)},49);
-  if(t>1&&dist(c,s.p)<42)note(s,'呼んでいないのに、足元にすり寄ってきた。');
+  if(t>1&&dist(c,s.p)<42)note(s,diaryLines.gesture.approach);
   if(t>4.1||dist(c,s.p)>88)finish();
  }else if(m==='wash'){
   if(t>3.1)finish();
@@ -1377,6 +1417,112 @@ function enterRoom(s){
  if(!s.intro)return;
  s.intro=false;s.greeting=0;
 }
+// The save format uses the original sentences. Keep each observation and
+// its topic together, so old and new diaries share the same index.
+const diaryLines={
+ food:{
+  ...records,
+  serve:'器にご飯を出した。',
+  meet:'ご飯の前に、こちらへ迎えに来た。',
+  glance:'器の前から、一度だけ振り返った。',
+  gaze:'器のそばで、こちらをじっと見ていた。',
+  away:'離れると、食べるのをやめた。',
+  wait:'顔を上げて、器の前で待っていた。',
+  call:'足元まで来て、にゃーと鳴いた。',
+  near:'近づくと、ぴたりと止まった。',
+  look:'目を向けると止まった。',
+  avert:'よそを向くと止まった。',
+  far:'離れると食べ始めた。',
+  watching:'見ていると食べ始めた。',
+  aside:'目をそらすと食べ始めた。',
+  empty:'器が空になった。',
+  water:'器をすすいで、新しい水を入れた。',
+ },
+ touch:{
+  ...touchNotes,
+  content:'なでていると、満足そうに目を閉じた。',
+  pullBack:'手を近づけると、すっと身を引いた。',
+  nip:'指先を、かぷっと甘噛みした。',
+  bite:'いきなり手にガブッ。',
+  purr:'喉が小さく鳴りだした。',
+  eyes:'なでると目を細めた。',
+  shy:'匂いをかいで、少し離れた。',
+  nose:'鼻が、指先にちょんと触れた。',
+  rub:'手を止めると、頭をぐいっと押しつけてきた。',
+  grab:'手を両前足で抱え込んだ。',
+  handKick:'下僕の手に、後ろ足でケリケリ。',
+  zen:'顔を寄せても、遠くを見たまま。下僕は大満足。',
+  bliss:'あごを預けてくれた。ふわっと、おひさまの匂い。',
+  escape:'顔を寄せると、ひらりと逃げた。',
+  duck:'手を伸ばすと、腕の下をすり抜けた。',
+  slipOut:'抱き上げたはずなのに、腕の中からするり。',
+  cuddle:'抱き上げると、腕に体を預けてきた。',
+  wash:'そっと手を引くと、その場で毛づくろいを始めた。',
+ },
+ play:{
+  offer:'持ってきた猫じゃらしで、一緒に遊んだ。',
+  fetch:'猫じゃらしをくわえてきて、足元に置いた。',
+  solo:'自分で弾いた羽に、自分で飛びついた。',
+  leave:'羽を残して、すたすたと行ってしまった。',
+  groom:'急に羽を離して、毛づくろいを始めた。',
+  ear:'耳だけが、ぴくっと動いた。',
+  catch:'羽を両手で押さえた。',
+  recatch:'抜けた羽に、また飛びついた。',
+  miss:'飛びついた先に、もう羽はなかった。',
+  kick:'両腕で抱き込んで、後ろ足でケリケリ。',
+  slip:'引っ張ると、するっと抜けた。',
+  block:'行く先に回り込んだ。一瞬、目が合った。',
+  detour:'脇をすり抜けて、もう一度逃げた。',
+  again:'片づけたのに、また誘いに来た。',
+  circle:'逃げる先へ走った。',
+ },
+ rest:{
+  seat:'ベッドのふちに腰をおろした。',
+  away:'戻ると、膝が軽くなっていた。',
+  lap:'膝の上で眠ってしまった。',
+  belly:'膝の上で、おなかを上にして眠っていた。',
+  rise:'そっと立つと、膝から降りた。',
+ },
+ care:{
+  rake:'トイレの砂をならした。',
+  vacuum:'床の砂を全部吸い取った。',
+  spill:'勢いよく砂をかけた。床にも、ぱらぱら。',
+  clean:'壁をかいた。砂はこぼれなかった。',
+  dash:'掃除が終わったとたんに使って、猛ダッシュ。',
+  grit:'猫砂を踏んだ。足の裏に一粒。',
+ },
+ room:{
+  caught:'ソファの端で、爪を立てるところを見てしまった。',
+  clue:'ソファの傷と、そのそばにいる猫。現場は見ていない。',
+  open:'廊下の扉を開けた。',
+  unpack:'通販の箱を開けた。中身は、猫用のクッション。',
+  put:'中身を出して、空き箱を床に置いた。',
+  through:'廊下に出た。すぐ戻ってきた。',
+  pass:'開けた扉の前で考えたあと、部屋の奥へ戻った。',
+  nest:'こちらが離れたとたん、空き箱にすっぽり。',
+  ignore:'空き箱をのぞいて、隣のラグに落ち着いた。',
+ },
+ window:{
+  chatter:'窓の鳥を見て、カカカッと口を動かした。',
+  gone:'鳥が飛び去った窓に向かって、もう少しだけカカカッ。うなだれた。',
+  ankle:'鳥がいなくなったら、なぜか足をかじられた。',
+  protest:'窓とこっちを交互に見て、長々と鳴いた。',
+ },
+ gesture:{
+  hop:'その場でぴょんと跳ねた。',
+  flee:'さっと逃げて、離れたところから見ている。',
+  knee:'立ち上がって、膝に前足をちょこんとのせた。',
+  stare:'急に走るのをやめて、何もないところを見ていた。',
+  approach:'呼んでいないのに、足元にすり寄ってきた。',
+  checkpoint:'足首に前足をちょいと引っ掛けた。',
+  silent:'名前を呼ぶと、声を出さずに口だけ開けた。',
+ },
+ dojo:{
+  win:'の勝ち。……もう一回。',
+  dodge:'三度かわした。ぷいっと、そっぽを向かれた。',
+  bored:'は あきた。勝負はおあずけ。',
+ }
+};
 function note(s,msg){
  const d=s.day+'日目　'+msg;
  if(!s.log.includes(d))s.log.push(d);
@@ -1396,7 +1542,7 @@ function move(s,x,y,action=''){
 function serve(s){
  if(s.scene!=='food'||s.meal!=='empty')return false;
  s.scene='room';s.meal='return';s.visiting=false;s.holding=0;
- complete(s,'food');note(s,'器にご飯を出した。');return true;
+ complete(s,'food');note(s,diaryLines.food.serve);return true;
 }
 // x/y track the unopposed tip. During a struggle the paws hold the real tip.
 function heldTip(a){
@@ -1443,7 +1589,7 @@ function playToy(s,dt){
   a.right=a.origin.x>180;
   const stroll=(a.tugs>0&&a.catches>=3)||a.misses>=3;
   changeToy(a,stroll?'walk':'groom');
-  note(s,a.phase==='walk'?'羽を残して、すたすたと行ってしまった。':'急に羽を離して、毛づくろいを始めた。');
+  note(s,a.phase==='walk'?diaryLines.play.leave:diaryLines.play.groom);
   s.played=true;
  }
  if(m==='sleep'||m==='groom'||m==='walk'){
@@ -1458,7 +1604,7 @@ function playToy(s,dt){
  if(m==='watch'&&t>=((a.catches+a.misses)>0 ? .32:.72)){
   if(s.sleepy){
    a.result='pass';s.played=true;changeToy(a,'sleep');
-   note(s,'耳だけが、ぴくっと動いた。');return;
+   note(s,diaryLines.play.ear);return;
   }
   changeToy(a,'wiggle');
  }else if(m==='wiggle'&&t>=((a.catches+a.misses)>0 ? .62:1.14)){
@@ -1469,11 +1615,11 @@ function playToy(s,dt){
   if(Math.hypot(a.target-a.x,a.land-a.y)<46){
    pinFeather(a);complete(s,'toy');
    if(a.x<123||a.x>237)a.right=a.x>180;
-   note(s,a.catches===1?'羽を両手で押さえた。':'抜けた羽に、また飛びついた。');
+   note(s,a.catches===1?diaryLines.play.catch:diaryLines.play.recatch);
   }else{
    a.origin=landing(a.target,a.land,a.right);
    a.result='miss';a.misses++;changeToy(a,'miss');
-   note(s,'飛びついた先に、もう羽はなかった。');
+   note(s,diaryLines.play.miss);
   }
  }else if(m==='miss'&&t>.58){
   if(a.misses>=5||a.fun>8)return relax();
@@ -1483,7 +1629,7 @@ function playToy(s,dt){
   const pulled=a.pull>12||a.effort>32;
   if(m==='hold'&&((pulled&&t>.13)||t>2.1)){
    changeToy(a,'kick');
-   note(s,'両腕で抱き込んで、後ろ足でケリケリ。');
+   note(s,diaryLines.play.kick);
   }else if(m==='kick'){
    // A large tug breaks free sooner. A gentle wiggle keeps the hug going.
    const loose=a.pull>=35||a.effort>92;
@@ -1494,7 +1640,7 @@ function playToy(s,dt){
      a.pin=null;return relax();
     }
     if(loose){
-     note(s,'引っ張ると、するっと抜けた。');
+     note(s,diaryLines.play.slip);
      a.release=heldTip(a);a.pin=null;changeToy(a,'slip');
     }else{
      a.pin=heldTip(a);a.pull=0;a.effort=0;changeToy(a,'hold');
@@ -1545,11 +1691,11 @@ function eating(s,dt){
   if(living(s,dt))return;
   if(s.prior==='called'&&!s.visiting){
    if(s.age>.65&&walk(c,{x:p.x+(p.x<185?42:-42),y:p.y},88,dt)){
-    s.visiting=true;s.cue=2.5;note(s,'ご飯の前に、こちらへ迎えに来た。');
+    s.visiting=true;s.cue=2.5;note(s,diaryLines.food.meet);
    }
   }else if(s.cue<=0)walk(c,bowl,85,dt);
-  if(morningPose(s)==='glance'&&s.age>1)note(s,'器の前から、一度だけ振り返った。');
-  if(morningPose(s)==='gaze'&&s.age>1)note(s,'器のそばで、こちらをじっと見ていた。');
+  if(morningPose(s)==='glance'&&s.age>1)note(s,diaryLines.food.glance);
+  if(morningPose(s)==='gaze'&&s.age>1)note(s,diaryLines.food.gaze);
   return;
  }
  if(s.meal==='done'){
@@ -1563,34 +1709,34 @@ function eating(s,dt){
   s.outcome=s.outcome||'selfReturn';note(s,records.selfReturn);
  }
  if(s.range==='near'&&!s.near&&s.outcome!=='selfReturn'&&!s.solo){
-  if(!s.away){s.away=true;s.wait=0;note(s,'離れると、食べるのをやめた。')}
+  if(!s.away){s.away=true;s.wait=0;note(s,diaryLines.food.away)}
   s.wait+=dt;
   if(s.called){
    s.meal='call';
    if(s.wait>=6){s.meal='solo';s.solo=true}
   }else if(s.wait<(s.prior==='early'?7:3)){
    s.meal='watch';
-   if(s.prior==='early')note(s,'顔を上げて、器の前で待っていた。');
+   if(s.prior==='early')note(s,diaryLines.food.wait);
   }else{
    s.meal='follow';
    if(dist(c,p)<=49){
-    s.called=true;s.wait=0;s.meal='call';note(s,'足元まで来て、にゃーと鳴いた。');
+    s.called=true;s.wait=0;s.meal='call';note(s,diaryLines.food.call);
    }else walk(c,p,97,dt);
   }
   return;
  }
  if(!walk(c,bowl,100,dt)){s.meal='return';return}
  if((s.range==='far'&&s.near)||(s.gaze==='look'&&!s.look)||(s.gaze==='avert'&&s.look)){
-  if(s.meal==='eat')note(s,s.range==='far'&&s.near?'近づくと、ぴたりと止まった。':s.look?'目を向けると止まった。':'よそを向くと止まった。');
+  if(s.meal==='eat')note(s,s.range==='far'&&s.near?diaryLines.food.near:s.look?diaryLines.food.look:diaryLines.food.avert);
   s.meal='pause';return;
  }
- if(s.meal==='pause')note(s,s.range==='far'&&!s.near?'離れると食べ始めた。':s.look?'見ていると食べ始めた。':'目をそらすと食べ始めた。');
+ if(s.meal==='pause')note(s,s.range==='far'&&!s.near?diaryLines.food.far:s.look?diaryLines.food.watching:diaryLines.food.aside);
  if(s.away&&!s.outcome){s.outcome=s.called?'called':'early';note(s,records[s.outcome])}
  s.away=false;s.called=false;s.wait=0;s.meal='eat';s.remaining=Math.max(0,s.remaining-dt);
  if(!s.remaining){
   if(!s.outcome){s.outcome=s.near?'stayed':'alone';note(s,records[s.outcome])}
   s.contact.trust=Math.min(1,s.contact.trust+.12);
-  s.meal='done';s.life.round=0;restCat(s,1.8);note(s,'器が空になった。');
+  s.meal='done';s.life.round=0;restCat(s,1.8);note(s,diaryLines.food.empty);
  }
 }
 // Scene changes use foreground time. The morning gesture and eating timers
@@ -3167,6 +3313,7 @@ function display(k,html){
  popup.scrollTop=0;last=0;
 }
 function close(){
+ journalView=null;
  clearMedia();
  viewing=null;menu='';popup.close();last=0;lastPanel='';until=0;
  if(s.flow)draw(s);
@@ -3263,7 +3410,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.15.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.16.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -3286,6 +3433,7 @@ function help(){
  display('help',heading('どう遊ぶ？')+'<p>'+here+'</p>'+
   '<h3>猫のしぐさを見て、ひとつ試す</h3><p>どこへ行く？　何を見ている？　気になったら、下のボタンからお世話や声かけを選べます。そっと見守るのも自由です。</p>'+
   '<h3>猫が押すスタンプ</h3><p>左下の肉球でカードを確認。20個で次のカードへ。あふれた印も残ります。違うお世話を２つすると「なでる」から猫吸いを試せます。手帳の「あるある図鑑」で初めて見た動きを再生できます。</p>'+
+  '<h3>日記を見返す</h3><p>手帳を開いて、日付や種類の見出しを押すと本文が読めます。「日別」で同じ種類の記録を見比べたり、「種類別」で昨日だけに絞ったりできます。</p>'+
   '<h3>今の一枚を残す</h3><p>「撮影」で場面を止め、文字を添えて保存。録画できる端末では、開始後に「■ 停止」を押すと動画を見返せます。図鑑の動画には音が入りません。</p>'+
   '<h3>そのあとの様子も見てみる</h3><p>自分が動いたとき、猫はどうした？　ゆっくり眺めて、気になることがあれば別の接し方も試せます。</p>'+
   (s.day===1?'<h3>もうひとつの朝へ</h3><p>食べ終わったら「翌日へ」。食事を見送るときは部屋の「設定」から。今朝と比べて気づいたことを、あとで手帳と見比べてみよう。</p>':
@@ -3312,16 +3460,6 @@ function settingsPage(){
  '<h3>このブラウザの記録</h3><p>'+esc(problem||'自動保存。別の端末へ移る場合は書き出してください。')+'</p>'+
  (started?btn('dump','書き出す'):'')+row(btn('load','読み込む'),btn('backup','退避分を確認'))+
  (blocked?btn('reload','再読み込み'):'') )+btn('back','戻る','mint'))
-}
-function book(){
- let lines='';
- const days=new Set([s.day,Math.max(1,s.day-1),...s.log.map(jobDay).filter(n=>n>=1&&n<=s.day)]);
- for(const d of [...days].sort((a,b)=>b-a)){
-  const list=s.log.filter(x=>x.startsWith(d+'日目　'));
-  lines+='<h3>'+d+'日目</h3>'+(list.map(x=>'<p class="line">'+esc(x.slice(x.indexOf('　')+1))+'</p>').join('')||'<p>まだ、まっさら。</p>');
- }
- display('book',heading(esc(s.name)+'の手帳')+row(btn('album','あるある図鑑','mint'),btn('card','スタンプカード'))+lines+btn('back','閉じる','mint')+
- (s.day>=2?btn('replay','記録を残して、最初から試す'):''))
 }
 function lab(){
  const pick=(id,opts)=>'<select aria-label="'+(id==='range'?'距離':'視線')+'" id="'+id+'">'+Object.entries(opts).map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>';
@@ -3356,6 +3494,7 @@ function startTrial(state,showCard=false,check=null){
  if(check&&isPurring(s))startPurr();
  if(check&&s.match)prepareMatchVoice();
  if(showCard)card();
+ else if(check?.id==='diary')book();
 }
 function canSkipMeal(){
  return (!fromTitle||!!trial)&&!s.chore&&!inLap(s)&&!s.flow&&!s.intro&&s.scene==='room'&&s.meal==='empty';
@@ -3369,7 +3508,7 @@ function nextDay(skipMeal=false,fromReflection=false){
 }
 function afterPet(s){
  s.holding=0;s.life.right=s.cat.x<180;roomPhase(s.life,'afterPetWash');
- note(s,'そっと手を引くと、その場で毛づくろいを始めた。');
+ note(s,diaryLines.touch.wash);
 }
 function leaveScene(){
  if(s.scene==='hug')finishHug(s);
@@ -3382,6 +3521,7 @@ function leaveScene(){
 function activate(id,style=''){
  pendingTap=null;
  if(checkAction(id))return;
+ if(id.startsWith('journal-'))return journalAction(id);
  if(s.flow&&!popup.open&&id!=='masterAudio'&&!(id==='camera'&&recording))return;
  if(!popup.open&&id==='food'&&s.action==='food')return;
  if(id==='masterAudio'||id==='sound'||id==='sceneAudio'){
@@ -3605,6 +3745,133 @@ function hud(){
  s.touch.phase==='content'?row(btn('leave','そっと手を引く','mint')):
  row(btn('leave','部屋に戻る'),petLocked(s.touch)?'':btn('finger',s.finger?'指を引く':'指をさしだす','mint'))+(canHug?row(btn('hug','抱っこ'),btn('dojo','ねこぱんち'),canSniff?btn('sniff','猫吸い\nあと '+rank.available+' 回','sniff'):''):'');
  if(!taskLabel)stage.setAttribute('aria-label',inLap(s)?'膝の上で寝ている。床をタップして立ち上がる':s.intro?'青い服があなたです。床をタップして移動':{match:'ねこぱんち道場。長押しで手を開き、離すと引っ込める',hug:'両手で抱き上げる',sniff:'猫の表情を見て、顔を寄せるか手を引く',room:'家の中。右上に扉、左に通販の箱。左上に器、右下に机とトイレ、左下にベッド、上に水。床を押して移動。猫は１回で遊ぶ、２回でなでる',food:'器をタップしてご飯を出す',pet:'猫をなでる',toy:'画面下の黄色い持ち手をドラッグして、棒の先の羽を動かす。捕まっても引っ張れる'}[s.scene]);
+}
+
+// A read-only index over the existing save. Unknown observations must remain
+// readable, including older wording and records imported without a date.
+const topics={
+ food:'ごはん・水',touch:'ふれあい',play:'遊び',rest:'ひざ・休憩',care:'トイレ・掃除',
+ room:'部屋・箱',window:'窓辺',gesture:'しぐさ',dojo:'道場',other:'その他'
+};
+const topicByText=new Map();
+for(const [key,lines] of Object.entries(diaryLines)){
+ for(const text of Object.values(lines))topicByText.set(text,key);
+}
+function topicFor(text){
+ if(text.endsWith(diaryLines.dojo.win)||text.endsWith(diaryLines.dojo.bored))return 'dojo';
+ return topicByText.get(text)||'other';
+}
+function indexJournal(v){
+ const days=new Map([[v.day,[]]]),kinds=new Map();
+ if(v.day>1)days.set(v.day-1,[]);
+ for(const raw of v.log){
+  const m=/^([1-9]\d*)日目　/.exec(raw);
+  const day=m&&Number(m[1])<=v.day?Number(m[1]):0;
+  const text=day?raw.slice(m[0].length):raw;
+  if(!days.has(day))days.set(day,[]);
+  days.get(day).push({day,text,kind:topicFor(text)});
+ }
+ // Keep the original order within each day, even for a collection imported
+ // out of order. A type view reads from the newest day back.
+ const ordered=[...days.keys()].sort((a,b)=>b-a);
+ for(const day of ordered)for(const item of days.get(day)){
+  if(!kinds.has(item.kind))kinds.set(item.kind,[]);
+  kinds.get(item.kind).push(item);
+ }
+ return {days,kinds,ordered,used:Object.keys(topics).filter(k=>kinds.has(k))};
+}
+function dayLabel(day){
+ return day?day+'日目'+(day===s.day?'　今日':day===s.day-1?'　昨日':''):'日付不明';
+}
+function journalGroups(index,byKind,filter){
+ const keys=byKind?index.used:index.ordered;
+ const groups=[];
+ for(const key of keys){
+  let rows=(byKind?index.kinds:index.days).get(key);
+  if(filter)rows=rows.filter(item=>byKind?String(item.day)===filter:item.kind===filter);
+  if(filter&&!rows.length)continue;
+  groups.push({label:byKind?topics[key]:dayLabel(key),rows});
+ }
+ return groups;
+}
+const journalBatch=16;
+let journalView=null;
+function journalRows(i,start=0){
+ const {byKind,groups}=journalView,rows=groups[i].rows;
+ let stop=Math.min(start+journalBatch,rows.length);
+ // Keep a day's observations together across batches when they fit.
+ if(byKind&&stop<rows.length&&rows[stop].day!==rows[start].day){
+  while(rows[stop-1].day===rows[stop].day)stop--;
+ }
+ let html='';
+ for(let n=start;n<stop;n++){
+  const {day,kind,text}=rows[n];
+  if(byKind&&(n===0||rows[n-1].day!==day))html+='<h3>'+dayLabel(day)+'</h3>';
+  html+='<p>'+(byKind?'':'<small>'+topics[kind]+'</small>')+'<span>'+esc(text)+'</span></p>';
+ }
+ if(stop<rows.length)html+=btn('journal-more-'+i+'-'+stop,'続きを読む（残り'+(rows.length-stop)+'件）','journalMore');
+ return html;
+}
+function journalList(start=0){
+ const {byKind,groups}=journalView;
+ if(!groups.length||!journalView.index.used.length)return '<p class="blankPage">まだ、まっさら。</p>';
+ const stop=Math.min(start+journalBatch,groups.length);
+ const first=byKind&&groups.length>1?-1:groups.findIndex(group=>group.rows.length);
+ let html='';
+ for(let i=start;i<stop;i++){
+  const {label,rows}=groups[i];
+  const counter='<small>'+rows.length+'件</small>';
+  if(!rows.length){
+   html+='<div class="blankDay">'+label+counter+'</div>';
+   continue;
+  }
+  html+='<details'+(i===first?' open':'')+'><summary>'+label+counter+'</summary>'+
+   '<div class="journalRows">'+journalRows(i)+'</div></details>';
+ }
+ if(stop<groups.length)html+=btn('journal-days-'+stop,'もっと前の日を見る（残り'+(groups.length-stop)+'日）','journalMore');
+ return html;
+}
+function book(byKind=false,filter=''){
+ const index=menu==='book'&&journalView?journalView.index:indexJournal(s);
+ const groups=journalGroups(index,byKind,filter);
+ journalView={index,groups,byKind};
+ const mode=(id,title,on)=>'<button data-act="'+id+'" aria-pressed="'+on+'">'+title+'</button>';
+ const choices=byKind?index.ordered.filter(d=>index.days.get(d).length):index.used;
+ const options=choices.map(k=>'<option value="'+k+'"'+(String(k)===filter?' selected':'')+'>'+
+  (byKind?dayLabel(k):topics[k])+'</option>').join('');
+ const filterLabel=byKind?'日':'種類';
+ const tools='<div class="journalTools">'+mode('journal-daily','日別',!byKind)+mode('journal-topics','種類別',byKind)+
+  '<select aria-label="'+filterLabel+'で絞り込む" id="journalFilter"'+(choices.length?'':' disabled')+'>'+
+  '<option value="">すべての'+filterLabel+'</option>'+options+'</select></div>';
+ const total=groups.reduce((n,g)=>n+g.rows.length,0);
+ const html='<section class="notebook"><div class="bookTitle">'+heading(esc(s.name)+'の手帳')+
+  btn('back','閉じる')+'</div>'+tools+
+  '<div class="bookCount" role="status">日記　'+(filter?'該当 ':'全 ')+total+' 件</div>'+
+  '<div id="journalList" tabindex="0" aria-label="日記の記録">'+journalList()+
+  (s.day>=2?btn('replay','記録を残して、最初から試す','link'):'')+'</div>'+
+  row(btn('album','あるある図鑑','mint'),btn('card','スタンプカード'))+'</section>';
+ const restore=menu==='book'?(byKind?'journal-topics':'journal-daily'):'';
+ display('book',html);
+ $('journalFilter').onchange=e=>{book(byKind,e.target.value);$('journalFilter').focus?.({preventScroll:true})};
+ if(restore)popup.querySelector?.('[data-act="'+restore+'"]')?.focus({preventScroll:true});
+}
+function journalAction(id){
+ if(menu!=='book'||!journalView)return;
+ if(id==='journal-daily'||id==='journal-topics'){
+  const byKind=id==='journal-topics';
+  if(byKind!==journalView.byKind)book(byKind);
+  return;
+ }
+ const b=popup.querySelector?.('[data-act="'+id+'"]');
+ if(!b)return;
+ const [,type,i,start]=id.split('-');
+ const html=type==='days'?journalList(+i):journalRows(+i,+start);
+ b.insertAdjacentHTML('afterend',html);
+ const next=b.nextElementSibling;
+ b.remove();
+ const summary=next.querySelector('summary');
+ if(!summary)next.tabIndex=-1;
+ (summary||next).focus({preventScroll:true});
 }
 
 // Only copy canvases. No screen, camera or microphone permissions.
@@ -3840,7 +4107,7 @@ function roundHug(){
 function startDetour(s){
  const l=s.life;
  l.right=s.p.x<=180;l.goal={x:l.right?274:86,y:225};
- roomPhase(l,'circle');note(s,'逃げる先へ走った。');
+ roomPhase(l,'circle');note(s,diaryLines.play.circle);
 }
 let riseIntent=null;
 function askToRise(intent){
@@ -3856,7 +4123,7 @@ function answerRise(yes){
  if(menu!=='rise')return;
  const intent=riseIntent;riseIntent=null;close();
  if(!yes){flash('下僕「足の感覚がない。」',2.5);return}
- wake(s);note(s,'そっと立つと、膝から降りた。');
+ wake(s);note(s,diaryLines.rest.rise);
  if(typeof intent==='string'&&intent!=='standUp')activate(intent);
  if(intent&&typeof intent==='object')move(s,intent.x,intent.y);
  save();
@@ -4426,7 +4693,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.15.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.16.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -4819,6 +5086,23 @@ function checkState(base){
  if(v.day===1){v.p={x:211,y:232};v.cat={x:168,y:238}}
  return v;
 }
+// A mix of existing sentences, using the same format as a real diary.
+function checkJournal(v){
+ const {food,touch,play,rest,care,room,window:bird,gesture,dojo}=diaryLines;
+ const extra=[
+  [bird.chatter,bird.gone],[room.open,room.pass],[rest.seat,rest.lap],
+  [care.rake,care.dash],[touch.eyes,touch.purr],[play.fetch,play.offer],
+  [gesture.knee,gesture.silent],[v.name+dojo.win],[room.unpack,room.put,room.nest]
+ ];
+ for(let day=1;day<=30;day++){
+  v.day=day;
+  note(v,food.serve);
+  note(v,records[outcomes[(day-1)%outcomes.length]]);
+  note(v,food.empty);
+  for(const text of extra[(day-1)%extra.length])note(v,text);
+ }
+ v.diary.mornings=v.day-1;v.clock+=86400*(v.day-1);
+}
 function checkTray(v){
  prepareUntil(v,()=>v.chore==='scoop');
  for(const p of clumps)cleanAt(v,p);
@@ -4879,6 +5163,8 @@ function registerChecks(){
  add('groom','なでた後の毛づくろい','手を引いた場所で、前足をぺろぺろ。',afterPet,'sated','wash');
  add('wash','部屋でひとりで毛づくろい','なでた後と、猫の大きさや向きを比較。',v=>roomPhase(v.life,'wash'));
  add('toy-groom','じゃらしの後の毛づくろい','羽を放した瞬間から。ここは接写。',v=>checkToy(v,'groom'),'awake');
+ group='手帳・日記';
+ add('diary','30日分の日記','日別・種類別を切り替え、見出しを開いたり、日や種類で絞り込んだりできます。',checkJournal);
  group='スタンプ・昇格';
  add('promotion','19個から昇格','ごはんの１個で満タン。猫の前足と昇格音を確認。',v=>{seedPrints(v,99);checkMeal(v,'stamp')},'stampFood');
  add('rollover','２個押して繰り越し','空き箱で満タン。次のカードに１個。',v=>{
@@ -5018,7 +5304,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.15.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.16.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  const filter=$('checkGroup'),query=$('checkQuery');
  filter.value=checkGroup;query.value=checkQuery;
@@ -5029,12 +5315,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.15.0#event='+c.id;
+ return location.origin+location.pathname+'?v=0.16.0#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.15.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.16.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -5439,5 +5725,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.15.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.16.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
