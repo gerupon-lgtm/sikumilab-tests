@@ -100,3 +100,40 @@ for (const f of ['index.html','neko-punch/index.html','neko-punch/manifest.webma
 }
 assert.equal(JSON.parse(fs.readFileSync('neko-punch/manifest.webmanifest')).scope,'./');
 console.log('v'+version+' OK');
+test(`
+const notes=[],buffers=new Map();
+audio={currentTime:12,createBuffer(_,len,hz){
+ const data=new Float32Array(len);return {hz,data,getChannelData(){return data}}
+},createBufferSource(){return {
+ connect(){},disconnect(){},stop(){this.stopped=true},
+ start(at){notes.push([buffers.get(this.buffer),Math.round((at-12)*1000)])}
+}}};
+prepareEffects();
+assert.equal(effects.size,7);
+for(const [id,b] of effects){
+ buffers.set(b,id);assert.equal(b.hz,24000);
+ assert(b.data.every(Number.isFinite));
+ assert(b.data.some(x=>Math.abs(x)>.09));
+ assert(b.data.every(x=>Math.abs(x)<.55));
+ assert.equal(Math.abs(b.data.at(-1)),0);
+}
+for(const [attack,dodged,tooSoon,expected] of [
+ ['tap',false,false,[['slap',0],['caught',190]]],
+ ['double',false,false,[['slap',0],['second',270],['caught',460]]],
+ ['bite',false,false,[['bite',0],['caught',190]]],
+ ['double',true,false,[['swish',0],['safe',135]]],
+ ['bite',true,false,[['swish',0],['safe',135]]],
+ ['double',false,true,[['early',0]]]
+]){
+ notes.length=0;L=R=0;kind=attack;early=tooSoon;miss=dodged;score();
+ assert.deepStrictEqual(notes,expected);assert.equal(L,+dodged);
+ const active=[...activeEffects];assert.equal(active.length,expected.length);
+ toggle();assert(active.every(src=>src.stopped));assert(!activeEffects.size);toggle();
+}
+notes.length=0;sound=false;pointSound();assert(!notes.length);
+sound=true;document.hidden=true;pointSound();assert(!notes.length);
+document.hidden=false;early=false;kind='double';pointSound();
+const pending=[...activeEffects];tap(280,20,2);
+assert(!sound&&pending.every(src=>src.stopped));assert(!activeEffects.size);
+console.log('Both point signals, single + double slap, bite, miss, early release, mute and pause OK');
+`)

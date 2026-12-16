@@ -2,9 +2,29 @@
 from pathlib import Path
 import numpy as np
 import subprocess as sp
-from scipy import signal
+from scipy import signal, ndimage
 rate=44100
 out=Path(__file__).resolve().parents[1]/'neko-punch/music'
+def announcer(samples, name):
+    # Original synthetic arcade calls. Accent the verb, let the last vowel fall.
+    x=np.linspace(0,1,len(samples))
+    curve={'fight':[1.03,1.09,1.19,1.14,.98,.91,.96],
+           'win':[1.12,1.15,1.10,1.01,1.18,1.14,.92],
+           'lose':[1.10,1.12,1.02,1.04,.99,.91,.97]}[name]
+    step=np.interp(x,np.linspace(0,1,len(curve)),curve)
+    v=np.interp(np.arange(len(x)),np.cumsum(1/step)-1,samples,right=0)
+    # Keep consonants ahead of the music, with a narrow, slightly gritty tone.
+    mid=signal.sosfilt(signal.butter(2,[1250,3650],fs=rate,btype='bandpass',output='sos'),v)
+    v=signal.sosfilt(signal.butter(4,5300,fs=rate,output='sos'),v+.88*mid)
+    env=np.sqrt(np.maximum(ndimage.uniform_filter1d(v*v,int(rate*.044)),0))
+    v*=np.clip((v.std()/(env+1e-6))**.68,.42,3.4)
+    if name!='fight':
+        v*=np.interp(x,[0,.29,.50,1],[.83,.83,1.12,1.12])
+    v=np.tanh(v*.54/v.std())
+    v=np.round(v*511)/511
+    v[-440:]*=np.linspace(1,0,440)
+    return v
+
 for name in ('fight','win','lose'):
     win=name=='win'
     line='Fight!' if name=='fight' else f'You {name}!'
@@ -14,21 +34,27 @@ for name in ('fight','win','lose'):
     v=v[max(0,ix[0]-900):ix[-1]+1300]
     v=signal.sosfilt(signal.butter(2,[120,6600],btype='bandpass',fs=rate,output='sos'),v)
     v=signal.resample_poly(v,100,95 if win else 106)
-    v=np.tanh(v*0.23/v.std())
+    v=announcer(v,name)
     # Short, band-limited arcade announcer with a second quieter detuned voice.
     mix=np.zeros((int(rate*4.3),2))
     def put(w,t,pan=0):
         n=int(rate*t)
         mix[n:n+len(w)]+=w[:,None]*[1-pan,1+pan]
-    put(v,.065)
-    put(v*.14,.143,.35)
-    put(signal.resample_poly(v,100,101)*.22,.078,-.38)
+    put(v,.045)
+    put(v*.125,.102,.2)
+    put(signal.resample_poly(v,100,101)*.12,.057,-.2)
+    voice=mix.copy()
+    mix.fill(0)
+    # Limit the voice independently. Neither the score nor its start time moves.
+    voice=np.tanh(voice*1.08)
+    active=voice[int(.065*rate):int(.045*rate)+len(v)]
+    voice*=.276/active.std()
     if name=='fight':
-        mix=mix[:int(rate*.745)]
+        mix=voice[:int(rate*.745)]
         mix[-2205:]*=np.linspace(1,0,2205)[:,None]
         print(name,'voice',len(v)/rate)
         assert len(v)<rate*.62
-        sp.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(rate),'-ac','2','-i','-','-b:a','160k',str(out/'fight.mp3')],input=(np.tanh(mix)*.64).astype('<f4').tobytes(),check=True)
+        sp.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(rate),'-ac','2','-i','-','-b:a','160k',str(out/'fight.mp3')],input=mix.astype('<f4').tobytes(),check=True)
         continue
     beat=.39 if win else .34
     start=max(.69,.025+len(v)/rate)
@@ -67,7 +93,7 @@ for name in ('fight','win','lose'):
     for offset,amount in [(.064,.095),(.117,.082),(.18,.053),(.273,.036)]:
         n=int(rate*offset)
         mix[n:]+=mix[:-n,::-1]*amount
-    mix=np.tanh(mix)*.64
+    mix=np.tanh(mix)*.64+voice[:len(mix)]
     mix[-4000:]*=np.linspace(1,0,4000)[:,None]
     print(name,'voice',len(v)/rate,'cue',len(mix)/rate,'rms dB',20*np.log10(mix.std()))
     sp.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(rate),'-ac','2','-i','-','-b:a','160k',str(out/(name+'.mp3'))],input=mix.astype('<f4').tobytes(),check=True)

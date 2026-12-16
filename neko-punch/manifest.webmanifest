@@ -3,10 +3,10 @@
   "short_name":"ねこぱんち道場",
   "lang":"ja",
   "id":"./",
-  "start_url":"./?v=0.6.0",
+  "start_url":"./?v=0.7.0",
   "scope":"./",
   "display":"standalone",
   "background_color":"#18162b",
   "theme_color":"#18162b",
-  "icons":[{"src":"icon.svg?v=0.6.0","sizes":"any","type":"image/svg+xml","purpose":"any"}]
+  "icons":[{"src":"icon.svg?v=0.7.0","sizes":"any","type":"image/svg+xml","purpose":"any"}]
 }
