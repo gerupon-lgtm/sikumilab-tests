@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 最初の２日間</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.9.0"><link rel="manifest" href="./manifest.webmanifest?v=0.9.0">
+<link rel="icon" href="./icon.svg?v=0.9.1"><link rel="manifest" href="./manifest.webmanifest?v=0.9.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:#fff4d9;background:#131222;font:600 15px/1.55 system-ui,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -67,7 +67,7 @@ header button{padding:5px 8px}
 <header id="top"><div><b id="name"></b><small id="time"></small></div><button data-act="book">手帳</button><button data-act="help">遊び方</button><button data-act="menu">設定</button></header>
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><span id="status"></span><span>下僕の日常　v0.9.0</span></footer>
+<footer><span id="status"></span><span>下僕の日常　v0.9.1</span></footer>
 </main>
 <dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -1470,7 +1470,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.9.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.9.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -1668,7 +1668,7 @@ function hud(){
  const room=s.scene==='room',empty=s.meal==='empty',end=s.meal==='done',a=s.toy;
  $('name').textContent=(trial?'検証・':'')+s.name;
  $('time').textContent=s.day+'日目　'+[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(n=>String(n).padStart(2,'0')).join(' : ');
- $('status').textContent=trial?(s.searchMusic?'捜索BGM・保存なし':'お試し中・保存なし'):problem||'ワンルーム';
+ $('status').textContent=trial?(s.searchMusic&&s.scene==='room'?'捜索の検証・保存なし':'お試し中・保存なし'):problem||'ワンルーム';
  let msg=empty?'猫を１回タップで遊ぶ。２回でなでる。':end?'器が空っぽになった。':({watch:'顔を上げた。',follow:'こっちへ歩いてくる。',call:'足元で鳴いている。',return:'器に向かっている。',solo:'ひとりで戻っていく。',pause:'器の前で、じっとしている。',eat:'カリカリ、カリカリ。'})[s.meal];
  if(room&&['toy','pet'].includes(previousScene))dayReadyAt=performance.now()+420;
  previousScene=s.scene;
@@ -1812,7 +1812,7 @@ function makePlayer(lengths,version,embedded){
  return {play,stop,get track(){return current?.id||''}};
 }
 
-const music=makePlayer({room:2257920,search:2321053,pet:2565818,toy:2565816},'0.9.0',null);
+const music=makePlayer({room:2257920,search:2321053,pet:2565818,toy:2565816},'0.9.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -1827,7 +1827,7 @@ function syncMusic(){
   (s.scene==='search'||(trial&&s.searchMusic&&s.scene==='room'))?'search':'room';
  if(id==='pet'||id==='toy'){
   lastCare=id;handoffUntil=audio.currentTime+1.5;
- }else if(id==='room'&&s.scene==='room'&&!flow&&lastCare&&(audio.currentTime<handoffUntil||s.action==='pet')){
+ }else if(s.scene==='room'&&!flow&&lastCare&&(audio.currentTime<handoffUntil||s.action==='pet')){
   // Allow a quick return via the room without a stray bar of the room music.
   id=lastCare;
  }else lastCare='';
@@ -2254,5 +2254,5 @@ Promise.all([sheet.decode(),home.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.9.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.9.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>

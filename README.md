@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | [もなかのゴロゴロ研究室](https://gerupon-lgtm.github.io/sikumilab-tests/purr-touch/) | なでる操作、音の質感、Androidの振動を比較する | [説明と検証手順](purr-touch/README.md) |
 | [ねこぱんち道場](https://gerupon-lgtm.github.io/sikumilab-tests/neko-punch/?v=0.4.0) | 対戦曲「一撃必敗」と下僕の片手ともなかの勝負。早すぎるグー、フェイント、回避、幸福度と満足度を試す | [説明と検証手順](neko-punch/README.md) |
-| [下僕の日常　最初の２日間](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.9.0) | 場面別のBGM、窓辺の猫とひとり遊び、食事と翌朝、猫じゃらしの引っ張り合い、なでる反応とゴロゴロ | [試し方](cat-days/README.md) |
+| [下僕の日常　最初の２日間](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.9.1) | 場面別のBGM、窓辺の猫とひとり遊び、食事と翌朝、猫じゃらしの引っ張り合い、なでる反応とゴロゴロ | [試し方](cat-days/README.md) |
 
 ## 構成
 

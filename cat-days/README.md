@@ -1,6 +1,6 @@
-# 下僕の日常　最初の２日間　v0.9.0
+# 下僕の日常　最初の２日間　v0.9.1
 
-[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.9.0)
+[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.9.1)
 
 ## 音楽を試す
 
