@@ -1,6 +1,6 @@
-# 下僕の日常　猫と暮らす日々　v0.13.0
+# 下僕の日常　猫と暮らす日々　v0.13.1
 
-[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.13.0)
+[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.13.1)
 
 ## 「あと１個」を試す
 

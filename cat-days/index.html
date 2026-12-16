@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.13.0"><link rel="manifest" href="./manifest.webmanifest?v=0.13.0">
+<link rel="icon" href="./icon.svg?v=0.13.1"><link rel="manifest" href="./manifest.webmanifest?v=0.13.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:#fff4d9;background:#131222;font:600 15px/1.55 system-ui,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -114,7 +114,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none;min
 <header id="top"><div id="topControls"><div><button id="name" data-act="nameCall" title="名前で呼ぶ"></button><small id="time"></small></div><button data-act="book">手帳</button><button data-act="help">遊び方</button><button data-act="menu">設定</button></div><button data-act="camera" id="camera">撮影</button><button type="button" id="masterAudio" data-act="masterAudio" role="switch" aria-label="音全体" aria-checked="true">音 ON</button></header>
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常　v0.13.0</span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常　v0.13.1</span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -504,6 +504,16 @@ function rankBeat(d){
  return stampBeat(a,faceValue(d,i)-1)+.3;
 }
 function stampDuration(d){return d.stamp.up?rankBeat(d)+3.06:d.stamp.small?1.72:2.65}
+// Credit is immediate and durable. Only the presentation waits for each paw.
+function stampFrame(d,p){
+ const a=d.stamp,n=faceValue(d,d.jobs.length-1),at=rankBeat(d);
+ const index=n===2&&a.t>=stampBeat(a,1)-.22?1:0;
+ const u=a.t-stampBeat(a,index),position=p.points-n+index;
+ const level=Math.min(titles.length,p.base+Math.floor(position/cardSize));
+ const slot=position%cardSize,filled=slot+(u>=0?1:0);
+ return {at,n,u,slot,filled,title:rankName(d,level),next:rankName(d,level+1),
+  finished:a.t>at+(a.up?1.21:1.47)};
+}
 function complete(s,kind){
  const d=s.diary,id=s.day+kind;
  if(!Object.hasOwn(chores,kind)||d.jobs.includes(id))return false;
@@ -2652,12 +2662,9 @@ function stampClerk(px,py,u){
 function drawStamp(s){
  const d=s.diary,a=d.stamp;
  if(!a||s.flow)return;
- const p=progress(d),n=faceValue(d,d.jobs.length-1),t=a.t;
- const at=rankBeat(d),before=(p.points-n)%cardSize;
- const index=n===2&&t>=stampBeat(a,1)-.22?1:0;
- const u=t-stampBeat(a,index),slot=(before+index)%cardSize;
- const shown=slot+(u>=0?1:0);
- if(!a.small&&t>at+(a.up?1.21:1.47)){
+ const p=progress(d),t=a.t;
+ const {at,n,u,slot,filled:shown,next,finished}=stampFrame(d,p);
+ if(!a.small&&finished){
   if(a.up){
    g.save();g.translate(0,Math.round(-112*smooth(t,at+2.68,at+3.05)));
    block(36,14,288,77,midnight,'#ffd477');medal(68,46,1.35);
@@ -2680,7 +2687,7 @@ function drawStamp(s){
  const {x:px,y:py}=tile(slot,ox,oy,pitch);
  stampGrid(ox,oy,pitch,shown,slot,u<0?1:1+.35*(1-smooth(u,0,.29)));
  printLabel(shown+' / 20',68,318,18,teal);
- printLabel(shown===20?'スタンプ満タン！':p.next?'あと'+(20-shown)+'個で昇格！':'最高位に到達！',189,318,14,sealRed,138);
+ printLabel(shown===20?'スタンプ満タン！':next?'あと'+(20-shown)+'個で昇格！':'最高位に到達！',189,318,14,sealRed,138);
  if(u>-.42&&u<.8){
   g.save();g.globalAlpha=smooth(u,-.42,-.24)*(1-smooth(u,.52,.78));stampClerk(px,py,u);g.restore();
  }
@@ -3156,7 +3163,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.13.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.13.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -3397,10 +3404,12 @@ function hud(){
  const room=s.scene==='room',empty=s.meal==='empty',end=s.meal==='done',a=s.toy;
  const rank=progress(s.diary);
  const badge=$('badge');
- const label=rank.title+' '+rank.filled+'/20';
+ const frame=room&&s.diary.stamp&&!s.chore?stampFrame(s.diary,rank):null;
+ const shown=frame&&!frame.finished?frame:rank;
+ const label=shown.title+' '+shown.filled+'/20';
  if(badge.dataset?.rankLabel!==label){
   badge.innerHTML=padPrint+label;
-  badge.setAttribute('aria-label','スタンプカード　'+rank.title+'　'+rank.filled+'個');
+  badge.setAttribute('aria-label','スタンプカード　'+shown.title+'　'+shown.filled+'個');
   if(badge.dataset)badge.dataset.rankLabel=label;
  }
  badge.disabled=!!s.flow;
@@ -3448,12 +3457,13 @@ function hud(){
  })[s.touch.phase]||'頭や背中を指でそっと なでてみよう。';
  if(room&&tapSeries?.state===s&&s.catTime>=tapSeries.hint&&s.catTime<tapSeries.hint+2.6)
   msg='……ダブルタップしてみる？';
+ const taskLabel=s.chore?msg:'';
  const stamp=s.diary.stamp,found=s.diary.discovery;
- const announce=room&&stamp?.up&&stamp.t>=rankBeat(s.diary);
+ const announce=stamp?.up&&frame?.finished;
  const show=!s.match&&found&&found.t>.2&&found.t<2.78&&!s.flow&&!announce;
  $('say').className=show?'found':'';
  if(announce)msg='下僕のレベルがあがった！　「'+rank.title+'」'+(rank.filled?'\n次のカードに '+rank.filled+' 個、繰り越した。':'');
- else if(room&&stamp)msg=chores[stamp.kind][2]+'　肉球 ＋'+faceValue(s.diary,s.diary.jobs.length-1);
+ else if(room&&stamp&&!s.chore)msg=chores[stamp.kind][2]+'　肉球 ＋'+faceValue(s.diary,s.diary.jobs.length-1);
  else if(show)msg=(msg||'……')+'\nあるある図鑑　「'+endings[found.id]+'」';
  const message=s.flow?flowCaption(s.flow):performance.now()<until?banner:msg;
  const mode=s.flow?.kind||'';
@@ -3469,6 +3479,7 @@ function hud(){
  const canHug=s.scene==='pet'&&!s.finger&&!petLocked(s.touch)&&(empty||end);
  const canSniff=canHug&&rank.available>0;
  let panelKey=[s.match?.speed,s.match&&(['intro','end','leave','ready'].includes(s.match.phase)?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
+ if(taskLabel&&stage.getAttribute?.('aria-label')!==taskLabel)stage.setAttribute('aria-label',taskLabel);
  if(lastPanel===panelKey)return;lastPanel=panelKey;
  $('panel').innerHTML=room?roomActions():
  s.match?matchPanel(s.match):s.scene==='hug'?hugPanel():
@@ -3477,7 +3488,7 @@ function hud(){
  s.scene==='toy'?row(btn('leave','片づける')):
  s.touch.phase==='content'?row(btn('leave','そっと手を引く','mint')):
  row(btn('leave','部屋に戻る'),petLocked(s.touch)?'':btn('finger',s.finger?'指を引く':'指をさしだす','mint'))+(canHug?row(btn('hug','抱っこ'),btn('dojo','ねこぱんち'),canSniff?btn('sniff','猫吸い　あと '+rank.available+' 回','sniff'):''):'');
- stage.setAttribute('aria-label',s.chore?msg:inLap(s)?'膝の上で寝ている。床をタップして立ち上がる':s.intro?'青い服があなたです。床をタップして移動':{match:'ねこぱんち道場。長押しで手を開き、離すと引っ込める',hug:'両手で抱き上げる',sniff:'猫の表情を見て、顔を寄せるか手を引く',room:'家の中。右上に扉、左に通販の箱。左上に器、右下に机とトイレ、左下にベッド、上に水。床を押して移動。猫は１回で遊ぶ、２回でなでる',food:'器をタップしてご飯を出す',pet:'猫をなでる',toy:'画面下の黄色い持ち手をドラッグして、棒の先の羽を動かす。捕まっても引っ張れる'}[s.scene]);
+ if(!taskLabel)stage.setAttribute('aria-label',inLap(s)?'膝の上で寝ている。床をタップして立ち上がる':s.intro?'青い服があなたです。床をタップして移動':{match:'ねこぱんち道場。長押しで手を開き、離すと引っ込める',hug:'両手で抱き上げる',sniff:'猫の表情を見て、顔を寄せるか手を引く',room:'家の中。右上に扉、左に通販の箱。左上に器、右下に机とトイレ、左下にベッド、上に水。床を押して移動。猫は１回で遊ぶ、２回でなでる',food:'器をタップしてご飯を出す',pet:'猫をなでる',toy:'画面下の黄色い持ち手をドラッグして、棒の先の羽を動かす。捕まっても引っ張れる'}[s.scene]);
 }
 
 // Only copy canvases. No screen, camera or microphone permissions.
@@ -3521,7 +3532,7 @@ function camera(origin='stage'){
  const name=entry?.name||s.name,day=entry?.day||s.day;
  const back=origin==='certificate'?btn('returnCard','カードへ'):entry?btn('album','図鑑へ'):'';
  const film=origin==='stage'&&canFilm(stage);
- display('photo',heading('この一枚')+
+ display('photo','<h2 tabindex="-1" autofocus>この一枚</h2>'+
   '<canvas id="postcard" aria-label="保存する画像の確認"></canvas>'+
   '<input id="caption" maxlength="36" placeholder="ひと言を添える" aria-label="ひと言を添える">'+
   '<div class="row labels"><label><input id="labelCat" type="checkbox">名前を添える</label>'+
@@ -3533,6 +3544,7 @@ function camera(origin='stage'){
     (film?btn('filmStart','● 録画を始める','mint'):'')+
     (clipNotice?'<p>'+esc(clipNotice)+'</p>':'')+(movie?btn('movie','前の動画を見る'):''):'')+
   (back?btn('back','遊びに戻る','link'):''));
+ popup.querySelector?.('h2')?.focus({preventScroll:true});
  still={image,name,day,origin,page:cardPage};
  $('caption').oninput=$('labelCat').onchange=$('labelDay').onchange=paintPhoto;
  paintPhoto();
@@ -4254,7 +4266,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.13.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.13.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -4961,5 +4973,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.13.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.13.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
