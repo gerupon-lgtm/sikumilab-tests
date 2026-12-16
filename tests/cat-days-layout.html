@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>下僕の日常　画面配置の試験</title>
+<style>
+body{max-width:50rem;margin:2em auto;padding:0 1rem;font:16px/1.65 system-ui;background:#18162b;color:#fff2d5}
+h1{font-size:1.4rem}pre{white-space:pre-wrap;font:inherit;font-variant-numeric:tabular-nums}
+iframe{position:fixed;left:-2400px;top:0;border:none;pointer-events:none}
+</style>
+<h1>下僕の日常　画面配置の試験</h1>
+<p>各サイズでコメント欄と操作ボタンの位置、文字の収まりを調べます。確認用の一時データだけを使います。</p>
+<pre id="report" role="status">準備中</pre>
+<iframe tabindex="-1" aria-hidden="true" inert title="検証用画面" allow="autoplay 'none'"></iframe>
+<script>
+'use strict';
+const frame=document.querySelector('iframe'),report=document.getElementById('report');
+const sizes=[[320,568],[360,640],[375,667],[390,844],[412,915],[430,932],[768,1024],[1280,936],[568,320],[640,360],[844,390],[932,430]];
+const paint=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+async function test(){
+ // Use the trial entry only. Do not start a normal game, change preferences
+ // or simulate any user input on a saved home.
+ frame.src='../cat-days/?v=0.14.1#events';
+ const w=frame.contentWindow;
+ const $=id=>w.document.getElementById(id);
+ for(let i=0;i<600&&!$('checkList');i++)await paint();
+ if(!$('checkList'))throw Error('イベント確認を開けませんでした。');
+ await w.document.fonts.ready;
+ report.textContent=w.document.querySelector('footer>span:last-child').innerText.replace(/\n/g,' ')+'\n';
+ const box=el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(n=>Math.round(n*100)).join(',')};
+ let failures=0;
+ for(const [width,height] of sizes){
+  frame.width=width;frame.height=height;await paint();
+  const errors=new Set(),rects=new Map(),heights=new Set();
+  function same(key,el){
+   const position=box(el);
+   if(rects.has(key)&&rects.get(key)!==position)errors.add(key+' 移動');
+   else rects.set(key,position);
+  }
+  function check(tag,room=false){
+   heights.add($('say').offsetHeight);
+   for(const key of ['stage','top','panel','say','badge','masterAudio','camera','status'])same(key,$(key));
+   for(const el of w.document.querySelectorAll('header button'))same('上部 '+el.dataset.act,el);
+   if(room)for(const el of $('panel').querySelectorAll('button'))same('部屋 '+el.dataset.act,el);
+   for(const el of w.document.querySelectorAll('main button:not(#name),#say,#time,#status,footer>span:last-child,#panel,.welcome')){
+    if(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)
+     errors.add(tag+' '+(el.id||el.dataset.act||el.tagName)+' 文字あふれ');
+   }
+   if(w.document.documentElement.scrollWidth>width+1)errors.add('横にはみ出し');
+  }
+  function show(v,bar=null){w.startTrial(v,false,bar);w.hud()}
+  for(const [bar,kind] of [[null,'通常'],[{name:'なでた後の毛づくろい',id:'groom'},'検証']]){
+   rects.clear();
+   const v=w.fresh('もなか');
+   show(v,bar);check(kind,true);
+   v.name='もなかあずききなこ';v.day=99;v.look=false;
+   v.meal='eat';v.diary.discovery={id:'duck',t:1};w.hud();check('食事と図鑑',true);
+   $('camera').textContent='■ 停止';$('masterAudio').textContent='音 OFF';
+   $('status').textContent='別画面で更新済み・保存停止';
+   $('say').textContent='下僕のレベルがあがった！\n「終身名誉下僕」\n次のカードに 1 個、繰り越した。';
+   $('say').className='';check('録画と昇格',true);
+   $('camera').textContent='撮影';$('masterAudio').textContent='音 ON';
+   show(w.firstMorning('もなか'),bar);check('導入');
+   for(const el of $('panel').querySelectorAll('.signals button'))same('部屋 '+el.dataset.act,el);
+   for(const id of ['topLap','vacuumTest','stepSand','topBite']){show(w.extraState(id),bar);check(id)}
+   const cat=w.fresh('もなかあずききなこ');
+   w.beginPet(cat,'quiet');show(cat,bar);check('接写');
+   same('接写の戻る',$('panel').querySelector('[data-act=leave]'));
+   w.offerFinger(cat);w.hud();check('鼻ちょん');
+   same('接写の戻る',$('panel').querySelector('[data-act=leave]'));
+   w.beginPet(cat,'quiet');w.enterMatch(cat);w.hud();check('道場');
+   w.matchPhase(cat.match,'invite');w.hud();check('対戦');
+   if(bar){
+    w.setCheck({name:'じゃらしの後の毛づくろい',id:'toy-groom'});check('長い場面名');
+    w.setCheck({name:'関所・左から',id:'left'});check('短い場面名');
+   }
+  }
+  failures+=errors.size;
+  report.textContent+=width+' × '+height+'　'+[...heights].join('/')+' px　'+(errors.size?[...errors].join('、'):'OK')+'\n';
+ }
+ frame.remove();report.textContent+=failures?'要確認 '+failures+'件':'全サイズ合格';
+}
+test().catch(e=>{frame.remove();report.textContent+='\n試験中断　'+e.message});
+</script>
+</html>

@@ -3,31 +3,36 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.14.0"><link rel="manifest" href="./manifest.webmanifest?v=0.14.0">
+<link rel="icon" href="./icon.svg?v=0.14.1"><link rel="manifest" href="./manifest.webmanifest?v=0.14.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:#fff4d9;background:#131222;font:600 15px/1.55 system-ui,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-main{width:min(100vw,calc(100dvh - 310px),512px);min-width:min(100vw,320px);background:#201e36;box-shadow:0 4px 30px #0c0a19;user-select:none}
-header,footer,.row{display:flex;align-items:center;gap:6px}
-[inert]{pointer-events:none}#panel,#topControls{transition:opacity .18s ease}
-header{padding:6px 8px;min-height:58px;position:sticky;top:env(safe-area-inset-top,0px);z-index:1;background:#201e36}
-header small{white-space:nowrap}#topControls>div{flex:1 1 auto}
-@media(max-width:640px) and (max-height:580px) and (orientation:landscape){
- #topControls{flex-wrap:wrap}
- #topControls>div{flex:0 0 100%;display:flex;gap:5px;align-items:center}
+/* Reserve each track before the first message or button is drawn. */
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;color:#fff4d9;background:#131222;font:600 15px/1.55 system-ui,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+main{
+ --view:100vh;--head:58px;--tools:0px;--line:19px;--key:45px;--gap:6px;--foot:42px;
+ --caption:calc(3 * var(--line) + 8px);
+ --panel:calc(3 * (var(--key) + var(--gap)));
+ --controls:calc(var(--head) + var(--tools) + var(--caption) + var(--panel) + var(--foot));
+ --available:calc(var(--view) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+ width:min(100%,calc(var(--available) - var(--controls)),512px);min-width:min(100vw,310px);
+ background:#201e36;box-shadow:0 4px 30px #0c0a19;user-select:none;
 }
-header button{flex:none;white-space:nowrap}
-#masterAudio{min-width:62px;padding:4px;font-size:13px}
+@supports(height:100svh){main{--view:100svh}}
+main:has(#checkBar:not([hidden])){--tools:49px}
+.row{display:flex;align-items:center;gap:6px}
+[inert]{pointer-events:none}#panel,#topControls{transition:opacity .18s ease}
+header,footer{display:grid;grid-template-rows:minmax(0,1fr);align-items:center;min-width:0}
+header{height:var(--head);grid-template-columns:minmax(0,1fr) 60px 48px 62px 48px 64px;gap:5px;padding:5px 7px;position:sticky;top:env(safe-area-inset-top,0px);z-index:1;background:#201e36}
+#topControls{display:contents}
+#camera{order:1}
+#topControls>button{order:2}
+#masterAudio{order:3}
 #masterAudio[aria-checked=true]{background:#12695f;border-color:#6cc3ab;box-shadow:inset 0 -3px #073d43}
 #masterAudio[aria-checked=false]{color:#e4dfef;background:#343249}
-@media(max-width:390px),(max-height:580px) and (orientation:landscape){
- header{gap:4px;padding:5px}
- header button[data-act]{min-width:43px;font-size:13px;padding:4px 5px}
- #masterAudio{min-width:56px}
- header small{font-size:11px}
-}
-header div{flex:1;min-width:0}#topControls{display:flex;gap:inherit;align-items:center}
-b{color:#ffda83}#name{display:block;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}small,footer{font-size:12px;color:#c5c5da}
+b{color:#ffda83}small,footer{font-size:12px;color:#c5c5da}
+#topControls>div{min-width:0}
+#name,#time{display:block;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#time{font-variant-numeric:tabular-nums;line-height:16px}
 button,input,select{font:inherit;color:inherit;min-width:0;touch-action:manipulation}
 button{background:#363659;border:1px solid #9393ae;box-shadow:inset 0 -3px #17142b;border-radius:8px;min-height:45px;padding:6px 9px;cursor:pointer}
 button:disabled{opacity:.46;cursor:default;box-shadow:none}
@@ -35,13 +40,31 @@ button:enabled:active{transform:translateY(2px);box-shadow:none}
 button:focus-visible{outline:3px solid #ffc251}
 button.mint{background:#12695f;border-color:#6cc3ab;box-shadow:inset 0 -3px #073d43}
 button.sun{background:#ffda83;color:#352131;border-color:#fff0bb;box-shadow:inset 0 -3px #cb7d44}
-header button{font-size:14px;padding:6px 10px}
+header button{font-size:14px;padding:4px 1px;min-height:0;height:100%;white-space:nowrap}
+#masterAudio{font-size:13px}
 canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-action:none;cursor:pointer}
-#say{color:#ffdd96;display:flex;justify-content:center;align-items:center;text-align:center;min-height:48px;font-size:14px;line-height:1.35;padding:4px 6px}
-#panel{min-height:155px;align-content:center;display:grid;gap:6px;padding:0 7px 6px}
+#say{
+ height:var(--caption);min-width:0;padding:4px 6px;display:grid;grid-template-columns:minmax(0,1fr);
+ align-items:center;align-items:safe center;overflow:auto;text-align:center;color:#ffdd96;
+ font-size:14px;line-height:var(--line);white-space:pre-line;line-break:strict;word-break:normal;overflow-wrap:anywhere;text-wrap:balance;
+}
+#say.found{font-size:13px;color:#91e8d3}
+#panel{height:var(--panel);min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,var(--key));gap:var(--gap);padding:0 7px var(--gap)}
 .row>*{flex:1}.row button{padding:5px 1px;font-size:clamp(13px,4vw,16px)}
-#panel .row:last-child button{min-height:47px}
-footer{justify-content:space-between;padding:2px 10px 7px}#status{color:#84e3ce}
+#panel>.row{min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch}
+#panel button{min-height:0;line-height:1.25;text-wrap:balance;line-break:strict;overflow-wrap:anywhere}
+#panel>.row:only-child{grid-row:2}
+#panel>.signals{grid-row:3}
+#panel>.welcome,#panel>.holdPad{grid-row:span 2}
+/* Keep the same hit areas when touching, sniffing or withdrawing. */
+#panel[data-scene=pet]>.row:first-child{grid-row:1}
+#panel:is([data-scene=pet],[data-scene=hug],[data-scene=sniff])>.row:has(> :only-child)::after,
+#panel>.row:has([data-act=dojo]):not(:has(.sniff))::after{content:""}
+footer{height:var(--foot);grid-template-columns:148px minmax(0,1fr) 114px;gap:4px;padding:3px 8px 5px;line-height:16px}
+footer>span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#status{color:#84e3ce;text-align:center;text-wrap:balance;line-break:strict}
+#badge{height:100%;justify-content:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+
 dialog{width:min(94vw,412px);max-height:90dvh;background:#24223b;border:2px solid #e5b67a;border-radius:15px;color:#fff2d5;padding:18px;overscroll-behavior:contain;box-shadow:0 10px 80px #0006}
 dialog::backdrop{background:#101024ac}
 dialog button{width:100%;margin:4px 0}
@@ -60,29 +83,23 @@ button.link{border:0;box-shadow:none;background:none;color:#97e6d8;text-decorati
 #popup .split{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 #popup .thread{border-left:3px solid #7fdcca;padding-left:12px}
 #popup .thread p{font-size:14px}
-#panel .welcome{display:flex;align-items:center;min-height:96px;text-align:center;justify-content:center;flex-direction:column;background:#2c2a49;border-radius:9px;gap:3px;padding:5px}
-.welcome span{font-size:13px;color:#dad7ee}
-#panel .welcome button{font-size:13px;min-height:39px;padding:5px}
+#panel .welcome{display:flex;align-items:center;text-align:center;justify-content:center;flex-direction:column;background:#2c2a49;border-radius:9px;gap:3px;padding:3px;line-height:1.25}
+.welcome span{font-size:12px;color:#dad7ee;text-wrap:balance}
+#panel .welcome button{font-size:13px;min-height:35px;padding:3px 9px}
 #panel .choices button{display:flex;justify-content:center;align-items:center;gap:4px;font-size:clamp(13px,3.65vw,16px)}
 .choices svg{width:21px;height:21px;flex:none}
 #panel .signals button{background:#282640;border-color:#6b6886;font-size:14px}
 #panel .signals button:disabled{opacity:.46;cursor:default;box-shadow:none}
 button:enabled:active{background:#49466c}
-header button{padding:5px 8px}
-#say{white-space:pre-line;text-wrap:pretty}
+
 #popup img{width:102px;margin:-12px auto -3px}
 #popup .startText{color:#a5efe3}
-@media(max-width:359px){.choices svg{width:16px;height:16px}#panel .choices button{gap:2px;font-size:12px}header button{padding:4px 6px}#say{font-size:13px}}
-@media(max-height:580px) and (orientation:landscape){
- main{display:grid;grid-template-columns:min(100dvh,50vw) 1fr;width:min(98vw,960px);align-items:center}
- canvas{grid-row:1/5;grid-column:1}header,#say,#panel,footer{grid-column:2}
-}
-#name{background:none;border:none;box-shadow:none;padding:0 2px;text-align:left;color:#ffda83;min-height:26px;width:100%;text-decoration:underline dotted;text-underline-offset:4px}
+
+#name{background:none;border:none;box-shadow:none;padding:0 2px;text-align:left;color:#ffda83;height:25px;width:100%;text-decoration:underline dotted;text-underline-offset:4px}
 #name:disabled{opacity:1;text-decoration:none}
 #badge{display:flex;align-items:center;gap:4px;padding:2px 6px;min-height:32px;color:#ffe7bb;font-size:12px}
 #badge svg,.rank svg{width:16px;height:16px}
-footer{gap:4px;flex-wrap:wrap}#panel .signals button{touch-action:manipulation;-webkit-touch-callout:none}
-footer span:last-child{white-space:nowrap}
+#panel .signals button{touch-action:manipulation;-webkit-touch-callout:none}
 #popup .cardBack{position:absolute;left:2%;top:2%;width:24%;font-size:clamp(11px,3.3vw,15px);background:#1e1c34;min-height:40px;color:#fff2d3;border:2px solid #fff2d3;margin:0;padding:2px}
 #popup:has(#certificate){width:min(100vw,48dvh,446px);min-width:min(100vw,290px);max-width:100vw;max-height:98dvh;border:0;border-radius:0;background:#23213e;padding:0}
 #certificate{aspect-ratio:720/1230;cursor:default;touch-action:pan-y;image-rendering:auto}
@@ -99,16 +116,11 @@ footer span:last-child{white-space:nowrap}
 #popup .entry{font-size:14px;text-align:left}
 #film{cursor:default;touch-action:auto;max-width:48dvh;margin:0 auto}
 #elapsed{width:100%;height:6px;accent-color:#81e4c8}
-#say.found{font-size:13px;color:#91e8d3}
 #panel .row .sniff{color:#ffda83;border-color:#dcad72}
-@media(max-width:375px){footer{font-size:11px;padding:2px 5px 5px}#badge{font-size:11px;padding:2px 4px}}
-button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none;min-height:74px}
+button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 #postcard,#take{display:block;max-height:40dvh;width:100%;aspect-ratio:auto;object-fit:contain;cursor:default;touch-action:pan-y}
 .labels label{font-size:13px;padding:8px 0}.labels input{width:auto;margin-right:6px}
-#topControls{display:contents}header #camera{order:1}header #topControls>button{order:2}header #masterAudio{order:3}
 #camera.recording{color:#fff;background:#a42a46}#movieStatus,#photoStatus{font-size:13px;color:#84e3ce}
-@media(max-width:410px){header{gap:3px;padding:5px 3px}header button[data-act]{min-width:39px;padding:4px 3px;font-size:13px}header #masterAudio{min-width:49px}header small{font-size:10px}}
-@media(max-width:345px){header button[data-act]{font-size:12px;min-width:36px;padding:3px 2px}header small{white-space:normal}}
 .checkMenu{display:flex;flex-direction:column;height:min(78dvh,670px);min-height:225px}
 .checkHeading,.checkChoice,.checkFoot,.checkFilter,#checkBar:not([hidden]){display:flex;gap:6px;align-items:center}
 .checkHeading h2{font-size:19px;margin:0;outline:none}
@@ -122,15 +134,42 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none;min
 .checkChoice button{flex:0 0 50px;font-size:13px;margin:3px 0;border-color:#625e7d;background:#2a2845;color:#bcd5e0}
 .checkChoice button.startCheck{flex:1;text-align:left;font-size:14px;color:#fff4d9;background:#373758;border-color:#8383a2;display:flex;align-items:center;gap:7px}
 .startCheck:before{content:"";border:6px solid transparent;border-left:9px solid #86e4c9;border-right:0}
-#checkBar:not([hidden]){background:#131327;gap:4px;padding:4px 5px}
-#checkBar button{font-size:13px;padding:4px 7px;min-height:41px;white-space:nowrap}
-#checkBar .checkName{flex:1;color:#ffdc90;background:none;box-shadow:none;border:none;text-align:left;white-space:normal;font-size:12px;padding:2px;line-height:1.25;text-decoration:underline dotted;text-underline-offset:3px}
-@media (orientation:portrait),(min-height:581px){
- main:has(#checkBar:not([hidden])){width:min(100vw,calc(100dvh - 356px),512px)}
+#checkBar:not([hidden]){height:var(--tools);min-width:0;background:#131327;gap:4px;padding:4px 5px}
+#checkBar button{font-size:13px;padding:3px 6px;min-height:0;height:100%;white-space:nowrap}
+#checkBar .checkName{flex:1;color:#ffdc90;background:none;box-shadow:none;border:none;text-align:left;white-space:normal;font-size:12px;padding:1px;line-height:1.25;text-decoration:underline dotted;text-underline-offset:3px;text-wrap:balance}
+@media(max-width:410px),(max-height:780px){
+ header{grid-template-columns:minmax(0,1fr) 46px 36px 48px 36px 51px;gap:3px;padding:5px 3px}
+ header button,#masterAudio{font-size:12px;padding:3px 1px}
+ #time{font-size:10px}
+ #say{font-size:13px}
+ #panel .choices button{gap:3px;font-size:13px}
+ .choices svg{width:17px;height:17px}
+ #panel .row button{font-size:13px}
+ #panel .row .sniff{font-size:12px}
+ footer{grid-template-columns:132px minmax(0,1fr) 60px;font-size:11px;padding-inline:4px}
+ footer>span:last-child bdi{display:block}
+ #badge{font-size:11px;padding:2px}
+ #checkBar button{font-size:12px;min-width:39px;padding-inline:4px}
+}
+@media(max-height:680px){
+ main{--head:51px;--line:18px;--key:41px;--gap:4px;--foot:38px}
+ main:has(#checkBar:not([hidden])){--tools:45px}
+ header{padding-block:4px}
+ footer{padding-block:2px}
 }
 @media(max-height:580px) and (orientation:landscape){
- #checkBar{grid-column:2}
- main:has(#checkBar:not([hidden])) #stage{grid-row:1/6}
+ main{
+  --field:min(var(--available),50vw,calc(min(98vw,960px) - 310px));
+  width:min(98vw,960px);display:grid;grid-template-columns:var(--field) minmax(0,1fr);
+  grid-template-rows:var(--head) var(--tools) var(--caption) var(--panel) var(--foot);
+  min-height:var(--field);align-content:center;
+ }
+ #stage{grid-area:1/1/6/2;align-self:center}
+ header{grid-area:1/2}
+ #checkBar{grid-area:2/2}
+ #say{grid-area:3/2}
+ #panel{grid-area:4/2}
+ footer{grid-area:5/2}
  .checkMenu{height:calc(90dvh - 44px)}
 }
 </style>
@@ -139,7 +178,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none;min
 <nav id="checkBar" hidden aria-label="イベント確認"></nav>
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常　v0.14.0</span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.14.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -3188,7 +3227,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.14.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.14.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -3456,7 +3495,8 @@ function hud(){
  badge.disabled=!!s.flow;
  $('name').disabled=!room||!!s.flow;
  $('name').textContent=(trial?'検証・':'')+s.name;
- $('time').textContent=s.day+'日目　'+[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(n=>String(n).padStart(2,'0')).join(' : ');
+ const time=s.day+'日目 '+[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(n=>String(n).padStart(2,'0')).join(':');
+ if($('time').textContent!==time)$('time').title=$('time').textContent=time;
  $('status').textContent=trial?(s.searchMusic&&s.scene==='room'?'捜索の検証・保存なし':'お試し中・保存なし'):problem||'ワンルーム';
  let msg=empty?'猫にも触れてみよう。':end?'器が空っぽになった。':({watch:'顔を上げた。',follow:'こっちへ歩いてくる。',call:'足元で鳴いている。',return:'器に向かっている。',solo:'ひとりで戻っていく。',pause:'器の前で、じっとしている。',eat:'カリカリ、カリカリ。'})[s.meal];
  if(room&&['toy','pet','hug','sniff'].includes(previousScene))dayReadyAt=performance.now()+420;
@@ -3467,7 +3507,7 @@ function hud(){
   else if(empty&&s.day>=2&&s.age<6)msg=s.day+'日目の朝。今日はどんな様子かな？';
   else if(empty&&s.day===1&&s.greeting<2.5)msg='あれ、どこへ行くのかな？';
   else if(empty)msg='床をタップで移動。猫にも触れてみよう。';
-  else if(s.meal==='eat'&&s.remaining>7)msg='カリカリ……。\n食べている間も歩いたり、向きを変えたりできます。';
+  else if(s.meal==='eat'&&s.remaining>7)msg='カリカリ……。\n食事中も歩いたり、向きを変えたりできます。';
   else if(end)msg=s.life.round?'……。':s.day===1?'「翌日へ」で、ひと晩過ごせます。':'「振り返る」から次の朝へ進めます。';
  }
  if(room&&s.life.phase!=='rest'){
@@ -3503,7 +3543,7 @@ function hud(){
  const announce=stamp?.up&&frame?.finished;
  const show=!s.match&&found&&found.t>.2&&found.t<2.78&&!s.flow&&!announce;
  $('say').className=show?'found':'';
- if(announce)msg='下僕のレベルがあがった！　「'+rank.title+'」'+(rank.filled?'\n次のカードに '+rank.filled+' 個、繰り越した。':'');
+ if(announce)msg='下僕のレベルがあがった！\n「'+rank.title+'」'+(rank.filled?'\n次のカードに '+rank.filled+' 個、繰り越した。':'');
  else if(room&&stamp&&!s.chore)msg=chores[stamp.kind][2]+'　肉球 ＋'+faceValue(s.diary,s.diary.jobs.length-1);
  else if(show)msg=(msg||'……')+'\nあるある図鑑　「'+endings[found.id]+'」';
  const message=s.flow?flowCaption(s.flow):performance.now()<until?banner:msg;
@@ -3522,6 +3562,7 @@ function hud(){
  let panelKey=[s.match?.speed,s.match&&(['intro','end','leave','ready'].includes(s.match.phase)?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
  if(taskLabel&&stage.getAttribute?.('aria-label')!==taskLabel)stage.setAttribute('aria-label',taskLabel);
  if(lastPanel===panelKey)return;lastPanel=panelKey;
+ $('panel').setAttribute('data-scene',s.scene);
  $('panel').innerHTML=room?roomActions():
  s.match?matchPanel(s.match):s.scene==='hug'?hugPanel():
  s.scene==='sniff'?sniffPanel():
@@ -3747,7 +3788,7 @@ function extraTrial(id){
 function momentCaption(msg){
  const m=s.life.phase,h=s.house;
  if(s.chore==='scoop')return h.bits?'固まった砂をタップ。残り '+[1,2,4].filter(i=>h.bits&i).length+' か所':'砂の上を横になぞって、平らにならそう。';
- if(s.chore==='vacuum')return '床をなぞって、砂の上にヘッドを通そう。　あと'+h.sand.length+'粒';
+ if(s.chore==='vacuum')return '床をなぞって、砂の上にヘッドを通そう。\nあと'+h.sand.length+'粒';
  if(m==='watchFeet')return settings.captions===false?'……。':'どこかで音がする。';
  return ({sitDown:'ちょっと、ひと休み。',onLap:s.name+'が ねている。',bellyUp:'おなかを見せて、ぐっすり。',
   toTray:'そわそわ……',digging:'ザッ、ザッ、ザッ。',dashOut:'下僕「さっき掃除したところ……」',
@@ -3981,7 +4022,7 @@ function matchPanel(a){
 }
 function matchCaption(a){
  if(a.phase==='ready')return 'ねこぱんち道場　３本先取\n手を開いて待つ。「！」で離すと、かわせる。';
- if(a.phase==='end')return a.cat===3?s.name+'の勝ち！　満足度 ＋１　下僕の幸福度 ＋１':'下僕の勝ち！　……そっぽを向かれた。';
+ if(a.phase==='end')return a.cat===3?s.name+'の勝ち！\n満足度 ＋１　下僕の幸福度 ＋１':'下僕の勝ち！　……そっぽを向かれた。';
  if(a.phase==='leave')return s.name+'は あきた。　勝敗なし';
  if(a.phase==='point')return a.early?'グーが早かった！':a.miss?'かわした！　……むすっ。':a.kind==='double'?'ぺしぺしっ！　これでも１本。':a.kind==='bite'?'かぷっ！':'ぺしっ！';
  return ({intro:a.t<matchBeat*6?'いざ、勝負。':'Fight!',invite:'長押しで手を出そう。',stalk:'じーっ。',warn:'じり、じり……',fake:'ぴくっ。',pounce:a.miss?'スカッ！':'！',hop:'ぴょんっ！'})[a.phase];
@@ -4318,7 +4359,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.14.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.14.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -4910,7 +4951,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.14.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.14.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  const filter=$('checkGroup'),query=$('checkQuery');
  filter.value=checkGroup;query.value=checkQuery;
@@ -4921,12 +4962,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.14.0#event='+c.id;
+ return location.origin+location.pathname+'?v=0.14.1#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.14.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.14.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -4962,7 +5003,7 @@ function setCheck(c){
  if(!c){bar.innerHTML='';syncCheckLink();return}
  syncCheckLink('#event='+c.id);
  bar.innerHTML=btn('info-'+c.id,c.name,'checkName')+btn('check-retry','もう一度','mint')+
-  (nextCheck()?btn('check-next','次へ'):'')+btn('checks','一覧')+btn('check-exit','終了');
+  (nextCheck()?btn('check-next','次へ'):'<button disabled>次へ</button>')+btn('checks','一覧')+btn('check-exit','終了');
 }
 function runCheck(c){
  let v;
@@ -5331,5 +5372,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.14.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.14.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
