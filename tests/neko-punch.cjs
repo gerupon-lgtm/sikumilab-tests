@@ -9,11 +9,22 @@ class Image{decode(){return Promise.resolve()}}
 const down=()=>events.pointerdown({preventDefault(){},clientX:181,clientY:630,isPrimary:true,pointerId:2}),up=()=>events.pointerup({pointerId:2});
 vm.runInNewContext(src+'\n'+action,{Image,navigator:{},events,document,window,localStorage,assert,down,up,requestAnimationFrame(){},console})
 }
-test(`down();up();down();for(let i=0;i<1200;i++)tick(1/60);assert.equal(scene,'end');assert.equal(R,3);assert.equal(L,0);assert.equal(stats.sat,1);assert.equal(stats.joy,1);up();`)
-test(`assert.equal(stats.sat,1);assert.equal(stats.joy,1);down();up();down();events.pointercancel({pointerId:2});assert.equal(held,false);assert.equal(scene,'invite');for(let c=0;c<3;c++){down();for(let i=0;i<350&&scene!=='pounce';i++)tick(1/60);up();for(let i=0;i<120;i++)tick(1/60)}assert.equal(L,3);assert.equal(R,0);assert.equal(stats.mood,3);assert.equal(stats.sat,1);assert.equal(stats.joy,1)`);
+test(`
+assert(sound);down();up();assert.equal(scene,'intro');draw();
+tick(5*beat);down();up();events.keydown({key:' ',preventDefault(){}});assert(!held);
+toggle();tick(4);assert.equal(elapsed,5*beat);toggle();
+tick(2*beat);draw();assert.equal(scene,'intro');down();tick(beat+.001);
+assert.equal(scene,'invite');assert(!held);up();assert.equal(R+L,0);
+scene='end';tap(111,555,1);assert.equal(scene,'intro');tick(introDuration);
+assert.equal(scene,'invite');home();tap(285,21,1);assert(!sound);
+down();tick(introDuration);assert.equal(scene,'invite');assert(!held);
+console.log('Intro blocks early touches, keyboard, pause and replay OK')`)
+test(`assert(!sound);tap(285,21,1);assert(sound)`)
+test(`down();up();tick(introDuration);down();for(let i=0;i<1200;i++)tick(1/60);assert.equal(scene,'end');assert.equal(R,3);assert.equal(L,0);assert.equal(stats.sat,1);assert.equal(stats.joy,1);up();`)
+test(`assert.equal(stats.sat,1);assert.equal(stats.joy,1);down();up();tick(introDuration);down();events.pointercancel({pointerId:2});assert.equal(held,false);assert.equal(scene,'invite');for(let c=0;c<3;c++){down();for(let i=0;i<350&&scene!=='pounce';i++)tick(1/60);up();for(let i=0;i<120;i++)tick(1/60)}assert.equal(L,3);assert.equal(R,0);assert.equal(stats.mood,3);assert.equal(stats.sat,1);assert.equal(stats.joy,1)`);
 test(`assert.equal(stats.mood,3);assert.equal(stats.joy,1);console.log('pointer hold, withdrawal, score, re-entry OK')`)
 
-test(`start();
+test(`start();tick(introDuration);
 for(const stage of ['stalk','warn','fake']){
  down();feint=true;for(let i=0;i<340&&scene!==stage;i++)tick(1/60);
  assert.equal(scene,stage);up();assert.equal(scene,'hop');down();up();
@@ -21,12 +32,12 @@ for(const stage of ['stalk','warn','fake']){
 }
 assert.equal(R,3);assert.equal(L,0);assert.equal(stats.joy,2);assert.equal(stats.sat,2)`);
 test(`for(level=0;level<3;level++){
- start();down();feint=true;
+ start();tick(introDuration);down();feint=true;
  while(scene!=='fake')tick(.03);while(scene!=='pounce')tick(.03);
  tick(deadline-.001);up();tick(.01);assert.equal(L,1);assert.equal(R,0);
- start();down();while(scene!=='pounce')tick(.03);tick(deadline);up();
+ start();tick(introDuration);down();while(scene!=='pounce')tick(.03);tick(deadline);up();
  assert.equal(R,1);assert.equal(L,0);
- start();down();while(scene!=='pounce')tick(.03);events.pointercancel({pointerId:2});
+ start();tick(introDuration);down();while(scene!=='pounce')tick(.03);events.pointercancel({pointerId:2});
  assert.equal(scene,'invite');assert.equal(R+L,0);
 }
 console.log('early close, feint, three launch windows, late release, cancel OK')`);
@@ -36,7 +47,7 @@ function untilScene(want,h=1/60){
  assert.equal(scene,want);
 }
 function dodge(h){
- start();down();untilScene('pounce',h);tick(.1);up();
+ start();tick(introDuration);down();untilScene('pounce',h);tick(.1);up();
  assert(miss);assert(!held);
 }
 for(level=0;level<3;level++){
@@ -66,14 +77,14 @@ for(const cancelHow of ['up','pointercancel','lostpointercapture','pause']){
   assert(!held);untilScene('invite');assert.equal(L,1);assert.equal(R,0);
  }
 }
-dodge(1/60);down();up();down();untilScene('stalk');up();assert.equal(scene,'hop');
+dodge(1/60);down();up();tick(introDuration);down();untilScene('stalk');up();assert.equal(scene,'hop');
 untilScene('invite');assert.equal(R,1);assert.equal(L,1);
 dodge(1/60);L=2;down();assert(!held);untilScene('point');down();assert(!held);
 untilScene('end');assert.equal(L,3);assert.equal(R,0);assert.equal(source,null);
-start();down();untilScene('point');up();down();untilScene('stalk');assert.equal(R,1);assert(held);
-start();down();up();assert.equal(scene,'hop');down();untilScene('stalk');assert(held);assert.equal(R,1);
+start();tick(introDuration);down();untilScene('point');up();down();untilScene('stalk');assert.equal(R,1);assert(held);
+start();tick(introDuration);down();up();assert.equal(scene,'hop');down();untilScene('stalk');assert(held);assert.equal(R,1);
 const key={key:' ',preventDefault(){}};
-start();events.keydown(key);untilScene('pounce');events.keyup(key);events.keydown(key);
+start();tick(introDuration);events.keydown(key);untilScene('pounce');events.keyup(key);events.keydown(key);
 untilScene('stalk');assert.equal(source,'space');assert.equal(L,1);
 console.log('45 re-press timings, cancel, pause, final point, hit, early close and Space OK')
 `);

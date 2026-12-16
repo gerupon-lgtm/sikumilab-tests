@@ -44,7 +44,13 @@ async function dojo(){
  await state("paused=false",'dojo');
  assert(scores[1][1]>5);
  await state("scene='end'",'');
- await state("scene='invite'",'dojo');assert.equal(scores[2][1],.2);
+ await state("start()",'dojo');assert.equal(scores[2][1],.2);
+ vm.runInContext("tick(.02)",env);
+ assert.equal(vm.runInContext('scene',env),'intro');
+ audio.currentTime=scores[2][0]+.045+60/156*7;
+ vm.runInContext('tick(.01)',env);assert.equal(vm.runInContext('scene',env),'intro');
+ audio.currentTime+=60/156+.002;
+ vm.runInContext('tick(.01)',env);assert.equal(vm.runInContext('scene',env),'invite');
  await state("sound=false",'');
  console.log('dojo start, pause, replay and mute OK');
 }
