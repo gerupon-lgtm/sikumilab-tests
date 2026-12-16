@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.14.1"><link rel="manifest" href="./manifest.webmanifest?v=0.14.1">
+<link rel="icon" href="./icon.svg?v=0.14.2"><link rel="manifest" href="./manifest.webmanifest?v=0.14.2">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -62,7 +62,7 @@ canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-a
 #panel>.row:has([data-act=dojo]):not(:has(.sniff))::after{content:""}
 footer{height:var(--foot);grid-template-columns:148px minmax(0,1fr) 114px;gap:4px;padding:3px 8px 5px;line-height:16px}
 footer>span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-#status{color:#84e3ce;text-align:center;text-wrap:balance;line-break:strict}
+#status{height:32px;display:grid;align-content:center;color:#84e3ce;text-align:center;text-wrap:balance;line-break:strict}
 #badge{height:100%;justify-content:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 dialog{width:min(94vw,412px);max-height:90dvh;background:#24223b;border:2px solid #e5b67a;border-radius:15px;color:#fff2d5;padding:18px;overscroll-behavior:contain;box-shadow:0 10px 80px #0006}
@@ -116,7 +116,7 @@ button:enabled:active{background:#49466c}
 #popup .entry{font-size:14px;text-align:left}
 #film{cursor:default;touch-action:auto;max-width:48dvh;margin:0 auto}
 #elapsed{width:100%;height:6px;accent-color:#81e4c8}
-#panel .row .sniff{color:#ffda83;border-color:#dcad72}
+#panel .row .sniff{padding-block:1px;font-size:14px;line-height:1.2;white-space:pre-line;color:#ffda83;border-color:#dcad72}
 button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 #postcard,#take{display:block;max-height:40dvh;width:100%;aspect-ratio:auto;object-fit:contain;cursor:default;touch-action:pan-y}
 .labels label{font-size:13px;padding:8px 0}.labels input{width:auto;margin-right:6px}
@@ -178,7 +178,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <nav id="checkBar" hidden aria-label="イベント確認"></nav>
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.14.1</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.14.2</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -3227,7 +3227,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.14.1　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.14.2　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -3569,7 +3569,7 @@ function hud(){
  s.scene==='food'?row(btn('leave','戻る'),btn('serve','器に出す','sun')):
  s.scene==='toy'?row(btn('leave','片づける')):
  s.touch.phase==='content'?row(btn('leave','そっと手を引く','mint')):
- row(btn('leave','部屋に戻る'),petLocked(s.touch)?'':btn('finger',s.finger?'指を引く':'指をさしだす','mint'))+(canHug?row(btn('hug','抱っこ'),btn('dojo','ねこぱんち'),canSniff?btn('sniff','猫吸い　あと '+rank.available+' 回','sniff'):''):'');
+ row(btn('leave','部屋に戻る'),petLocked(s.touch)?'':btn('finger',s.finger?'指を引く':'指をさしだす','mint'))+(canHug?row(btn('hug','抱っこ'),btn('dojo','ねこぱんち'),canSniff?btn('sniff','猫吸い\nあと '+rank.available+' 回','sniff'):''):'');
  if(!taskLabel)stage.setAttribute('aria-label',inLap(s)?'膝の上で寝ている。床をタップして立ち上がる':s.intro?'青い服があなたです。床をタップして移動':{match:'ねこぱんち道場。長押しで手を開き、離すと引っ込める',hug:'両手で抱き上げる',sniff:'猫の表情を見て、顔を寄せるか手を引く',room:'家の中。右上に扉、左に通販の箱。左上に器、右下に机とトイレ、左下にベッド、上に水。床を押して移動。猫は１回で遊ぶ、２回でなでる',food:'器をタップしてご飯を出す',pet:'猫をなでる',toy:'画面下の黄色い持ち手をドラッグして、棒の先の羽を動かす。捕まっても引っ張れる'}[s.scene]);
 }
 
@@ -4359,7 +4359,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.14.1',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.14.2',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -4951,7 +4951,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.14.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.14.2</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  const filter=$('checkGroup'),query=$('checkQuery');
  filter.value=checkGroup;query.value=checkQuery;
@@ -4962,12 +4962,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.14.1#event='+c.id;
+ return location.origin+location.pathname+'?v=0.14.2#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.14.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.14.2</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -5372,5 +5372,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.14.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.14.2',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
