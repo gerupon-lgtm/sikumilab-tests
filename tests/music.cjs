@@ -18,20 +18,20 @@ async function offline(app,n){
  for(const url of [...bgm,scope]){
   let result;
   listeners.fetch({request:{url,method:'GET',mode:url===scope?'navigate':'cors'},respondWith:p=>result=p});
-  const bytes=await result;assert(bytes.length>100000);
+  const bytes=await result;assert(bytes.length>(/fight|win|lose/.test(url)?12000:100000));
   if(url!==scope)assert.equal(bytes.toString('ascii',0,3),'ID3');
  }
  console.log(app,version,'cache and offline routes OK');
 }
 async function dojo(){
  const scores=[],src=fs.readFileSync('neko-punch/index.html','utf8').split('<script>')[1].split('</script>')[0];
- const audio={currentTime:1,decodeAudioData:async()=>({duration:50}),createBufferSource(){
-  return {start(t,at){scores.push([t,at])},stop(){},connect(){}}
+ const heard=[],stopped=[];const audio={currentTime:1,decodeAudioData:async id=>({id,duration:50}),createBufferSource(){
+  return {start(t,at){if(at===undefined)heard.push(this.buffer.id);else scores.push([t,at])},stop(){stopped.push(this.buffer.id)},connect(){}}
  },createGain:()=>({gain:{setValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){}},connect(){}})};
  const cv={getContext:()=>({scale(){}}),addEventListener(){}};
  const env=vm.createContext({localStorage:{getItem(){}},document:{getElementById:()=>cv,addEventListener(){}},
  window:{addEventListener(){}},Image:class{decode(){}},navigator:{},requestAnimationFrame(){},fake:audio,
- fetch:async u=>{assert(u.includes('music/dojo.mp3?v='));return {ok:true,arrayBuffer:async()=>new ArrayBuffer(1)}}});
+ fetch:async u=>{assert(u.includes('.mp3?v='));return {ok:true,arrayBuffer:async()=>u.split('/').pop().split('.')[0]}}});
  vm.runInContext(src,env);
  async function state(code,track){
   vm.runInContext(code+';syncDojoMusic()',env);
@@ -47,11 +47,21 @@ async function dojo(){
  await state("start()",'dojo');assert.equal(scores[2][1],.2);
  vm.runInContext("tick(.02)",env);
  assert.equal(vm.runInContext('scene',env),'intro');
- audio.currentTime=scores[2][0]+.045+60/156*7;
+ audio.currentTime=scores[2][0]+.045+60/156*6+.001;
  vm.runInContext('tick(.01)',env);assert.equal(vm.runInContext('scene',env),'intro');
- audio.currentTime+=60/156+.002;
+ await state('tick(.01)','dojo');assert.deepEqual(heard,['fight']);
+ audio.currentTime+=120/156+.002;
  vm.runInContext('tick(.01)',env);assert.equal(vm.runInContext('scene',env),'invite');
- await state("sound=false",'');
+ await state("tick(.03)",'dojo');assert.deepEqual(heard,['fight']);
+ for(const result of ['win','lose']){
+  await state("L="+(result==='win'?3:0)+";R=3-L;change('point');tick(1.5)",'');
+  assert.equal(heard.at(-1),result);
+  await state("start()",'dojo');assert.equal(stopped.at(-1),result);
+ }
+ await state("L=3;R=0;change('point');tick(1.5);home()",'');
+ assert.deepEqual(heard,['fight','win','lose']);
+ await state("sound=false;start();tick(6*beat);L=3;change('point');tick(1.5)",'');
+ assert.deepEqual(heard,['fight','win','lose']);
  console.log('dojo start, pause, replay and mute OK');
 }
-(async()=>{await offline('cat-days',4);await offline('neko-punch',1);await dojo()})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{await offline('cat-days',4);await offline('neko-punch',4);await dojo()})().catch(e=>{console.error(e);process.exitCode=1});

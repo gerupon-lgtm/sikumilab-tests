@@ -88,6 +88,10 @@ start();tick(introDuration);events.keydown(key);untilScene('pounce');events.keyu
 untilScene('stalk');assert.equal(source,'space');assert.equal(L,1);
 console.log('45 re-press timings, cancel, pause, final point, hit, early close and Space OK')
 `);
+test(`for(const won of [true,false]){
+ L=won?3:0;R=3-L;change('end');
+ for(const t of [.1,.8,1,1.3,1.9,3.5,6]){elapsed=t;draw()}
+}`)
 const version=src.match(/const version='([^']+)'/)[1];
 for (const f of ['index.html','neko-punch/index.html','neko-punch/manifest.webmanifest','neko-punch/sw.js','neko-punch/README.md']) {
  const data=fs.readFileSync(f,'utf8');

@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 最初の２日間</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.9.2"><link rel="manifest" href="./manifest.webmanifest?v=0.9.2">
+<link rel="icon" href="./icon.svg?v=0.10.0"><link rel="manifest" href="./manifest.webmanifest?v=0.10.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color:#fff4d9;background:#131222;font:600 15px/1.55 system-ui,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -67,7 +67,7 @@ header button{padding:5px 8px}
 <header id="top"><div><b id="name"></b><small id="time"></small></div><button data-act="book">手帳</button><button data-act="help">遊び方</button><button data-act="menu">設定</button></header>
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><span id="status"></span><span>下僕の日常　v0.9.2</span></footer>
+<footer><span id="status"></span><span>下僕の日常　v0.10.0</span></footer>
 </main>
 <dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -256,7 +256,17 @@ function roomLife(){
   wand:{...rack},goal:{...bowl},cooldown:0};
 }
 const activities=['rest','notice','window','chatter','watchSky','fetch','carry','offer',
- 'swat','pounce','zoom','dash','stare','rub','settle','wash','returnBowl','hop','flee','lookBack','approachKnee','stand','peek'];
+ 'swat','pounce','zoom','dash','stare','rub','settle','wash','returnBowl','hop','flee','lookBack','approachKnee','stand','peek',
+ 'toStroke','toNuzzle','toNip','softStroke','headRub','roomNip','droop','seekOwner','protest','ankle'];
+const touchRoutes={toStroke:'softStroke',toNuzzle:'headRub',toNip:'roomNip'};
+const touchNotes={softStroke:'喉は鳴らさず、なでる手に目を細めた。',headRub:'手のひらに、おでこをすりつけてきた。',roomNip:'なでようとした手に、かぷっ。'};
+function atSide(p,right,gap=43){
+ return {x:p.x+(right?-gap:gap),y:p.y+6};
+}
+function sideFor(p,c){return p.x<76?false:p.x>284?true:p.x>c.x}
+function offended(s){
+ Object.assign(s.contact,{tone:'cross',until:s.catTime+12,onset:0,rewarded:false});
+}
 function roomPhase(l,phase){l.phase=phase;l.time=0}
 function restCat(s,seconds){
  const l=s.life;
@@ -310,10 +320,15 @@ function tapCat(s,roll=Math.random()){
   roomPhase(l,'peek');return;
  }
  const near=dist(c,p)<95;
- if(roll<(near ? .54 : .25)){
+ // Quiet attention, a forehead push or a nip. Keep knees, jumps and retreats.
+ if(roll< (near ? .17 : .12)){
   l.right=p.x<62?false:p.x>298?true:l.right;
   roomPhase(l,'approachKnee');
- }else if(roll<.78){
+ }else if(roll<.65){
+  l.right=sideFor(p,c);
+  const nipAt=s.nature==='sensitive' ? .49 : .56;
+  roomPhase(l,roll<.36?'toStroke':roll<nipAt?'toNuzzle':'toNip');
+ }else if(roll<.81){
   roomPhase(l,'hop');
  }else{
   // Prefer moving away from the player. At the wall, turn onto the rug.
@@ -321,16 +336,29 @@ function tapCat(s,roll=Math.random()){
   l.goal={x:clamp(c.x+dir*131,45,315),y:c.y<215?266:162};
   if(Math.abs(l.goal.x-c.x)<48)l.goal.x=c.x<180?212:148;
   // Going straight into a close-up after retreating keeps the same reaction.
-  Object.assign(s.contact,{tone:'cross',until:s.catTime+12,onset:0,rewarded:false});
+  offended(s);
   l.right=l.goal.x>c.x;roomPhase(l,'flee');
  }
 }
 function tickTap(s,dt){
  const l=s.life,c=s.cat,p=s.p,m=l.phase;
- if(!['hop','flee','lookBack','approachKnee','stand','peek'].includes(m))return false;
+ if(!touchRoutes[m]&&!touchNotes[m]&&!['hop','flee','lookBack','approachKnee','stand','peek'].includes(m))return false;
  l.time+=dt;
  const t=l.time;
- if(m==='peek'){
+ if(touchRoutes[m]){
+  if(p.x<76||p.x>284)l.right=sideFor(p,c);
+  if(walk(c,atSide(p,l.right),149,dt))roomPhase(l,touchRoutes[m]);
+  else if(t>3.2)restCat(s,2);
+ }else if(touchNotes[m]){
+  if(dist(c,atSide(p,l.right))>9){restCat(s,2);return true}
+  if(t>.32&&t-dt<=.32){
+   note(s,touchNotes[m]);
+   if(m==='roomNip')offended(s);
+   if(m==='softStroke')Object.assign(s.contact,{tone:'quiet',until:s.catTime+10,onset:0,rewarded:false});
+   if(m==='headRub')Object.assign(s.contact,{tone:'open',until:s.catTime+10,onset:136,rewarded:false});
+  }
+  if(t>(m==='roomNip'?1.25:2.15))restCat(s,3);
+ }else if(m==='peek'){
   if(t>.92)restCat(s,3);
  }else if(m==='hop'){
   if(t>.18)note(s,'その場でぴょんと跳ねた。');
@@ -396,7 +424,26 @@ function living(s,dt){
   if(t>.4)note(s,'窓の鳥を見て、カカカッと口を動かした。');
   if(t>3.5)next('watchSky');
  }else if(m==='watchSky'){
-  if(t>1.95)finish();
+  if(t>2.65)next('droop');
+ }else if(m==='droop'){
+  if(t>.48)note(s,'鳥が飛び去った窓に向かって、もう少しだけカカカッ。うなだれた。');
+  if(t>2.15){l.right=sideFor(s.p,c);next('seekOwner')}
+ }else if(m==='seekOwner'){
+  // Approach at a walk. A moving player may get away from the ambush.
+  const right=sideFor(s.p,c);
+  if(go(atSide(s.p,right,38),109)){
+   l.right=right;
+   next(s.birdEnding||(Math.random()<.32?'ankle':'protest'));
+  }else if(t>4.3)finish();
+ }else if(m==='protest'||m==='ankle'){
+  const nip=m==='ankle';
+  if(dist(c,atSide(s.p,l.right,38))>10){finish();return true}
+  const impact=nip ? .32 : .44;
+  if(t>impact&&t-dt<=impact){
+   note(s,nip?'鳥がいなくなったら、なぜか足をかじられた。':'窓とこっちを交互に見て、長々と鳴いた。');
+   if(nip)offended(s);
+  }
+  if(t>(nip?1.55:3.1))finish();
  }else if(m==='fetch'){
   const sign=l.wand.x>180?-1:1;
   if(go({x:l.wand.x+sign*23,y:l.wand.y+13},108)){
@@ -762,7 +809,7 @@ function valid(s){
  if(c!==undefined&&!(c&&choice(s.nature,'','patient','sensitive','playful')&&
   choice(c.phase,'idle','stroke','refuse','ask','calm','nip','bite','grab','handKick','free')&&
   choice(c.mood,'',...petCases)&&num(c.timer)&&num(c.travel)&&num(c.requests)&&num(c.limit)))return false;
- return !!(s?.schema===1&&validFlow(s)&&(s.intro===undefined||s.intro===false||
+ return !!(s?.schema===1&&(s.birdEnding===undefined||choice(s.birdEnding,'ankle','protest'))&&validFlow(s)&&(s.intro===undefined||s.intro===false||
   s.intro===true&&s.day===1&&s.meal==='empty'&&s.scene==='room'&&s.target===null)&&
   (s.greeting===undefined||num(s.greeting,20))&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=16&&
   choice(s.day,1,2)&&choice(s.prior,'','alone',...outcomes)&&choice(s.outcome,'','alone',...outcomes)&&
@@ -922,10 +969,25 @@ function standAtKnee(s){
  g.restore();
  if(u>.5&&u<1.37)bubble('ちょいっ',c.x,c.y-77);
 }
+function chatting(m,t){
+ return m==='chatter'?t%1.5<.85:t<.84||t>=1.16&&t<1.57||t>=2&&t<2.17;
+}
+function roomHand(s){
+ const {life:l,cat:c,p}=s,t=l.time,bite=l.phase==='roomNip',rub=l.phase==='headRub';
+ const reach=smooth(t,0,.27)*(1-smooth(t,bite?.49:1.72,bite?.79:2.1));
+ const stroke=rub||bite?0:Math.sin(t*6.4)*6;
+ const x=(l.right?-1:1)*(12+reach*(15+stroke));
+ const y=-21-reach*(bite? -8:rub?10:17);
+ g.save();g.translate(Math.round(p.x),Math.round(p.y));
+ limb(Math.sign(x)*7,-27,x*.68,y+3,5,shirt.blue);
+ limb(x*.68,y+3,x,y,4,'#ffbf84');oval(x,y,6,3,'#ffcf92');
+ r(x-3,y-1,6,1,'#fff1c9');
+ g.restore();
+}
 function drawLivingCat(s){
  const l=s.life,phase=l.phase,c=s.cat,t=s.catTime,u=l.time;
  if(phase==='stand')return standAtKnee(s);
- const moving=['approachKnee','flee','window','zoom','dash','carry','fetch','rub','pounce','returnBowl'].includes(phase);
+ const moving=touchRoutes[phase]||['seekOwner','approachKnee','flee','window','zoom','dash','carry','fetch','rub','pounce','returnBowl'].includes(phase);
  const d=l.right?1:-1;
  let frame=moving?8+Math.floor(t*11)%4:Math.floor(t*3)%8;
  let up=moving?Math.sin(t*21)*1.5:0;
@@ -938,11 +1000,34 @@ function drawLivingCat(s){
  if(phase==='flee')label='サッ';
  if(phase==='peek'){frame=0;up=-2;label='ん？'}
  if(phase==='notice')label='ピッ';
- if(phase==='chatter'){
-  frame=Math.floor(t*12)%2?16:0;up=frame===16?0:-2;
-  if(u%1.55<.92)label='カカカッ';
+ let offset=0,angle=.29;
+ if(phase==='chatter'||phase==='watchSky'){
+  const active=chatting(phase,u);
+  frame=active&&Math.floor(u*12)%2===0?16:0;up=frame===16?0:-2;
+  if(active)label=phase==='chatter'?'カカカッ':u<1?'カカッ…':u<2?'カッ…':'カ…';
+  if(phase==='watchSky')angle-=.27*u/2.65;
  }
- if(phase==='watchSky'||phase==='stare'){
+ if(phase==='softStroke'||phase==='headRub'){
+  const lean=smooth(u,.1,.43)*(1-smooth(u,1.7,2.13));
+  frame=lean>.38?5:1;
+  if(phase==='headRub'){offset=d*lean*(4-3*Math.cos(u*7));up=-lean*(2+2*Math.sin(u*7))}
+  if(u>.42&&u<1.44)label=phase==='headRub'?'すりっ':'……♪';
+ }
+ if(phase==='roomNip'||phase==='ankle'){
+  const snap=smooth(u,.19,.32)*(1-smooth(u,.51,.77));
+  offset=d*snap*(phase==='ankle'?13:6);up=-3*Math.sin(snap*Math.PI);
+  frame=snap>.7?20:17;
+  if(u>.31&&u<.99)label=phase==='ankle'?'ガブッ！':'かぷっ';
+ }
+ if(phase==='droop'){
+  frame=u<.34?17:u<.58?19:20;
+  if(u>.6)label='しょぼん…';
+ }
+ if(phase==='protest'){
+  frame=u%1.5<.44?16:0;angle=.3;
+  if(u%1.5<.85)label=u<1?'にゃあぁ…！':'にゃーっ！';
+ }
+ if(phase==='stare'){
   frame=u<.19?17:u>3.45?5:0;up=-2;
   if(phase==='stare'&&u<1)label='ピタッ';
  }
@@ -959,15 +1044,24 @@ function drawLivingCat(s){
   g.save();g.translate(c.x,c.y);g.scale(.6,.6);wash(0,0,u,l.right);g.restore();
  }else{
   shadow(c.x,c.y,phase==='hop'?27+up*.32:27,5);
-  const tilt=phase==='stare'||phase==='chatter'||phase==='watchSky';
+  const lookingBack=phase==='protest'&&u>.87&&u<1.48;
+  const tilt=phase==='stare'||phase==='chatter'||phase==='watchSky'||phase==='protest';
+  const facing=lookingBack?c.x<165:l.right;
   if(tilt){
    // Lift the muzzle while leaving all four paws on the floor.
-   g.save();g.translate(Math.round(c.x),Math.round(c.y+up));g.scale(-d*.54,.54);
+   g.save();g.translate(Math.round(c.x),Math.round(c.y+up));g.scale(facing?-.54:.54,.54);
    g.beginPath();g.rect(-14,-115,92,131);g.rect(-80,-25,68,42);g.clip();
    cat(0,0,frame,1);g.restore();
-   g.save();g.translate(c.x,c.y+up);g.scale(-d*.54,.54);
-   face(-26,-49,frame===5,.29,phase==='chatter'&&frame===16?1:0);g.restore();
-  }else cat(c.x,c.y+up,frame,.54,l.right);
+   g.save();g.translate(c.x,c.y+up);g.scale(facing?-.54:.54,.54);
+   face(-26,-49,frame===5,angle,frame===16?(phase==='protest'?3:1):0);g.restore();
+  }else cat(c.x+offset,c.y+up,frame,.54,l.right);
+  if(phase==='droop'&&u>.48){
+   for(let i=0;i<3;i++)r(c.x+d*15+i*4-6,c.y-47+Math.floor(u*8)%4,2,7-i,'#44659d');
+  }
+  if((phase==='ankle'||phase==='roomNip')&&u>.31&&u<.58){
+   const x=c.x+offset+d*15,y=c.y-18;
+   for(let i=-1;i<=1;i++)r(x+d*(10-4*Math.abs(i)),y+i*10,4,5,gold);
+  }
  }
  if(phase==='carry')littleWand(carriedWand(s),d,.42+Math.sin(t*13)*.1);
  if(label)bubble(label,phase==='chatter'?83:c.x,c.y-73+Math.min(up,0));
@@ -985,6 +1079,7 @@ function drawRoom(s){
  if(l.phase!=='rest'){
   drawLivingCat(s);
   if(p.y>=c.y)human(s);
+  if(touchNotes[l.phase])roomHand(s);
   if(l.phase==='offer')drawFloorWand(s);
   return;
  }
@@ -1273,9 +1368,35 @@ function drawContact(s){
   bubble('ゴロゴロ',190,115);
  }
 }
+// The lens reads the finished room frame. It never receives pointer events.
+function lensPosition(pt,c){
+ const right=pt.x<180,above=pt.y>148;
+ const candidates=[];
+ for(const sign of [right?1:-1,right?-1:1])
+  for(const dy of [above?-1:1,above?1:-1]){
+   const q={x:clamp(pt.x+sign*106,67,293),y:clamp(pt.y+dy*108,67,293)};
+   if(dist(q,pt)>111)candidates.push(q);
+  }
+ return candidates.find(q=>dist(q,c)>105)||candidates[0];
+}
+function drawLens(s){
+ if(!lens||s!==lens.state||s.flow||s.action)return;
+ const center={x:s.cat.x,y:s.cat.y-22};
+ if(!lens.pos||dist(lens.pos,center)<97)lens.pos=lensPosition(lens,center);
+ const {x,y}=lens.pos;
+ const lift=s.life.phase==='hop'?hopHeight(s.life.time):s.life.phase==='stand'?9:0;
+ const sx=clamp(Math.round(s.cat.x-32),0,296),sy=clamp(Math.round(s.cat.y-54-lift),0,296);
+ g.save();g.globalAlpha=clamp((lens.until-s.catTime)/.25,0,1);
+ g.beginPath();g.arc(x,y,64,0,Math.PI*2);g.clip();
+ g.drawImage(stage,sx,sy,64,64,x-64,y-64,128,128);
+ for(const [radius,color,width] of [[62,ink,4],[59,cream,3]]){
+  g.beginPath();g.arc(x,y,radius,0,Math.PI*2);g.lineWidth=width;g.strokeStyle=color;g.stroke();
+ }
+ g.restore();
+}
 function draw(s){
  g.imageSmoothingEnabled=false;
- if(s.scene==='room')drawRoom(s);
+ if(s.scene==='room'){drawRoom(s);drawLens(s)}
  else{
   g.drawImage(home,0,0,360,360);
   if(s.scene==='toy')drawToy(s);
@@ -1384,7 +1505,7 @@ const $=id=>document.getElementById(id),stage=$('stage'),g=stage.getContext('2d'
 const key='sikumilab.cat-days.run.1',config=key+'.options',backup=key+'.previous';
 let s=fresh(),trial=null,normal=null,started=false,problem='',blocked=false,settings={sound:true,vibe:true,audioDefault:1};
 let last=0,savedAt=0,banner='',until=0,press=null,audio=null,menu='',lastPanel='',lastEvent='',keys=new Set();
-let pendingTap=null,previousScene='',dayReadyAt=0;
+let pendingTap=null,lens=null,tapSeries=null,previousScene='',dayReadyAt=0;
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const btn=(id,label,style='')=>'<button data-act="'+id+'" class="'+style+'">'+label+'</button>';
 const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
@@ -1397,7 +1518,7 @@ function stopBuzz(){
 function display(k,html){
  music.stop();
  if(!popup.open&&k!=='title')stopBuzz();
- menu=k;keys.clear();pendingTap=null;press=null;popup.innerHTML=html;
+ menu=k;keys.clear();lens=tapSeries=null;pendingTap=null;press=null;popup.innerHTML=html;
  if(k==='title')popup.querySelector?.('button')?.setAttribute('autofocus','');
  if(!popup.open)popup.showModal();
  popup.scrollTop=0;last=0;
@@ -1471,7 +1592,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.9.2　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.10.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -1534,6 +1655,7 @@ function lab(){
  (trial?row(btn('retry','同じ条件で再試行','sun'),btn('exit','検証を終了','mint')):'')+
  '<h3>１日目から　距離と視線</h3>'+row(pick('range',{near:'近くにいて',either:'どちらでも',far:'離れて'}),pick('gaze',{either:'どちらでも',look:'見ていて',avert:'見ないで'}))+btn('try','この条件で始める','mint')+
  '<h3>２日目から　昨日の食事</h3>'+row(btn('early','先に戻った'),btn('called','呼ばれて戻った'))+row(btn('stayed','そばにいた'),btn('selfReturn','猫だけ戻った'))+
+ '<h3>部屋でのしぐさ</h3>'+btn('roomTouch','猫に触ってみる')+row(btn('protest','鳥のあと・抗議'),btn('ankle','鳥のあと・がぶっ'))+
  '<h3>捜索の音楽</h3>'+btn('searchMusic','捜索BGMで部屋を歩く')+(!settings.sound||settings.bgm===false?'<small>設定で音全体とBGMを入れてください。</small>':'')+
  '<h3>猫じゃらし</h3>'+row(btn('awake','遊びたい'),btn('sleepy','眠たい'))+
  '<h3>なでる</h3>'+row(btn('more','ずっとなでて'),btn('nip','甘噛み'))+
@@ -1616,6 +1738,16 @@ function activate(id){
  case 'reload':location.reload();return;
  case 'replace':return replace();
  case 'try':return startTrial(fresh(s.name,'',$('range').value,$('gaze').value));
+ case 'roomTouch':case 'protest':case 'ankle':{
+  const state=fresh(s.name);state.p={x:211,y:232};state.cat={x:168,y:238};
+  state.meal='done';state.remaining=0;state.outcome='stayed';
+  state.life.pause=12;
+  if(id!=='roomTouch'){
+   state.birdEnding=id;state.life.previous='notice';state.life.round=1;
+   state.life.birdIn=laterBird();roomPhase(state.life,'notice');
+  }
+  return startTrial(state);
+ }
  case 'searchMusic':{const state=fresh(s.name);state.searchMusic=true;return startTrial(state)}
  case 'awake':case 'sleepy':{
   const state=fresh(s.name,'','near','either',id==='sleepy');state.scene='toy';return startTrial(state)}
@@ -1670,7 +1802,7 @@ function hud(){
  $('name').textContent=(trial?'検証・':'')+s.name;
  $('time').textContent=s.day+'日目　'+[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(n=>String(n).padStart(2,'0')).join(' : ');
  $('status').textContent=trial?(s.searchMusic&&s.scene==='room'?'捜索の検証・保存なし':'お試し中・保存なし'):problem||'ワンルーム';
- let msg=empty?'猫を１回タップで遊ぶ。２回でなでる。':end?'器が空っぽになった。':({watch:'顔を上げた。',follow:'こっちへ歩いてくる。',call:'足元で鳴いている。',return:'器に向かっている。',solo:'ひとりで戻っていく。',pause:'器の前で、じっとしている。',eat:'カリカリ、カリカリ。'})[s.meal];
+ let msg=empty?'猫にも触れてみよう。':end?'器が空っぽになった。':({watch:'顔を上げた。',follow:'こっちへ歩いてくる。',call:'足元で鳴いている。',return:'器に向かっている。',solo:'ひとりで戻っていく。',pause:'器の前で、じっとしている。',eat:'カリカリ、カリカリ。'})[s.meal];
  if(room&&['toy','pet'].includes(previousScene))dayReadyAt=performance.now()+420;
  previousScene=s.scene;
  if(room){
@@ -1678,13 +1810,15 @@ function hud(){
   else if(s.target)msg='てくてく……';
   else if(empty&&s.day===2&&s.age<6)msg='２日目の朝。今日はどんな様子かな？';
   else if(empty&&s.day===1&&s.greeting<2.5)msg='あれ、どこへ行くのかな？';
-  else if(empty)msg='床で移動。猫を１回タップで遊ぶ。２回でなでる。';
+  else if(empty)msg='床をタップで移動。猫にも触れてみよう。';
   else if(s.meal==='eat'&&s.remaining>7)msg='カリカリ……。\n食べている間も歩いたり、向きを変えたりできます。';
   else if(end)msg=s.life.round?'……。':s.day===1?'「翌日へ」で、ひと晩過ごせます。':'どんな２日間だった？　「振り返る」でひと休み。';
  }
  if(room&&s.life.phase!=='rest'){
   const l=s.life;
-  msg=({hop:'ぴょんっ。',approachKnee:'トトトッ。',stand:'ちょい、ちょい。',flee:'サッ……。',lookBack:'……。',peek:'ん？',notice:'……！',window:'タタタッ',chatter:'カカカッ、カカッ。',watchSky:'……。',
+  msg=({hop:'ぴょんっ。',approachKnee:'トトトッ。',stand:'ちょい、ちょい。',flee:'サッ……。',lookBack:'……。',peek:'ん？',notice:'……！',window:'タタタッ',chatter:'カカカッ、カカッ。',watchSky:l.time<1.4?'カカッ……':'カ……。',droop:'……行っちゃった。',seekOwner:'とぼ、とぼ……',
+   protest:l.time<1.35?'にゃああぁ……！':'下僕「えっ、私に言われても……」',ankle:l.time<.32?'……':'下僕「なんで私！？」',
+   toStroke:'とことこ。',toNuzzle:'とことこ。',toNip:'とことこ。',softStroke:'そっと、なでなで。',headRub:'ぐいっ、すりすり。',roomNip:l.time<.32?'……':'かぷっ！',
    fetch:'とことこ。',carry:'……んにゃ。',offer:'ころん。',swat:'ていっ。',pounce:'たっ！',
    zoom:'ダダダッ！',dash:'ダダダダッ！',stare:'……。',rub:'とことこ。',settle:'すりっ。',wash:'ぺろ、ぺろ。',returnBowl:'とことこ。'})[l.phase];
  }
@@ -1701,6 +1835,8 @@ function hud(){
   stroke:isPurring(s)?'ゴロゴロゴロ……':'目を細めた。',refuse:'すっ……。',ask:'ぐいっ。',calm:'……ふぅ。',nip:'かぷっ。',bite:'ガブッ！',
   grab:'がしっ！',handKick:'ケリケリケリッ！',free:s.touch.mood==='nip'?'……。':'下僕「？？？」'
  })[s.touch.phase]||'頭や背中を指でそっと なでてみよう。';
+ if(room&&tapSeries?.state===s&&s.catTime>=tapSeries.hint&&s.catTime<tapSeries.hint+2.6)
+  msg='……ダブルタップしてみる？';
  const message=s.flow?flowCaption(s.flow):performance.now()<until?banner:msg;
  const mode=s.flow?.kind||'';
  const night=mode==='dusk'||mode==='dawn';
@@ -1813,7 +1949,7 @@ function makePlayer(lengths,version,embedded){
  return {play,stop,get track(){return current?.id||''}};
 }
 
-const music=makePlayer({room:2257920,search:2321053,pet:2565818,toy:2565816},'0.9.2',null);
+const music=makePlayer({room:2257920,search:2321053,pet:2565818,toy:2565816},'0.10.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -2100,6 +2236,12 @@ function tapDeadline(now){
  if(!pendingTap||now<pendingTap.until)return;
  const same=pendingTap.state===s;pendingTap=null;
  if(same&&!s.flow&&s.scene==='room'&&!popup.open&&!document.hidden){
+  if(!s.action&&['empty','done'].includes(s.meal)){
+   if(tapSeries?.state!==s||s.catTime-tapSeries.last>8)
+    tapSeries={state:s,last:s.catTime,count:0,hint:Infinity};
+   tapSeries.last=s.catTime;
+   if(++tapSeries.count===4)tapSeries.hint=s.catTime+1.6;
+  }
   tapCat(s);save();
  }
 }
@@ -2152,7 +2294,8 @@ stage.onpointerdown=e=>{
  const repeat=again&&dist(press,pendingTap)<28;
  pendingTap=null;
  if(s.scene==='room'&&(repeat||catHit(press))){
-  press.catTap=true;press.twice=!!again;return;
+  press.catTap=true;press.twice=!!again;
+  lens={state:s,x:press.x,y:press.y,until:Infinity};return;
  }
  interact(press,true)
 };
@@ -2161,18 +2304,20 @@ stage.onpointermove=e=>{
  let pt=coord(e);
  if(press.catTap){
   if(dist(pt,press)<11)return;
-  press.catTap=false;press.dragged=true;
+  lens=null;press.catTap=false;press.dragged=true;
  }
  if(press.dragged||dist(pt,press)>4)interact(pt,false)
 };
 stage.onpointerup=e=>{
  if(press?.id!==e.pointerId)return;
  const end=press;press=null;
+ if(end.catTap)lens=null;
  if(!end.catTap||(e.clientX!=null&&dist(end,coord(e))>11)||s.scene!=='room'||s.flow||popup.open)return;
- if(end.twice){activate('pet');return}
+ if(end.twice){tapSeries=null;activate('pet');return}
+ lens={state:s,x:end.x,y:end.y,until:s.catTime+1.55};
  pendingTap={state:s,x:end.x,y:end.y,until:(e.timeStamp??last)+doubleTapMs};
 };
-stage.onlostpointercapture=stage.onpointercancel=e=>{if(press?.id===e.pointerId)press=null};
+stage.onlostpointercapture=stage.onpointercancel=e=>{if(press?.id===e.pointerId){press=null;lens=null}};
 stage.oncontextmenu=e=>e.preventDefault();
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b||b.disabled||b.isConnected===false)return;
@@ -2185,7 +2330,7 @@ document.addEventListener('keydown',e=>{
  if(e.key.startsWith('Arrow')){pendingTap=null;e.preventDefault();keys.add(e.key)}
 });
 document.addEventListener('keyup',e=>keys.delete(e.key));
-window.addEventListener('blur',()=>{keys.clear();pendingTap=null;press=null;stopBuzz()});
+window.addEventListener('blur',()=>{keys.clear();pendingTap=null;press=null;lens=null;stopBuzz()});
 popup.oncancel=e=>{e.preventDefault();if(menu!=='title')activate('back')};
 $('file').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -2198,6 +2343,34 @@ function pause(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('pagehide',pause);
+// Play only the current syllable, so closing the room cannot queue a whole call.
+let roomCue='';
+function roomSounds(s){
+ const {phase:m,time:t}=s.life;
+ const chatter=m==='chatter'||m==='watchSky';
+ const hit=m==='roomNip'||m==='ankle';
+ const k=chatter?Math.floor(t*6):hit?(t>=.32?1:0):m==='protest'?Math.floor(t*2):0;
+ const id=m+k;
+ if(roomCue===id)return;
+ roomCue=id;
+ if(hit&&k&&t<.5){
+  sound(m==='ankle'?154:267);
+  if(settings.vibe)navigator.vibrate?.(m==='ankle'?45:17);
+  return;
+ }
+ const call=m==='protest'&&(k===0||k===3);
+ if(!effectsEnabled()||!audio||(!call&&(!chatter||!chatting(m,t))))return;
+ try{
+  const a=audio.currentTime,o=audio.createOscillator(),v=audio.createGain();
+  const len=call ? .46 : .046,base=call?(k?570:710):m==='chatter'?860:690-k*18;
+  o.type='triangle';o.frequency.setValueAtTime(base,a);
+  o.frequency.linearRampToValueAtTime(base*1.18,a+.22*len);
+  o.frequency.linearRampToValueAtTime(base*.63,a+len);
+  v.gain.setValueAtTime(0,a);v.gain.linearRampToValueAtTime(call ? .049 : .034,a+.005);
+  v.gain.exponentialRampToValueAtTime(.0001,a+len);
+  o.connect(v);v.connect(audio.destination);o.start(a);o.stop(a+len);
+ }catch{}
+}
 function loop(now){
  let dt=last?Math.min((now-last)/1000,s.flow?1.5:.5):0;last=now;
  if(!popup.open&&!document.hidden){
@@ -2207,6 +2380,10 @@ function loop(now){
   }
   while(dt>0){const step=Math.min(dt,.04);tick(s,step);dt-=step}
   tapDeadline(now);
+  if(s.scene!=='room'||s.flow||s.action)lens=tapSeries=null;
+  if(lens&&!press&&!pendingTap&&s.life.phase!=='rest')lens.until=s.catTime+.48;
+  if(lens&&s.catTime>=lens.until)lens=null;
+  if(!s.flow&&s.scene==='room')roomSounds(s);
   if(voice&&!isPurring(s))stopPurr();
   if(s.flow){keys.clear();press=null;until=0}
   syncScore(s.flow);syncCrunch(s);syncMusic();
@@ -2258,5 +2435,5 @@ Promise.all([sheet.decode(),home.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.9.2',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.10.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
