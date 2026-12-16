@@ -137,3 +137,105 @@ const pending=[...activeEffects];tap(280,20,2);
 assert(!sound&&pending.every(src=>src.stopped));assert(!activeEffects.size);
 console.log('Both point signals, single + double slap, bite, miss, early release, mute and pause OK');
 `)
+
+// Attract mode runs the normal judges with a separate, virtual hand.
+const mainKey='sikumilab.cat-days.run.1',dojoKey='monaka.dojo.hand.v1';
+memory['monaka.dojo.sound.v1']='on';
+memory[mainKey]=JSON.stringify({schema:1,name:' おにぎりまるさん ',day:2});
+const originalRoom=memory[mainKey],originalStats=memory[dojoKey];
+test(`
+ const lines=[];
+ // The fake context below uses a no-op drawing proxy. Capture labels instead.
+ const paintText=label;label=(msg,...args)=>{lines.push(msg);paintText(msg,...args)};
+ assert.equal(playText(),'おにぎりまるさんと遊ぶ');
+ draw();assert(lines.includes(playText()));assert(lines.includes(catName+'の満足度'));
+ const init=JSON.stringify(stats);
+ tick(demoDelay-.1);assert.equal(scene,'menu');tap(94,489,1);assert.equal(level,0);
+ tick(.2);assert.equal(scene,'menu');
+ for(level=0;level<3;level++){
+  for(const dt of [1/120,1/30,.065]){
+   home();tick(demoDelay);assert(demo&&scene==='invite');
+   const stages=new Set(),attacks=new Set();
+   let outcomes=[];
+   for(let i=0;i<90/dt&&outcomes.length<2;i++){
+    const before=scene;tick(dt);syncDojoMusic();assert(!dojoMusic.track);
+    if(scene===before)continue;
+    stages.add(scene);lines.length=0;draw();
+    assert(lines.includes('PRESS')&&lines.includes(playText())&&lines.includes('DEMO'));
+    assert(!lines.some(s=>s.includes('もなか')||s.includes('＋1')));
+    if(scene==='point')attacks.add(early?'early':miss?'miss':kind);
+    if(scene==='end')outcomes.push([L,R]);
+    assert.equal(JSON.stringify(stats),init);assert.equal(bonus,0);
+   }
+   assert.deepStrictEqual(outcomes,[[2,3],[3,2]]);
+   assert(stages.has('fake')&&stages.has('hop'));
+   for(const kind of ['tap','bite','double','miss','early'])assert(attacks.has(kind));
+   tick(2.7);assert(demo&&!secondMatch&&L===0&&R===0);
+  }
+ }
+ console.log('Demo at 3 speeds, both winners, five actions, feint, prompt, saved name and no rewards OK');
+`);
+assert.equal(memory[mainKey],originalRoom);
+assert.equal(memory[dojoKey],originalStats);
+test(`
+ function demoUntil(state){
+  home();tick(demoDelay);
+  for(let n=0;n<3600&&scene!==state;n++)tick(1/60);
+  assert.equal(scene,state);
+ }
+ for(const state of ['invite','stalk','fake','warn','pounce','point','hop','end']){
+  demoUntil(state);const before=[elapsed,turn,source,held];
+  events.blur();tick(10);events.focus();assert.deepStrictEqual([elapsed,turn,source,held],before);
+  document.hidden=true;events.visibilitychange();tick(10);document.hidden=false;events.visibilitychange();
+  assert.deepStrictEqual([elapsed,turn,source,held],before);
+  tap(334,19,2);tick(10);assert(paused);tap(130,351,2);assert(!paused&&demo);
+  assert.deepStrictEqual([elapsed,turn,source,held],before);
+  tap(288,489,2);assert(demo&&level===2);
+  events.pointerdown({preventDefault(){},clientX:206,clientY:373,isPrimary:true,pointerId:2});
+  up();assert(!demo);assert.equal(scene,'intro');assert.equal(level,2);
+  assert(!held&&source===null&&!miss&&!early&&!progress&&L+R+turn===0);
+  tick(introDuration);assert.equal(scene,'invite');tick(9);assert(!demo);
+ }
+ for(const key of ['Enter',' ']){
+  demoUntil('point');events.keydown({key,preventDefault(){}});events.keyup({key});
+  assert.equal(scene,'intro');assert(!demo&&!held&&source===null&&L+R===0);
+ }
+ demoUntil('pounce');toggle();tap(130,417,2);assert.equal(scene,'menu');assert(!demo);
+ events.blur();tick(10);assert(!demo);events.focus();tick(5);assert(demo);
+ console.log('Demo interruptions, background, pause, return to menu, speed, tap or key to start cleanly OK');
+`);
+assert.equal(memory[dojoKey],originalStats);
+for(const raw of [undefined,'{','null','{"schema":1,"name":""}','{"schema":1,"name":4}','{"schema":1,"name":"    "}']){
+ memory[mainKey]=raw;
+ test(`assert.equal(catName,'もなか');tick(demoDelay);assert.equal(playText(),'もなかと遊ぶ')`);
+}
+test(`
+ localStorage.setItem(roomKey,JSON.stringify({schema:1,name:'みけ'}));
+ events.storage({key:roomKey});assert.equal(catName,'みけ');tick(demoDelay);
+ localStorage.setItem(roomKey,JSON.stringify({schema:1,name:'あずき'}));
+ events.storage({key:roomKey});assert.equal(playText(),'あずきと遊ぶ');
+ start();localStorage.setItem(roomKey,JSON.stringify({schema:1,name:'しろ'}));
+ events.storage({key:roomKey});assert.equal(catName,'あずき');
+ home();assert.equal(catName,'しろ');
+`);
+test(`
+ const fired=[],buffers=new Map();
+ let gesture=false;
+ audio={state:'suspended',currentTime:0,
+  resume(){if(gesture)this.state='running'},
+  createBuffer(_,n,hz){const a=new Float32Array(n);return {getChannelData(){return a}}},
+  createBufferSource(){return {connect(){},stop(){this.stopped=true},start(t){fired.push(buffers.get(this.buffer))}}}
+ };
+ function walk(n){for(let i=0;i<n*60;i++){tick(1/60);syncDojoMusic();assert.equal(dojoMusic.track,'')}}
+ tick(demoDelay);assert(waitingForTap());for(const [id,b] of effects)buffers.set(b,id);
+ walk(8);assert(!fired.length&&!activeEffects.size);
+ gesture=true;tap(180,605,1);assert(demo&&!waitingForTap());
+ walk(54);for(const id of ['slap','bite','second','swish','safe','caught','early'])assert(fired.includes(id));
+ assert(!speaking&&!calls.size);tap(290,20,1);assert(!sound&&!activeEffects.size);
+ const total=fired.length;walk(6);assert.equal(fired.length,total);
+ tap(290,20,1);assert(sound&&demo);walk(6);
+ const live=[...activeEffects];assert(live.length);tap(180,333,1);
+ assert(!demo&&live.every(x=>x.stopped)&&!activeEffects.size);
+ console.log('No queued sounds before audio unlock, all 7 effects, mute and stop at game start OK');
+`);
+assert.equal(memory[dojoKey],originalStats);
