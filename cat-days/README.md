@@ -1,18 +1,18 @@
-# 下僕の日常　猫と暮らす日々　v0.18.1
+# 下僕の日常　猫と暮らす日々　v0.18.2
 
-[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1)
+[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2)
 
-## 本編 v0.18.1　部屋の見え方と台所
+## 本編 v0.18.2　部屋の見え方と台所
 
 横置きは左に部屋、右に操作を配置。床を短く押すとそこまで歩き、長押ししてから指を滑らせると離すまで歩きます。赤い鍋を押すと台所へ。料理のあとは、袋に注目。
 
 お世話の一言は下のコメント欄に表示。初めてのお世話と満タンでは猫がカードを押します。昇格のときはカードが消えてから新しい称号が出ます。下の欄には下僕のひと言を残します。手帳では好きなだけ眺められます。
 
-[いつものひと遊び](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=quiet-stamp) ／ [満タンから昇格](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=promotion) ／ [２個の繰り越し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=rollover) ／ [図鑑の連続登録](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=again)
+[いつものひと遊び](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=quiet-stamp) ／ [満タンから昇格](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=promotion) ／ [２個の繰り越し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=rollover) ／ [図鑑の連続登録](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=again)
 
-[袋がずれる](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=flour) ／ [前足だけ白い](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=paw) ／ [洗って乾かす](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=bath) ／ [洗ったばかりなのに](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=white-again) ／ [夜中の大運動会](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=night) ／ [追加公演](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=encore)
+[袋がずれる](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=flour) ／ [前足だけ白い](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=paw) ／ [洗って乾かす](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=bath) ／ [洗ったばかりなのに](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=white-again) ／ [夜中の大運動会](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=night) ／ [追加公演](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=encore)
 
-[横置きや通知を静止画で比べる](https://gerupon-lgtm.github.io/sikumilab-tests/tests/cat-days-layout.html?v=0.18.1)　画面サイズと場面を選択。下に16サイズの測定結果が出ます。
+[横置きや通知を静止画で比べる](https://gerupon-lgtm.github.io/sikumilab-tests/tests/cat-days-layout.html?v=0.18.2)　画面サイズと場面を選択。下に16サイズの測定結果が出ます。
 
 ### 台所からお風呂へ
 
@@ -30,13 +30,13 @@
 
 「手帳」を開くと、日ごとの件数と直近の記録が読めます。見出しを押すと開閉できます。「日別」では遊びだけを日ごとに追えます。「種類別」では昨日の出来事だけに絞ることもできます。日付はゲーム内の「何日目」です。
 
-[30日分の日記を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=diary)。「確認を始める」を押すと150件の見本が開きます。「閉じる」→「終了」で元に戻ります。普段の記録には加わりません。
+[30日分の日記を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=diary)。「確認を始める」を押すと150件の見本が開きます。「閉じる」→「終了」で元に戻ります。普段の記録には加わりません。
 
 ## あるある図鑑を集める
 
 初めて見たしぐさや結末が「あるある図鑑」に増えると、画面上部に肉球の本、見出し、集めた数と全種類が出ます。「手帳」→「あるある図鑑」で残りの数を確認でき、初めて見たときの様子を再生できます。
 
-[連続登録を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=again)。「確認を始める」を押してそのまま待つと、「延長戦」「横っ跳び」が順に出ます。普段の記録は変わりません。
+[連続登録を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=again)。「確認を始める」を押してそのまま待つと、「延長戦」「横っ跳び」が順に出ます。普段の記録は変わりません。
 
 ## 表示が切り替わるときの確認
 
@@ -44,7 +44,7 @@
 
 ## イベントをすぐ確認する
 
-[イベント確認を開く](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#events)。タイトルの「個別に検証」→「イベント確認」、プレイ中の「設定」→「イベント確認」からも開けます。16分類・91件。普段の部屋に一覧は出ません。
+[イベント確認を開く](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#events)。タイトルの「個別に検証」→「イベント確認」、プレイ中の「設定」→「イベント確認」からも開けます。16分類・91件。普段の部屋に一覧は出ません。
 
 1. 種類を選ぶか、名前や図鑑の見出しで検索します。「毛づくろい」なら部屋の２場面と猫じゃらしの接写が並びます。
 2. 名前を押すと準備済みの場面が動き出します。音の設定は本編と共通です。足元を歩く、羽を引くなど、途中からいつも通り操作できます。
@@ -53,7 +53,7 @@
 
 「詳細」または確認中の場面名から説明を開き、Web版では「リンクをコピー」でその場面のURLを取得できます。直リンクは短い反応を見逃さないように「確認を始める」で待ちます。準備から試すときは「個別検証の条件から試す」がある項目か、従来の「個別に検証」を使います。
 
-[なでた後の毛づくろい](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=groom) ／ [19個目のカード](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=card) ／ [昇格](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=promotion) ／ [２個押して繰り越し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=rollover) ／ [砂をかけて猛ダッシュ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.1#event=tray-dash)
+[なでた後の毛づくろい](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=groom) ／ [19個目のカード](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=card) ／ [昇格](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=promotion) ／ [２個押して繰り越し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=rollover) ／ [砂をかけて猛ダッシュ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.18.2#event=tray-dash)
 
 ## 「あと１個」を試す
 
