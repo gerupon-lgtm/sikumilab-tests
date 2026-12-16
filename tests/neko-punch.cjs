@@ -1,10 +1,10 @@
 const vm=require('vm'),fs=require('fs'),assert=require('assert');
 const src=fs.readFileSync('neko-punch/index.html','utf8').split('<script>')[1].split('</script>')[0];
 const memory={},localStorage={getItem(k){return memory[k]},setItem(k,v){memory[k]=v}};
-function test(action){
+function test(action,frameElement=null){
 const events={},root={addEventListener:(k,v)=>events[k]=v},g=new Proxy({},{get:()=>()=>{}});
 const cv={...root,getContext:()=>g,getBoundingClientRect:()=>({left:8,top:10,width:396,height:726}),setPointerCapture(){}};
-const document={...root,getElementById:()=>cv},window=root;
+const document={...root,getElementById:()=>cv},window={...root,frameElement};
 class Image{decode(){return Promise.resolve()}}
 const down=()=>events.pointerdown({preventDefault(){},clientX:181,clientY:630,isPrimary:true,pointerId:2}),up=()=>events.pointerup({pointerId:2});
 vm.runInNewContext(src+'\n'+action,{Image,navigator:{},events,document,window,localStorage,assert,down,up,requestAnimationFrame(){},console})
@@ -160,7 +160,8 @@ test(`
  assert.deepStrictEqual(words.get('手を開いて誘おう'),[180,441]);
  assert.deepStrictEqual(words.get('グー'),[45,607]);
  assert.deepStrictEqual(words.get('長押しでパー'),[210,607]);
- assert.deepStrictEqual(words.get('タップでデモの音を出す'),[180,639]);
+ assert(![...words.keys()].some(w=>w.includes('タップで')));
+ assert.deepStrictEqual(words.get('パーで誘って、飛び出したらグー！'),[180,639]);
  tick(.47);tick(.02);layout();
  assert.deepStrictEqual(words.get('パー'),[45,607]);
  assert.deepStrictEqual(words.get('飛び出すまで、そのまま…'),[210,607]);
@@ -173,7 +174,7 @@ test(`
    tap(x,y,2);assert(!demo&&scene==='intro');
   }
  }
- console.log('Fixed menu and demo start button, hints, audio prompt and no playfield start OK');
+ console.log('Fixed menu and demo start button, hints, no audio prompt and no playfield start OK');
 `)
 // Do not let the press that hit a disabled button launch the next match.
 test(`
@@ -303,9 +304,9 @@ test(`
   createBufferSource(){return {connect(){},stop(){this.stopped=true},start(t){fired.push(buffers.get(this.buffer))}}}
  };
  function walk(n){for(let i=0;i<n*60;i++){tick(1/60);syncDojoMusic();assert.equal(dojoMusic.track,'')}}
- tick(demoDelay);assert(waitingForTap());for(const [id,b] of effects)buffers.set(b,id);
+ tick(demoDelay);assert(demoNeedsAudio());for(const [id,b] of effects)buffers.set(b,id);
  walk(8);assert(!fired.length&&!activeEffects.size);
- gesture=true;tap(180,639,1);assert(demo&&!waitingForTap());
+ gesture=true;tap(180,639,1);assert(demo&&!demoNeedsAudio());
  walk(54);for(const id of ['slap','bite','second','swish','safe','caught','early'])assert(fired.includes(id));
  assert(!speaking&&!calls.size);tap(290,20,1);assert(!demoSound&&sound&&!activeEffects.size);
  const total=fired.length;walk(6);assert.equal(fired.length,total);
@@ -345,11 +346,11 @@ test(`
 test(`
  let gesture=false;
  audio={state:'suspended',resume(){if(gesture)this.state='running'}};
- tick(4.9);assert(waitingForTap());
- tap(180,286,2);assert(waitingForTap());assert.equal(scene,'menu');
- gesture=true;up();assert(!waitingForTap());
+ tick(4.9);assert(demoNeedsAudio());
+ tap(180,286,2);assert(demoNeedsAudio());assert.equal(scene,'menu');
+ gesture=true;up();assert(!demoNeedsAudio());
  tick(.11);assert(demo&&effectsOn()&&!sound&&audio.state==='running');
- audio.state='interrupted';up();assert(!waitingForTap());
+ audio.state='interrupted';up();assert(!demoNeedsAudio());
  assert(!activeEffects.size&&!calls.size&&!speaking&&!dojoMusic.track);
  console.log('Touch release unlock before demo, uninterrupted countdown, interrupted audio resume OK');
 `);
@@ -395,3 +396,45 @@ test(`
  tick(walkAwaySeconds);assert(demo);assert.equal(localStorage.getItem(saveKey),savedAfterPoint);
  console.log('10s first and next press, 3 speeds, all scores, pause and timeout without a win or reward OK');
 `);
+
+// A fresh browser permits playback only within the original lab click.
+// Do not send any input to the dojo itself, even when the last match was muted.
+{
+ const launch=fs.readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0];
+ let click,back,frame,gesture=false,prevented=false;
+ const link={href:'https://example.test/neko-punch/',focus(){},querySelector:()=>({textContent:'test'}),
+  addEventListener(k,fn){if(k==='click')click=fn}};
+ const document={title:'lab',getElementById:id=>id==='neko-punch'?link:null,
+  createElement:()=>({focus(){},addEventListener(){},remove(){frame=null}}),
+  body:{classList:{add(){},remove(){}},append(el){frame=el}}};
+ const fired=[];
+ class AudioContext{
+  constructor(){this.destination={};this.currentTime=0;this.state='suspended'}
+  async resume(){if(gesture)this.state='running'}
+  async close(){this.state='closed'}
+  createBuffer(_,length){const data=new Float32Array(length);return {getChannelData:()=>data}}
+  createBufferSource(){
+   const ctx=this;
+   return {connect(out){assert.strictEqual(out,ctx.destination);this.connected=true},stop(){},
+    start(){assert(this.connected);assert.equal(ctx.state,'running');fired.push(this.buffer)}};
+  }
+ }
+ const window={AudioContext,addEventListener(k,fn){if(k==='popstate')back=fn}};
+ vm.runInNewContext(launch,{document,window,history:{pushState(_,__,url){assert.equal(url,link.href)}}});
+ click({ctrlKey:true});assert(!frame);
+ gesture=true;click({button:0,preventDefault(){prevented=true}});gesture=false;
+ assert(prevented&&frame&&frame.src===link.href);
+ const shared=frame.dojoAudio;
+ assert.equal(shared.state,'running');
+ const key='monaka.dojo.sound.v1',prior=memory[key];memory[key]='off';
+ test(`
+  assert.strictEqual(audio,window.frameElement.dojoAudio);
+  assert(!sound&&demoSound);tick(demoDelay);assert(demo);
+  for(let i=0;i<480;i++){tick(1/60);syncDojoMusic()}
+  assert(!calls.size&&!speaking&&!dojoMusic.track);
+ `,frame);
+ assert(fired.length>=2&&fired.every(b=>b.getChannelData(0).some(x=>Math.abs(x)>.001)));
+ assert.equal(memory[key],'off');memory[key]=prior;
+ back({state:null});assert(!frame&&shared.state==='closed'&&document.title==='lab');
+ console.log('Lab launch plays non-silent demo effects without any in-game input and closes audio on Back OK');
+}

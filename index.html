@@ -4,8 +4,57 @@
 <link rel="icon" href="purr-touch/icon.svg?v=0.1.8">
 <style>
 *{box-sizing:border-box}body{background:#f7f7f2;color:#173d36;font:16px/1.7 system-ui,sans-serif;margin:0 auto;max-width:780px;padding:clamp(32px,7vw,80px) 22px}h1{font-size:clamp(1.55rem,5vw,2rem)}a{display:block;color:inherit;text-decoration:none;background:white;overflow:hidden;border-radius:20px;border:1px solid #d8e6de;padding:16px}a:hover{border-color:#186659}img{width:100%;border-radius:12px;max-height:320px;object-fit:cover}h2{font-size:1.25rem;margin:8px 0}p{margin:4px 0 18px}strong{background:#15685e;color:white;border-radius:12px;padding:10px 20px;display:inline-block}small{color:#55706a;margin-left:12px}
+body.playing{overflow:hidden;background:#18162b}
+body.playing>a,body.playing>h1{display:none}
+body.playing>iframe{display:block;position:fixed;inset:0;width:100%;height:100%;border:0}
 </style><h1>シクミラボの検証室</h1>
 <a href="./cat-days/?v=0.11.0" style="margin-bottom:20px"><img alt="" style="width:66px;float:right;margin-left:12px" src="cat-days/icon.svg?v=0.11.0"><h2>下僕の日常　最初の２日間</h2><p>あなたは猫の下僕。しぐさを見て、お望みを想像してみよう。２日目の朝、何かに気づくかな？</p><strong>一緒に暮らす</strong><small>v0.11.0</small></a>
 <a href="./purr-touch/"><img alt="もなか" src="purr-touch/cat.webp?v=0.1.8"><h2>もなかのゴロゴロ研究室</h2><p>写真をなでて、喉を鳴らす音とスマホの振動を比べてみよう。</p><strong>試してみる</strong><small>v0.1.8</small></a>
-<a href="./neko-punch/?v=0.9.0" style="margin-top:20px"><img alt="" style="width:66px;float:right;margin-left:12px" src="neko-punch/icon.svg?v=0.9.0"><h2>ねこぱんち道場</h2><p>猫のフェイントを見抜ける？　開始画面で5秒待つとデモが始まります。</p><strong>遊んでみる</strong><small>v0.9.0</small></a></html>
+<a id="neko-punch" href="./neko-punch/?v=0.9.1" style="margin-top:20px"><img alt="" style="width:66px;float:right;margin-left:12px" src="neko-punch/icon.svg?v=0.9.1"><h2>ねこぱんち道場</h2><p>猫のフェイントを見抜ける？　5秒待つと効果音付きのデモが始まります。</p><strong>遊んでみる</strong><small>v0.9.1</small></a>
+<script>
+// Keep the document that received the user's click alive. A normal navigation
+// would discard its running audio context before the demo's first sound.
+(()=>{
+ const link=document.getElementById('neko-punch');
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio||!history.pushState)return;
+ const url=link.href, pageTitle=document.title;
+ let frame=null;
+ function launch(){
+  if(frame)return;
+  const game=document.createElement('iframe');
+  game.title='ねこぱんち道場';
+  game.allow='autoplay';
+  game.src=url;
+  try{
+   const context=new Audio();
+   game.dojoAudio=context;
+   context.resume().catch(()=>{});
+  }catch{} // The standalone player can still try its own context.
+  game.addEventListener('load',()=>{if(frame===game)game.focus()});
+  frame=game;
+  document.title=game.title+' ｜ 下僕の日常 '+link.querySelector('small').textContent;
+  document.body.classList.add('playing');
+  document.body.append(game);
+  game.focus();
+ }
+ function leave(){
+  if(!frame)return;
+  const game=frame;
+  frame=null;
+  game.remove();
+  game.dojoAudio?.close().catch(()=>{});
+  document.body.classList.remove('playing');
+  document.title=pageTitle;
+  link.focus({preventScroll:true});
+ }
+ link.addEventListener('click',event=>{
+  if(event.defaultPrevented||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  try{history.pushState({dojo:true},'',url)}catch{return}
+  event.preventDefault();
+  launch();
+ });
+ window.addEventListener('popstate',event=>event.state?.dojo?launch():leave());
+})();
+</script></html>
 

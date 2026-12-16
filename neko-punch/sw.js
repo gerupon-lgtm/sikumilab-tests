@@ -1,5 +1,5 @@
 'use strict';
-const version='0.9.0', prefix='sikumilab-neko-punch-', current=prefix+version;
+const version='0.9.1', prefix='sikumilab-neko-punch-', current=prefix+version;
 const base=self.registration.scope;
 const entry=new URL('index.html?v='+version,base).href;
 const assets=['icon.svg','manifest.webmanifest','music/dojo.mp3','music/fight.mp3','music/win.mp3','music/lose.mp3'].map(p=>new URL(p+'?v='+version,base).href);
