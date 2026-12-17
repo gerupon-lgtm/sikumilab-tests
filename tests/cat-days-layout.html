@@ -67,7 +67,7 @@ function previews(w){
 async function test(){
  // Use the trial entry only. Do not start a normal game, change preferences
  // or simulate any user input on a saved home.
- frame.src='../cat-days/?v=0.19.3#events';
+ frame.src='../cat-days/?v=0.20.0#events';
  const w=frame.contentWindow;
  const $=id=>w.document.getElementById(id);
  for(let i=0;i<600&&!$('checkList');i++)await paint();
@@ -85,23 +85,23 @@ async function test(){
   w.startTrial(v);w.hud();
   const pulses=say.getAnimations(),pulse=pulses[0],atRest=box(say);
   if(reduced)return !pulses.length?'動きを減らす設定で発光なし':'';
-  if(pulses.length!==1||pulse.effect.getTiming().duration!==470)return '';
+  if(pulses.length!==1||pulse.effect.getTiming().duration!==680)return '';
   pulse.pause();
   const colors=t=>{
    pulse.currentTime=t;
    const css=w.getComputedStyle(say);
-   return [css.backgroundColor,css.color,box(say)];
+   return [css.backgroundColor,css.color,css.boxShadow,box(say)];
   };
-  const start=colors(0),mid=colors(235),end=colors(470);
-  if([start,mid,end].some(p=>p[2]!==atRest))return '';
-  if([0,1].some(i=>new Set([start[i],mid[i],end[i]]).size!==3))return '';
+  const start=colors(0),hold=colors(120),mid=colors(340),end=colors(680);
+  if([start,hold,mid,end].some(p=>p[3]!==atRest))return '';
+  if([0,1,2].some(i=>start[i]!==hold[i]||new Set([start[i],mid[i],end[i]]).size!==3))return '';
   for(const t of [.65,3.1]){
    v.diary.stamp.t=t;w.hud();
    if(say.getAnimations().some(a=>a!==pulse))return '';
   }
   v.diary.stamp.t=5.8;w.hud();
   const next=say.getAnimations();
-  return next.length===1&&next[0]!==pulse&&box(say)===atRest?'背景と文字が470ミリ秒で戻る・押印で再発光なし・昇格文で再発光':'';
+  return next.length===1&&next[0]!==pulse&&box(say)===atRest?'背景・文字・上下の線が680ミリ秒で戻る・押印で再発光なし・昇格文で再発光':'';
  }
  const caption=checkCaption();
  if(!caption)failures++;
@@ -154,6 +154,9 @@ async function test(){
     if(card.scrollWidth>card.clientWidth+1||card.querySelector('strong').offsetHeight>25)errors.add('図鑑名の折り返し');
     if([notice,card,...card.querySelectorAll('*')].some(el=>w.getComputedStyle(el).pointerEvents!=='none'))errors.add('通知が操作を妨害');
    }
+   v.meal='done';w.hud();check('完食後の追加',true);
+   v.scene='food';w.hud();check('器に足す');
+   v.scene='room';v.meal='eat';w.hud();
    $('camera').textContent='■ 停止';$('masterAudio').textContent='音 OFF';
    $('status').textContent='別画面で更新済み・保存停止';
    $('say').textContent='下僕のレベルがあがった！\n「終身名誉下僕」\n次のカードに 1 個、繰り越した。';
