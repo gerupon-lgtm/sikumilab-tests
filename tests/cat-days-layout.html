@@ -48,7 +48,7 @@ function previews(w){
   if(id==='notice')w.witness(v,'duck');
   if(id==='quiet'){w.seedPrints(v,4);w.complete(v,'toy');v.diary.stamp.t=1.5}
   if(id==='award'||id==='stamp'){
-   w.seedPrints(v,99);w.checkMeal(v,'stamp');
+   w.seedPrints(v,119);w.checkMeal(v,'stamp');
    w.prepareUntil(v,()=>v.diary.stamp.t>=(id==='stamp'?.68:4.6));
   }
   if(['flour','bath','powder-door','floor','room-prints','shards','dryer'].includes(id)){
@@ -67,7 +67,7 @@ function previews(w){
 async function test(){
  // Use the trial entry only. Do not start a normal game, change preferences
  // or simulate any user input on a saved home.
- frame.src='../cat-days/?v=0.25.2#events';
+ frame.src='../cat-days/?v=0.26.0#events';
  const w=frame.contentWindow;
  const $=id=>w.document.getElementById(id);
  for(let i=0;i<600&&!$('checkList');i++)await paint();
@@ -81,7 +81,7 @@ async function test(){
  function checkCaption(){
   const say=$('say'),reduced=w.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const v=w.fresh('もなか');
-  w.seedPrints(v,99);w.complete(v,'box');v.house.box='nest';
+  w.seedPrints(v,119);w.complete(v,'box');v.house.box='nest';
   w.startTrial(v);w.hud();
   const pulses=say.getAnimations(),pulse=pulses[0],atRest=box(say);
   if(reduced)return !pulses.length?'動きを減らす設定で発光なし':'';

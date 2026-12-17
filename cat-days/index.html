@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.25.2"><link rel="manifest" href="./manifest.webmanifest?v=0.25.2">
+<link rel="icon" href="./icon.svg?v=0.26.0"><link rel="manifest" href="./manifest.webmanifest?v=0.26.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.25.2</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.26.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -480,7 +480,7 @@ function judgeHand(s){
  }else if(a.me===3){
   d.myWins=(d.myWins||0)+1;note(s,diaryLines.dojo.dodge);
  }
- if(matchFinal(a))a.held=false;
+ if(matchFinal(a)){a.held=false;dojoCredit(s,a.cat===3)}
  matchPhase(a,'point');
 }
 function tickMatch(s,dt){
@@ -690,7 +690,7 @@ function cleanAt(s,pt,old=pt){
   const head={x:clamp(pt.x,10,350),y:clamp(pt.y,20,350)};
   h.sand=h.sand.filter(p=>!sweepHit(old,head,p,18));h.head=head;
   if(!h.sand.length){
-   note(s,diaryLines.care.vacuum);delete s.chore;delete h.head;
+   note(s,diaryLines.care.vacuum);complete(s,'sand');delete s.chore;delete h.head;
    if(s.life.phase==='scoot')restCat(s,2);
   }
  }
@@ -792,8 +792,8 @@ function momentTick(s,dt){
   if(t>.18&&go({x:p.x+5,y:p.y-8},98))to('onLap');
  }else if(inLap(s)){
   if(t>(m==='bellyUp'?1.9:1.32)){
-   if(m==='onLap'){note(s,diaryLines.rest.lap);witness(s,'lap')}
-   else{note(s,diaryLines.rest.belly);witness(s,'belly')}
+   if(m==='onLap'){note(s,diaryLines.rest.lap);witness(s,'lap');if(t>=10&&t-dt<10)complete(s,'laprest')}
+   else{note(s,diaryLines.rest.belly);witness(s,'belly');if(t>=10&&t-dt<10)complete(s,'laprest')}
   }
   if(m==='onLap'&&t>32)to('bellyUp');
  }else if(m==='toTray'){
@@ -927,7 +927,7 @@ function checkFloor(s){
  if(!freeRoom(s)||s.chore||s.action||s.life.phase!=='rest'||!s.target)return;
  const i=h.sand.findIndex(q=>dist(s.p,q)<11);
  if(i===-1)return;
- h.sand.splice(i,1);roomPhase(s.life,'grit');note(s,diaryLines.care.grit);
+ h.sand.splice(i,1);roomPhase(s.life,'grit');note(s,diaryLines.care.grit);if(!h.sand.length)complete(s,'sand');
 }
 function validMoments(s){
  if(!validNap(s))return false;
@@ -959,7 +959,31 @@ const chores={
  food:['ごはん',1,'ごはんを出した！'],door:['扉',1,'扉を開けた！'],box:['空き箱',2,'空き箱を置いた！'],
  toy:['猫じゃらし',1,'ひと遊びした！'],tray:['トイレ',2,'砂をならした！'],water:['水',1,'水を替えた！']
 };
-const cardSize=20;
+const extras={
+ service:['完璧な給仕',2,'最後まで付き添った！'],returning:['食事の付き添い',1,'食卓に戻った！'],
+ pet:['なでて満足',1,'満足そうに目を閉じた！'],laprest:['膝を貸す',1,'動かずに耐えた！'],hold:['抱っこ',1,'腕に身を預けた！'],
+ sleep:['安眠死守',2,'起こさずに済んだ！'],sand:['猫砂掃除',1,'砂を片づけた！'],prints:['足跡掃除',1,'床を拭いた！'],clean:['トイレの神様',2,'トイレも床もきれい！'],
+ safe:['事故予防',2,'小麦粉を守った！'],rescue:['白猫救出作戦',3,'洗って乾かした！'],
+ plate:['お皿の救出',1,'お皿を受け止めた！'],vase:['花瓶の救出',1,'花瓶を守った！'],
+ intact:['被害ゼロ',3,'無事に走り終えた！'],pickup:['運動会の後始末',2,'破片を片づけた！'],
+ playday:['本日の専属遊び係',2,'遊びに付き合った！'],
+ dojo:['道場・完走',1,'最後まで戦った！'],champ:['道場・猫の勝利',2,'猫が勝った！'],improve:['道場・記録更新',1,'猫が勝った！'],
+ mercy:['再審査',1,'特別に１個！']
+};
+const cardSize=20,cardGoals=[1,1,1,1,2,2,2,3];
+const standardTrials=new WeakSet();
+function catGrade(roll=Math.random()){
+ return roll<.05?-1:roll<.70?0:roll<.90?1:roll<.98?2:5;
+}
+function rankAt(base,cards,prior=0){
+ let level=base;
+ while(level<titles.length){
+  const need=prior>0?1:cardGoals[level-1];
+  if(cards<need)return {level,need,cards};
+  cards-=need;prior--;level++;
+ }
+ return {level,need:0,cards:0};
+}
 const titles=['飼い主','お世話係','専属お世話係','使用人','見習い下僕','一人前の下僕','熟練下僕','筆頭下僕','終身名誉下僕'];
 function rankName(d,lv){
  if(lv===2&&d.role)return d.role==='mother'?'お母さん':'お父さん';
@@ -967,7 +991,7 @@ function rankName(d,lv){
 }
 const jobKind=id=>id.replace(/^\d+/,'');
 const jobDay=id=>parseInt(id,10);
-const faceValue=(d,i)=>i<d.legacy&&jobKind(d.jobs[i])==='food'?2:chores[jobKind(d.jobs[i])][1];
+const faceValue=(d,i)=>d.grades?.[d.jobs[i]]?.value??(i<d.legacy&&jobKind(d.jobs[i])==='food'?2:chores[jobKind(d.jobs[i])][1]);
 const endings={
  napStill:'寝息のおすそわけ',napEar:'耳だけぴくっ',napTail:'しっぽだけご立腹',napPush:'肉球でお断り',napSwat:'寝起きの一発',
  idleClaws:'気まぐれにバリバリ',idleNap:'ぴったりの寝床',
@@ -984,6 +1008,10 @@ const endings={
  checkpoint:'関所',tail:'完全潜伏',caught:'現行犯',clue:'疑わしきは罰せず',sideJump:'横っ跳び',chase:'追いかけっこ',again:'延長戦'
 };
 const albumSize=Object.keys(endings).length,discoverySeconds=2.8;
+const albumJob=count=>'album'+String.fromCharCode(97+count/5);
+for(let i=5;i<albumSize;i+=5)extras[albumJob(i)]=['図鑑 '+i+'件',i%10?2:3,'図鑑が'+i+'件に！'];
+extras.collection=['図鑑完成',5,'全種類を発見！'];
+Object.assign(chores,extras);
 const doorAt={x:313,y:137},boxAt={x:42,y:259};
 const doorPhases=['toDoor','doorWait','inHall','turnAway'];
 const boxPhases=['toBox','boxWait','boxJump','inBox','boxOut','pastBox'];
@@ -991,7 +1019,7 @@ const housePhases=[...doorPhases,...boxPhases,'silent'];
 const smells=['bliss','zen','escape'];
 const saveLimit=524288;
 function newDiary(day=1){
- return {mornings:day-1,legacy:0,role:'',jobs:[],attempts:[],album:[],reel:[],ticket:'',sniff:null,stamp:null,discovery:null};
+ return {grades:{},mornings:day-1,legacy:0,role:'',jobs:[],attempts:[],album:[],reel:[],ticket:'',sniff:null,stamp:null,discovery:null};
 }
 function furnishings(){
  return {sand:[],water:false,tray:false,scuffs:false,door:'shut',box:'sealed',doorPlan:'',boxPlan:'',looked:false};
@@ -1006,31 +1034,43 @@ function upgradeDiary(s){
   // Keep the value of every v0.12 serving and the title already granted.
   s.diary.legacy=s.diary.jobs.length;s.diary.mornings=s.day-1;
  }
+ if(!s.diary.grades){
+  s.diary.priorCards=Math.min(8,Math.floor(progress(s.diary).points/cardSize));
+  s.diary.grades={};
+  // Credit historical album milestones only on migration, without a long queue.
+  const d=s.diary;
+  if(d.stamp)d.stamp.index=stampIndex(d);
+  for(let i=5;i<=d.album.length&&i<albumSize;i+=5)d.jobs.push(s.day+albumJob(i));
+  if(d.album.length===albumSize)d.jobs.push(s.day+'collection');
+ }
  s.house={...furnishings(),...s.house};
 }
 function progress(d){
- let points=0,old=0;
+ let points=0,old=0,n=0,zeros=0;
  const totals=Object.create(null);
  for(let i=0;i<d.jobs.length;i++){
   const kind=jobKind(d.jobs[i]);
   points+=faceValue(d,i);
   if(i<d.legacy)old=points;
+  if(!faceValue(d,i))zeros++;
+  if(Object.hasOwn(extras,kind))continue;
+  n++;
   totals[kind]=(totals[kind]||0)+1;
  }
- const n=d.jobs.length;
+
  const earned=Math.min(Math.floor(n/2),n-Math.max(0,...Object.values(totals)));
  const base=old>=9?6:old>=6?5:old>=3?2:1;
- const level=Math.min(titles.length,base+Math.floor(points/cardSize));
+ const {level,cards,need}=rankAt(base,Math.floor(points/cardSize),d.priorCards);
  const filled=points%cardSize;
- return {level,title:rankName(d,level),next:rankName(d,level+1),points,filled,base,left:cardSize-filled,
+ return {level,title:rankName(d,level),next:rankName(d,level+1),points,filled,base,cards,need,zeros,left:need?(need-cards)*cardSize-filled:0,
   available:earned-d.attempts.length,happy:(d.catWins||0)+d.attempts.reduce((v,x)=>v+(x==='zen'?2:x==='bliss'?1:0),0)};
 }
 // Queue only the presentation. Each job is credited and saved immediately.
 // The cursor is implicit for a single stamp, including pre-v0.18 saves.
 const stampIndex=d=>d.stamp.index??d.jobs.length-1;
-function stampBeat(a,i=0){return .65+i*(a.roll?2.45:1.1)}
+function stampBeat(a,i=0){return .65+i*(a.fast?.48:1.1)+(i>0&&a.roll&&i>=(a.cross||1)?1.35:0)}
 function rankBeat(d){
- return stampBeat(d.stamp,faceValue(d,stampIndex(d))-1)+2.65;
+ return stampBeat(d.stamp,Math.max(0,faceValue(d,stampIndex(d))-1))+2.65;
 }
 const rankHold=4.5,rankFade=.45;
 function stampDuration(d){
@@ -1040,25 +1080,46 @@ function stampDuration(d){
 function stampFrame(d,p){
  const a=d.stamp,i=stampIndex(d),n=faceValue(d,i),at=rankBeat(d);
  if(i!==d.jobs.length-1)p=progress({...d,jobs:d.jobs.slice(0,i+1)});
- const index=n===2&&a.t>=stampBeat(a,1)-.43?1:0;
+ let index=0;
+ while(index+1<n&&a.t>=stampBeat(a,index+1)-(a.fast?.19:.43))index++;
  const u=a.t-stampBeat(a,index),position=p.points-n+index;
- const level=Math.min(titles.length,p.base+Math.floor(position/cardSize));
- const slot=position%cardSize,filled=slot+(u>=0?1:0);
- return {at,n,u,slot,filled,title:rankName(d,level),next:rankName(d,level+1),
+ const {level,cards,need}=rankAt(p.base,Math.floor(position/cardSize),d.priorCards);
+ const slot=position%cardSize,filled=slot+(n&&u>=0?1:0);
+ return {at,n,u,slot,filled,left:(need-cards)*20-filled,title:rankName(d,level),next:rankName(d,level+1),
   finished:a.t>=at,rank:p};
 }
 function stampFor(d,index){
  const kind=jobKind(d.jobs[index]),jobs=d.jobs.slice(0,index);
- const old=progress({...d,jobs}),value=chores[kind][1];
+ const old=progress({...d,jobs}),value=faceValue(d,index),cross=cardSize-old.filled;
  const again=jobs.some(v=>jobKind(v)===kind);
- return {index,t:0,kind,roll:old.left===1&&value>1,up:old.level<titles.length&&old.left<=value,small:again&&old.left>value};
+ return {index,t:0,kind,cross,fast:value>2,roll:cross<value,up:!!old.next&&old.left<=value,
+  small:!value||again&&cross>value&&value===chores[kind][1]};
 }
-function complete(s,kind){
+function complete(s,kind,grade){
  const d=s.diary,id=s.day+kind;
  if(!Object.hasOwn(chores,kind)||d.jobs.includes(id))return false;
  if(d.stamp)d.stamp.index=stampIndex(d);
+ const fixed=kind.startsWith('album')||['collection','mercy','improve'].includes(kind);
+ const bonus=grade??(fixed||standardTrials.has(s)?0:catGrade());
+ const value=bonus<0?0:chores[kind][1]+bonus;
+ (d.grades??={})[id]={value,appeal:!value&&Math.random()<.2?'open':''};
  d.jobs.push(id);
  d.stamp??=stampFor(d,d.jobs.length-1);
+ if(['tray','sand'].includes(kind)&&d.jobs.includes(s.day+'tray')&&d.jobs.includes(s.day+'sand'))complete(s,'clean');
+ if(['toy','champ','dojo','improve'].includes(kind)&&d.jobs.includes(s.day+'toy')&&
+    ['champ','dojo'].some(k=>d.jobs.includes(s.day+k)))complete(s,'playday');
+ return true;
+}
+function dojoCredit(s,cat){
+ const has=k=>s.diary.jobs.includes(s.day+k);
+ if(has('champ')||has('improve')||has('dojo')&&!cat)return;
+ complete(s,has('dojo')?'improve':cat?'champ':'dojo');
+}
+function appealGrade(s,id,roll=Math.random()){
+ const g=s.diary.grades?.[id];
+ if(!g||g.appeal!=='open'||s.diary.jobs.includes(s.day+'mercy'))return false;
+ g.appeal=roll<.1?'yes':'no';
+ if(g.appeal==='yes')complete(s,'mercy');
  return true;
 }
 function freeRoom(s){return s.scene==='room'&&!s.flow&&['empty','done'].includes(s.meal)}
@@ -1192,6 +1253,7 @@ function tickSniff(s,dt){
  if(a.nap){
   if(a.tried&&a.t>=3.4&&a.t-dt<3.4){
    note(s,diaryLines.touch[a.nap]);
+   if(a.nap==='still')complete(s,'sleep');
    witness(s,'nap'+a.nap[0].toUpperCase()+a.nap.slice(1));
   }
   return;
@@ -1301,6 +1363,9 @@ function witness(s,id){
  d.album.push({id,day:s.day,name:s.name,coatId:s.coatId??defaultCoat,frames});
  // Album entries are unique and ordered. Keep the first unannounced
  // entry as the cursor, so a second discovery cannot overwrite it.
+ const count=d.album.length;
+ if(count===albumSize)complete(s,'collection');
+ else if(count%5===0)complete(s,albumJob(count));
  d.discovery??={id,t:0};
 }
 function canAnnounce(s){
@@ -1383,6 +1448,17 @@ function validDiary(s){
  });
  const legacy=d.mornings===undefined;
  if(legacy?s.day>2||d.legacy!==undefined:!Number.isSafeInteger(d.mornings)||d.mornings!==s.day-1)return false;
+ if(d.priorCards!==undefined&&(!Number.isSafeInteger(d.priorCards)||d.priorCards<0||d.priorCards>8))return false;
+ if(d.grades!==undefined){
+  if(!d.grades||typeof d.grades!=='object'||Array.isArray(d.grades)||!Array.isArray(d.jobs))return false;
+  const ids=new Set(d.jobs);
+  for(const [id,g] of Object.entries(d.grades)){
+   const k=jobKind(id);
+   if(!ids.has(id)||!Object.hasOwn(chores,k)||!g||!Number.isInteger(g.value)||
+    (g.value!==0&&![0,1,2,5].includes(g.value-chores[k][1]))||
+    !['','open','yes','no'].includes(g.appeal)||g.value&&g.appeal)return false;
+  }
+ }
  if(!['','father','mother'].includes(d.role)||!Array.isArray(d.jobs)||d.jobs.length>Object.keys(chores).length*s.day||
   (!legacy&&(!Number.isInteger(d.legacy)||d.legacy<0||d.legacy>Math.min(6,d.jobs.length)))||
   new Set(d.jobs).size!==d.jobs.length||!d.jobs.every((v,i)=>typeof v==='string'&&
@@ -1405,7 +1481,9 @@ function validDiary(s){
  }else if(a!==null||d.ticket&&!progress(d).available)return false;
  if(h.door==='shut'&&['inHall','turnAway'].includes(s.life?.phase))return false;
  if(['boxJump','pastBox','inBox','boxOut'].includes(s.life?.phase)&&!['placed','nest'].includes(h.box))return false;
- if(d.stamp!==null&&!(d.stamp&&(d.stamp.index===undefined||Number.isInteger(d.stamp.index)&&num(d.stamp.index,d.jobs.length-1))&&num(d.stamp.t,11.2)&&(d.stamp.roll===undefined||typeof d.stamp.roll==='boolean')&&(d.stamp.small===undefined||typeof d.stamp.small==='boolean')&&typeof d.stamp.up==='boolean'&&Object.hasOwn(chores,d.stamp.kind)&&d.jobs[stampIndex(d)]===s.day+d.stamp.kind))return false;
+ if(d.stamp&&((d.stamp.fast!==undefined&&typeof d.stamp.fast!=='boolean')||
+  (d.stamp.cross!==undefined&&(!Number.isInteger(d.stamp.cross)||d.stamp.cross<1||d.stamp.cross>20))))return false;
+ if(d.stamp!==null&&!(d.stamp&&(d.stamp.index===undefined||Number.isInteger(d.stamp.index)&&num(d.stamp.index,d.jobs.length-1))&&num(d.stamp.t,16)&&(d.stamp.roll===undefined||typeof d.stamp.roll==='boolean')&&(d.stamp.small===undefined||typeof d.stamp.small==='boolean')&&typeof d.stamp.up==='boolean'&&Object.hasOwn(chores,d.stamp.kind)&&d.jobs[stampIndex(d)]===s.day+d.stamp.kind))return false;
  if(d.reconsider!==undefined&&!num(d.reconsider))return false;
  if(d.sample!==undefined&&!num(d.sample,.11))return false;
  if(!frames(d.reel)||!Array.isArray(d.album)||d.album.length>albumSize||
@@ -1433,7 +1511,7 @@ function tickHug(s,dt){
  const at={duck:1.55,slipOut:3.05,cuddle:2.5}[a.result];
  if(a.t>=at&&a.t-dt<at){
   note(s,diaryLines.touch[a.result]);
-  witness(s,a.result);
+  witness(s,a.result);if(a.result==='cuddle')complete(s,'hold');
  }
 }
 function finishHug(s){
@@ -1586,7 +1664,7 @@ function offerFinger(s){
 }
 function contentCat(s){
  s.pet=0;touchPhase(s.touch,'content');
- note(s,diaryLines.touch.content);
+ note(s,diaryLines.touch.content);complete(s,'pet');
 }
 const petCases=['more','nip','bite','wrestle','sudden'];
 // Trust survives the night. A feeling lasts across short visits, including
@@ -2445,7 +2523,11 @@ function tick(s,dt,obscured=false){
  }
  if(s.house?.flehmen)return;
  if(!prior)roomTracks(s);
- if(!previous&&s.outcome)witness(s,s.outcome);
+ if(!previous&&s.outcome){
+  witness(s,s.outcome);
+  if(['stayed','alone'].includes(s.outcome))complete(s,'service');
+  if(['called','early'].includes(s.outcome))complete(s,'returning');
+ }
  if(!prior)watchDiary(s,dt,obscured);
 }
 function advanceHome(s,dt){
@@ -2564,7 +2646,7 @@ const kitchenDirty=k=>!!(k.floor||k.extra?.length);
 const roomDirty=k=>!!k?.prints?.length;
 const busyKitchen=k=>k&&(debris(k)||roomDirty(k)||!['idle','safe','tidy'].includes(k.phase)||!!k.run);
 function enterKitchen(s){
- if(!freeRoom(s)||s.chore||inLap(s)||s.intro||s.diary.stamp)return false;
+ if(!freeRoom(s)||s.chore||inLap(s)||s.intro||s.diary.stamp&&!busyKitchen(s.kitchen))return false;
  stopActivity(s);s.target=null;s.action='';s.holding=0;
  s.scene='kitchen';s.kitchen??=newKitchen();
  // Separate temperament for water and moving air, retained with this cat.
@@ -2579,7 +2661,7 @@ function kitchenTool(k,mode){
 function pickUp(s){
  const k=s.kitchen;
  if(!k.run&&k.mode==='room'&&debris(k)){
-  k.collected=true;note(s,kitchenLines.pickup);finishKitchen(s);
+  k.collected=true;note(s,kitchenLines.pickup);complete(s,'pickup');finishKitchen(s);
  }
 }
 function leaveKitchen(s){
@@ -2605,7 +2687,7 @@ function putFlourAway(s){
  if(k.dirt){
   kitchenPhase(k,'floor');k.step=0;
  }else{
-  kitchenPhase(k,'safe');note(s,kitchenLines.safe);
+  kitchenPhase(k,'safe');note(s,kitchenLines.safe);complete(s,'safe');
  }
 }
 function knockFlour(s){
@@ -2619,7 +2701,7 @@ function finishKitchen(s){
  if(k.phase!=='floor'||k.dirt||k.wet||kitchenDirty(k)||roomDirty(k)||debris(k))return;
  k.closed=false;k.outside=false;kitchenPhase(k,'tidy');kitchenTool(k,'room');
  // One event, even if the floor needed a second pass.
- complete(s,'flour');
+ complete(s,'flour');if(k.washed)complete(s,'rescue');
 }
 function kitchenDoor(s){
  const k=s.kitchen;
@@ -2687,7 +2769,7 @@ function mopRoom(s,head,from){
  s.house.head=head;
  k.prints=k.prints.filter(p=>!sweepHit(from,head,p,20));
  if(!roomDirty(k)){
-  endChore(s);finishKitchen(s);
+  endChore(s);complete(s,'prints');finishKitchen(s);
  }
 }
 function scrubKitchen(s,pt,from=pt){
@@ -2746,9 +2828,9 @@ function catchDish(s,what){
  const n=s.kitchen.run;
  if(!n)return;
  if(what==='vase'&&n.vase==='shelf'&&n.t<3.6){
-  n.vase=s.kitchen.vase='saved';note(s,kitchenLines.vase);
+  n.vase=s.kitchen.vase='saved';note(s,kitchenLines.vase);complete(s,'vase');
  }else if(what==='plate'&&n.plate==='fall'){
-  n.plate='saved';s.kitchen.dishes.push(n.plate);note(s,kitchenLines.saved);
+  n.plate='saved';s.kitchen.dishes.push(n.plate);note(s,kitchenLines.saved);complete(s,'plate');
  }else if(['dodge','leap'].includes(what)&&n.t>=4.3&&n.t<6.4&&!n.jump)n.jump=what;
 }
 function tickRace(s,dt){
@@ -2770,7 +2852,10 @@ function tickRace(s,dt){
  if(t<8.4)return;
  if(n.lap<n.laps){
   n.lap++;n.t=0;n.jump='';n.plate=k.dishes.length<2?'shelf':'empty';note(s,kitchenLines.encore);
- }else delete k.run;
+ }else{
+  delete k.run;
+  if(k.vase==='saved'&&k.dishes.every(q=>q==='saved')&&k.phase==='safe')complete(s,'intact');
+ }
 }
 function tickKitchen(s,dt){
  const k=s.kitchen;
@@ -4179,7 +4264,7 @@ function makeFieldPaper(){
 function drawStamp(s){
  const d=s.diary,a=d.stamp;
  if(!a||a.small||s.flow||press?.catTap)return;
- const t=a.t,{at,u,slot,filled:shown,next,finished,rank}=stampFrame(d,progress(d));
+ const t=a.t,{at,u,slot,filled:shown,next,finished,rank,left}=stampFrame(d,progress(d));
  const {top,scale}=roomInsets();
  g.save();g.translate(Math.round(180*(1-scale)),top);g.scale(scale,scale);
  if(finished){
@@ -4198,7 +4283,7 @@ function drawStamp(s){
  const {x:px,y:py}=tile(slot,ox,oy,pitch);
  stampGrid(ox,oy,pitch,shown,slot,u<0?1:1+.22*(1-smooth(u,0,.36)),true);
  printLabel(shown+' / 20',68,318,18,teal);
- printLabel(shown===20?'スタンプ満タン！':next?'あと'+(20-shown)+'個で昇格！':'最高位に到達！',189,318,14,sealRed,138);
+ printLabel(shown===20?(next&&left>0?'満タン！ あと'+left+'個':'スタンプ満タン！'):next?'あと'+left+'個で昇格！':'最高位に到達！',189,318,14,sealRed,138);
  if(u>-.42&&u<.8){
   g.save();g.globalAlpha*=smooth(u,-.42,-.24)*(1-smooth(u,.52,.78));stampClerk(px,py,u);g.restore();
  }
@@ -5488,7 +5573,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.25.2　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.26.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -5598,6 +5683,7 @@ function endTrial(){
  close();
 }
 function startTrial(state,showCard=false,check=null){
+ if(showCard||['promotion','rollover','water','quiet-stamp'].includes(check?.id))standardTrials.add(state);
  if(!check){
   state.coatId=menu==='checkInfo'?previewId():normal?.coatId??s.coatId??defaultCoat;
  }
@@ -5637,6 +5723,10 @@ function leaveScene(){
  s.scene='room';s.pet=0;s.finger=0;s.target=null;s.action='';s.toy=toy();press=null;until=0
 }
 function activate(id,style=''){
+ if(id.startsWith('appeal-')&&menu==='card'){
+  if(appealGrade(s,id.slice(7))){save();card(cardPage);hud()}
+  return;
+ }
  pendingTap=null;
  if(checkAction(id))return;
  if(id.startsWith('journal-'))return journalAction(id);
@@ -5889,7 +5979,12 @@ function hud(){
  const announce=stamp?.up&&frame?.finished;
  updateAlbumToast();
  if(announce)msg='「'+s.name+'、次は何なりと。」'+(frame.rank.filled?'\n次のカードに '+frame.rank.filled+' 個、繰り越した。':'');
- else if(frame)msg=chores[stamp.kind][2].replace(/！$/,'。')+'　肉球 ＋'+frame.n;
+ else if(frame){
+  const grade=s.diary.grades?.[s.diary.jobs[stampIndex(s.diary)]];
+  const bonus=frame.n-chores[stamp.kind][1];
+  msg=frame.n?chores[stamp.kind][2].replace(/！$/,'。')+(bonus>0?' 気まぐれで':'　')+'肉球 ＋'+frame.n:
+   '気分を害したのでスタンプなし。'+(frame.rank.zeros===10?'\n特別称号「無償の愛」':grade?.appeal==='open'?'\nカードから異議あり！':'');
+ }
  const reaction=s.house?.flehmen;
  const message=reaction?flehmenCaption(reaction):
   s.flow?flowCaption(s.flow):performance.now()<until?banner:msg;
@@ -6368,7 +6463,7 @@ function extraState(id){
  const v=fresh(s.name),h=v.house,l=v.life;
  v.p={x:234,y:212};v.cat={x:134,y:206};
  l.birdIn=-1;l.pause=25;
- if(id==='topLap'||id==='topBite')seedPrints(v,160);
+ if(id==='topLap'||id==='topBite')seedPrints(v,260);
  if(['lapTest','topLap','rollOver','lightKnees'].includes(id)){
   v.p={...fixtures.seat};v.cat={x:v.p.x+7,y:v.p.y-8};roomPhase(l,'onLap');
   if(id==='rollOver'||id==='lightKnees')lapReturn(v,3600,id==='rollOver'?.5:.1);
@@ -6720,13 +6815,19 @@ function card(page){
  const current=Math.floor(p.points/cardSize);
  page=Number.isInteger(page)?clamp(page,0,current):current;
  cardPage=page;
- const lv=Math.min(titles.length,p.base+page),past=page<current;
+ const lv=rankAt(p.base,page,d.priorCards).level,past=page<current;
  const sheetInfo={...p,level:lv,title:rankName(d,lv),next:rankName(d,lv+1),filled:past?cardSize:p.filled,left:past?0:p.left};
  let history='',at=0;
  for(let i=0;i<d.jobs.length;i++){
   const id=d.jobs[i],end=at+faceValue(d,i);
   const count=Math.min(end,(page+1)*cardSize)-Math.max(at,page*cardSize);
-  if(count>0)history='<div class="receipt"><span>'+jobDay(id)+'日目　'+chores[jobKind(id)][0]+'</span><b>＋'+count+'</b></div>'+history;
+  const grade=d.grades?.[id];
+  if(at===end&&Math.floor(at/cardSize)===page){
+   const answer=grade?.appeal;
+   history='<div class="receipt"><span>'+jobDay(id)+'日目　'+chores[jobKind(id)][0]+'<br>気分を害したのでスタンプなし'+
+    (answer==='open'&&!d.jobs.includes(s.day+'mercy')?btn('appeal-'+id,'異議あり！'):answer==='yes'?'（再審査で１個）':answer==='no'?'（却下）':'')+'</span><b>０</b></div>'+history;
+  }
+  if(count>0)history='<div class="receipt"><span>'+jobDay(id)+'日目　'+chores[jobKind(id)][0]+(grade?.value>chores[jobKind(id)][1]?'（気まぐれ＋'+(grade.value-chores[jobKind(id)][1])+'）':'')+'</span><b>＋'+count+'</b></div>'+history;
   at=end;
  }
  const role=[['','お世話係'],['father','お父さん'],['mother','お母さん']].map(([id,label])=>'<option value="'+id+'" '+(d.role===id?'selected':'')+'>'+label+'</option>').join('');
@@ -6735,10 +6836,13 @@ function card(page){
   '<canvas id="certificate" width="720" height="1230" role="img" aria-label="'+info+'">'+info+'</canvas>'+
   journalNav('card')+btn('shootCard','カードを撮影','link')+
   (current?'<div class="row pages">'+(page?btn('sheet-'+(page-1),'◀ 前のカード'):'')+'<span>'+(page+1)+' / '+(current+1)+' 枚</span>'+(past?btn('sheet-'+(page+1),'次のカード ▶'):'')+'</div>':'')+
-  '<section class="records"><h3>猫吸い　あと '+p.available+' 回</h3><p>違うお世話を２つすると１回。「なでる」から顔を寄せられます。食事中はひと休み。</p>'+
+  '<section class="records">'+
+  (!past&&p.next?'<p>次の昇格まであと '+p.left+' 個　満タン '+p.cards+' / '+p.need+' 枚</p>':'')+
+  (p.zeros?'<p>'+(p.zeros>=10?'特別称号「無償の愛」　':'')+'０個査定　累計 '+p.zeros+' 回</p>':'')+
+  '<h3>猫吸い　あと '+p.available+' 回</h3><p>違うお世話を２つすると１回。「なでる」から顔を寄せられます。食事中はひと休み。</p>'+
   '<p>下僕の幸福度　'+(p.happy?'♥ '+p.happy:'―')+'</p>'+
   (d.catWins||d.myWins?'<h3>ねこぱんち道場</h3><p>'+esc(s.name)+'　'+(d.catWins||0)+'勝　／　下僕　'+(d.myWins||0)+'勝<br>猫の満足度　'+(d.catWins||0)+'</p>':'')+
-  (history?'<h3>'+esc(s.name)+'が押した印</h3>'+history:'')+
+  (history?'<h3>'+esc(s.name)+'の査定記録</h3>'+history:'')+
   '<details><summary>最初の昇格での呼び名</summary><select aria-label="最初の昇格での呼び名" id="role">'+role+'</select></details>'+
   btn('back','閉じる','mint')+'</section>');
  withCatStyle(s.coatId,()=>certificate($('certificate').getContext('2d'),sheetInfo,s.name));
@@ -6851,6 +6955,7 @@ const dailyTrials={
  smellBliss:'あごを預ける',smellZen:'無の境地',smellEscape:'顔をそむける',silentName:'サイレントニャー',sky:'空中凝視',hugDuck:'抱く前に逃げる',hugSlip:'腕から抜ける',hugRest:'身を預ける'
 };
 function seedPrints(v,points){
+ standardTrials.add(v);
  // Exercise real food and parcel actions. No field in the normal save
  // can turn on a trial bonus. Each simulated day uses unique events.
 
@@ -6859,7 +6964,7 @@ function seedPrints(v,points){
  v.clock+=86400*(v.day-1);v.p={...side};v.life.birdIn=-1;v.life.pause=45;
 }
 function stampTrial(id){
- const v=fresh(s.name);seedPrints(v,99);
+ const v=fresh(s.name);seedPrints(v,119);
  if(id==='stampBox')v.house.box='unpacked';
  startTrial(v,true);
 }
@@ -7101,7 +7206,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.25.2',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.26.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -7635,7 +7740,7 @@ function registerChecks(){
  add('flehmen-groom','毛づくろいの途中で、ぴたっ','前足をなめたまま、ぴたっ。少し待って、拡大される顔に注目。',v=>roomPhase(v.life,'wash'),'','flehmen');
  add('flehmen-finger','指をすんすん、そのあと','指先をすんすん。動きが止まったら、口元に注目。',v=>{beginPet(v,'sated');offerFinger(v)},'','flehmen');
  add('flehmen-food','満腹なのに、いい匂い','完食後にもう一杯。すんすんしたあとの表情に注目。',v=>{
-  checkMeal(v,'stayed');prepareUntil(v,()=>v.meal==='done');
+  checkMeal(v,'stayed');prepareUntil(v,()=>v.meal==='done');v.diary.stamp=null;
   v.diary.discovery=null;v.scene='food';beginFlow(v,'pour');
  },'','flehmen');
  add('flehmen-tray','掃除前のトイレ','においを嗅いで、ぴたり。固まった砂はそのまますくえます。',v=>{
@@ -7644,11 +7749,19 @@ function registerChecks(){
  group='手帳・日記';
  add('diary','30日分の日記','日別・種類別を切り替え、見出しを開いたり、日や種類で絞り込んだりできます。',checkJournal);
  group='スタンプ・昇格';
- add('promotion','19個から昇格','ごはんの１個で満タン。猫の前足と昇格音を確認。',v=>{seedPrints(v,99);checkMeal(v,'stamp')},'stampFood');
+ add('love','無償の愛','０個査定の10回目。スタンプカードから異議を申し立てられます。',v=>{
+  seedPrints(v,36);
+  for(let i=1;i<=9;i++)v.diary.grades[i+'toy']={value:0,appeal:''};
+  complete(v,'toy',-1);v.diary.grades[v.day+'toy'].appeal='open';
+ });
+ add('lucky','気まぐれで＋５','あと１マスで１枚目が満タン。次のカードにも押します。',v=>{
+  seedPrints(v,99);complete(v,'toy',5);
+ });
+ add('promotion','19個から昇格','ごはんの１個で満タン。猫の前足と昇格音を確認。',v=>{seedPrints(v,119);checkMeal(v,'stamp')},'stampFood');
  add('rollover','２個押して繰り越し','空き箱で満タン。次のカードに１個。',v=>{
-  seedPrints(v,99);v.house.box='unpacked';v.house.boxPlan='nest';v.p={...boxAt};useObject(v,'box');
+  seedPrints(v,119);v.house.box='unpacked';v.house.boxPlan='nest';v.p={...boxAt};useObject(v,'box');
  },'stampBox');
- add('card','昇格直前のカード','見習い下僕の19個目。カードを閉じて、ごはんを出せます。',v=>seedPrints(v,99));
+ add('card','昇格直前のカード','見習い下僕の19個目。カードを閉じて、ごはんを出せます。',v=>seedPrints(v,119));
  add('water','水を替えて初めての押印','器に着くとスタンプが１個。',null,'waterTest');
  add('quiet-stamp','いつものひと遊び','２回目の遊び。下のコメントと肉球の数だけが変わります。',v=>{seedPrints(v,4);complete(v,'toy')});
  group='台所・小麦粉';
@@ -7781,7 +7894,7 @@ function registerChecks(){
   checkMeal(v,'top-up');v.scene='food';
  });
  add('seconds','完食したのにもう一杯','「ごはん追加」で器に近づいて、もう一度入れてみよう。スタンプは１日１回です。',v=>{
-  checkMeal(v,'stayed');prepareUntil(v,()=>v.meal==='done');
+  checkMeal(v,'stayed');prepareUntil(v,()=>v.meal==='done');v.diary.stamp=null;
   v.diary.discovery=null;v.life.pause=30;
  });
  add('avert','そばにいて、でも見ないで','食事が止まったら「目をそらす」を押す。',v=>checkMeal(v,'avert'));
@@ -7847,7 +7960,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.25.2</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.26.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -7859,12 +7972,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.25.2'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.26.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.25.2</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.26.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -8327,5 +8440,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.25.2',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.26.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
