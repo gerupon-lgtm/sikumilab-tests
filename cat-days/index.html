@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.22.0"><link rel="manifest" href="./manifest.webmanifest?v=0.22.0">
+<link rel="icon" href="./icon.svg?v=0.22.1"><link rel="manifest" href="./manifest.webmanifest?v=0.22.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.22.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.22.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -282,24 +282,24 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 const defaultCoat='monaka';
 const baseCoat={
  label:'茶トラ',fur:'#ef9037',stripe:'#7a3428',shade:'#c45c2d',tailBand:'#c45c2d',neck:'#b34b24',
- socks:'#fff1d9',bib:'#fff1d9',muzzle:'#fff5d6',iris:'#bcdc54',lookUp:'#ffe996',
- toes:'#df916c',claws:'#d28c67',pad:'#f18f90',toePad:'#ef8787',
+ socks:'#ffffff',bib:'#fff1d9',muzzle:'#fff5d6',iris:'#bcdc54',lookUp:'#ffe996',
+ toes:'#d5b6a6',claws:'#d28c67',pad:'#f18f90',toePad:'#ef8787',
  ear:'#ff927d',belly:'#f3c5ab',navel:'#ebae94',
- atlasStripe:'#663334',atlasSocks:'#fff5d6',atlasShadow:'#ffdcae',atlasToes:'#d78053',
+ atlasStripe:'#663334',atlasMuzzle:'#fff5d6',atlasToes:'#d5b6a6',
  cardIris:'white',cardFur:'#ff9939',cardStripe:'#833a2c',cardEar:'#ff8181',cardNose:'#e96460',cardMuzzle:'#fff1d9'
 };
 function coatVariant(label,fur,stripe,shade,light,iris,extra={}){
  return {...baseCoat,label,fur,stripe,shade,tailBand:stripe===fur?fur:shade,neck:shade,socks:light,bib:light,muzzle:light,
-  iris,lookUp:iris,atlasStripe:stripe,atlasSocks:light,atlasShadow:shade,
-  toes:shade,claws:shade,atlasToes:shade,cardIris:iris,cardFur:fur,cardStripe:stripe,cardMuzzle:light,...extra};
+  iris,lookUp:iris,atlasStripe:stripe,atlasMuzzle:light,
+  toes:'#b6afbb',claws:shade,atlasToes:'#b6afbb',cardIris:iris,cardFur:fur,cardStripe:stripe,cardMuzzle:light,...extra};
 }
 const catCoats={
  monaka:baseCoat,
  silver:coatVariant('サバトラ','#99a7ba','#455068','#63738c','#f6f4e9','#80dbc8'),
  tuxedo:coatVariant('黒白','#444356','#444356','#343246','#fff8ec','#f6cb62',
-  {pad:'#b27886',toePad:'#a56776',cardNose:'#c87783'}),
+  {socks:'#ffffff',pad:'#b27886',toePad:'#a56776',cardNose:'#c87783'}),
  snow:coatVariant('白猫','#fffaf0','#fffaf0','#d2cccb','#fffaf0','#80c9ed',
-  {atlasShadow:'#e5dfe0',toes:'#c8a9a8',claws:'#c8a9a8',atlasToes:'#c8a9a8'})
+  {toes:'#c8a9a8',claws:'#c8a9a8',atlasToes:'#c8a9a8'})
 };
 function knownCoat(id){return typeof id==='string'&&Object.hasOwn(catCoats,id)}
 function validCoat(id){return id===undefined||knownCoat(id)}
@@ -309,21 +309,34 @@ function coatFor(id){return knownCoat(id)?catCoats[id]:baseCoat}
 // collar, background, shadows on the floor, teeth, or effects.
 const coatSheets=new WeakMap();
 function coatSheet(style){
- if(style===baseCoat)return sheet;
+ if(!sheet.width)return sheet;
  if(coatSheets.has(style))return coatSheets.get(style);
  const layer=document.createElement('canvas');
  layer.width=sheet.width;layer.height=sheet.height;
  const ctx=layer.getContext('2d');
  ctx.drawImage(sheet,0,0);
  const pixels=ctx.getImageData(0,0,layer.width,layer.height),p=pixels.data;
+ // The near paws share a colour with the muzzle. Only the light pixels
+ // connected to the toe lines belong to the paws, including raised paws.
+ const socks=parseInt(style.socks.slice(1),16),width=sheet.width;
+ const connected=new Uint8Array(p.length/4),queue=[];
+ const rgb=i=>(p[i]<<16)|(p[i+1]<<8)|p[i+2];
+ for(let i=0;i<p.length;i+=4)if(rgb(i)===0xd78053)queue.push(i);
+ for(let n=0;n<queue.length;n++){
+  const i=queue[n];
+  for(const j of [i-4,i+4,i-width*4,i+width*4]){
+   if(connected[j/4]||rgb(j)!==0xfff5d6)continue;
+   connected[j/4]=1;queue.push(j);
+  }
+ }
  const from=new Map([
   [0xef9037,style.fur],[0x663334,style.atlasStripe],[0xb34b24,style.neck],
-  [0xffdcae,style.atlasShadow],[0xfff5d6,style.atlasSocks],[0xbcdc54,style.iris],
+  [0xffdcae,style.socks],[0xfff5d6,style.atlasMuzzle],[0xbcdc54,style.iris],
   [0xd78053,style.atlasToes],[0xff927d,style.ear]
  ].map(([key,hex])=>[key,parseInt(hex.slice(1),16)]));
  for(let i=0;i<p.length;i+=4){
   if(!p[i+3])continue;
-  const c=from.get((p[i]<<16)|(p[i+1]<<8)|p[i+2]);
+  const c=connected[i/4]?socks:from.get(rgb(i));
   if(c!==undefined){p[i]=c>>16;p[i+1]=(c>>8)&255;p[i+2]=c&255}
  }
  ctx.putImageData(pixels,0,0);
@@ -526,13 +539,27 @@ const settleAt=1.65,turnBack=5.1,inspectAt=5.95,sniffStop=inspectAt+1;
 const reliefEnd=h=>sniffStop+(h.afterSniff?flehmenBeat.end:.28);
 const coverStrokes=h=>h.scatter?strokes:quietStrokes;
 const quietStrokes=strokes.filter((_,i)=>[0,3,5,6,9,12,15].includes(i));
-const sandFlight=.43,digEnd=strokes.at(-1).launch+sandFlight+.22;
+const sandFlight=.43;
+// Three grains per stroke fan out beyond the lip after the glance.
+// Drawing, floor clutter, saving and vacuuming share the same landing points.
+const spray=[
+ [281,258],[237,297],[325,283], [299,295],[264,239],[196,283],
+ [226,262],[312,315],[272,279], [335,303],[253,313],[210,273],
+ [279,296],[228,284],[319,276], [214,305],[258,256],[293,311],
+ [273,267],[244,276],[301,280], [204,295],[267,309],[289,284],
+ [315,296],[242,244],[252,291], [229,315],[265,288],[337,287]
+].map(([x,y],i)=>{
+ const launch=strokes[6+Math.floor(i/3)].launch+(i%3)*.045;
+ const flight=.46+(i*7%5)*.052;
+ return {x,y,launch,flight,land:launch+flight,height:28+(i*13%32)};
+});
+const digEnd=Math.max(...spray.map(q=>q.land))+.16;
+
 function digTick(s,t,dt){
  const h=s.house;
  h.scatter??=Math.random()<(s.nature==='sensitive'?.45:.8);
- if(h.scatter)for(let i=0;i<grains.length;i++){
-  const land=strokes[7+2*i].launch+sandFlight;
-  if(t>=land&&t-dt<land&&!h.sand.some(p=>dist(p,grains[i])<1))h.sand.push({...grains[i]});
+ if(h.scatter)for(const {x,y,land} of spray){
+  if(t>=land&&t-dt<land&&!h.sand.some(p=>dist(p,{x,y})<1))h.sand.push({x,y});
  }
  if(t>=digEnd){
   note(s,h.sand.length?diaryLines.care.spill:diaryLines.care.clean);
@@ -1225,7 +1252,7 @@ function validDiary(s){
   if(f[0]==='sniff')return f.length===4&&num(f[1],600)&&bit(f[2])&&smells.includes(f[3]);
   if(f[0]==='nose')return f.length===3&&num(f[1],360)&&['open','quiet','cross',''].includes(f[2]);
   const current=(f.length===32||(f.length===33||f.length===34&&f[8]==='relief'&&Number.isInteger(f[33])&&num(f[33],3))&&scoops(f[32]))&&[28,29,30].every(i=>bit(f[i]))&&spots(f[31]);
-  return (f.length===24||(f.length===28||current)&&[24,25,26].every(i=>bit(f[i]))&&spots(f[27],8))&&f[0]==='room'&&[1,9,18,23].every(i=>num(f[i],1e14))&&
+  return (f.length===24||(f.length===28||current)&&[24,25,26].every(i=>bit(f[i]))&&spots(f[27],spray.length))&&f[0]==='room'&&[1,9,18,23].every(i=>num(f[i],1e14))&&
    [2,3,4,5,11,12].every(i=>num(f[i],360))&&[6,7,10,20,21,22].every(i=>bit(f[i]))&&
    activities.includes(f[8])&&doors.includes(f[13])&&boxes.includes(f[14])&&
    ['empty','done','return','eat','call','watch','follow','pause','solo'].includes(f[15])&&
@@ -1240,7 +1267,7 @@ function validDiary(s){
    jobDay(v)<=s.day&&(!i||jobDay(v)>=jobDay(d.jobs[i-1])))||
   !Array.isArray(d.attempts)||d.attempts.length>Math.floor(d.jobs.length/2)||!d.attempts.every(x=>smells.includes(x))||
   !['',...smells].includes(d.ticket)||progress(d).available<0)return false;
- if(!legacy&&(!Array.isArray(h.sand)||h.sand.length>8||h.sand.some(p=>!p||!num(p.x,360)||!num(p.y,360))||
+ if(!legacy&&(!Array.isArray(h.sand)||h.sand.length>spray.length||h.sand.some(p=>!p||!num(p.x,360)||!num(p.y,360))||
   h.water!==d.jobs.includes(s.day+'water')||h.tray!==d.jobs.includes(s.day+'tray')||typeof h.scuffs!=='boolean'))return false;
  if(typeof h.looked!=='boolean'||!doors.includes(h.door)||!boxes.includes(h.box)||!['','through','pass'].includes(h.doorPlan)||!['','nest','ignore'].includes(h.boxPlan)||
   (h.door!=='shut')!==d.jobs.includes(s.day+'door')||(!['sealed','unpacked'].includes(h.box))!==d.jobs.includes(s.day+'box')||
@@ -2718,8 +2745,8 @@ function biteFace(dx,gentle){
 }
 
 function upwardEyes(){
-  for(const x of [-9,10]){
-   oval(x,-1,6,6,catStyle.lookUp);oval(x-2,-3,3,4,ink,ink);r(x-4,-6,2,2,'white');
+  for(const x of [-13,6]){
+   oval(x,0,6,6,catStyle.iris);oval(x-1,-2,4,4,ink,ink);r(x-3,-5,2,2,'white');
   }
 }
 
@@ -3177,12 +3204,27 @@ function plume(b){
 }
 // Pixel-art poses for the tussle and wash. Keep the face and markings of the
 // standing frames, articulate the wrists, ankles and tail around the same tip.
+// Finish the outline and fill on an integer grid before applying the
+// camera transform. Painting fractional rows separately bleeds ink into fur.
+const ovalTiles=new Map();
 function oval(x,y,w,h,c,b=ink){
- for(let i=-h;i<=h;i++){
-  const d=Math.round(w*Math.sqrt(1-(i/(h+.35))**2));
-  r(x-d,y+i,2*d+1,1,b);
-  if(Math.abs(i)<h-1&&d>2)r(x-d+2,y+i,2*d-3,1,c);
+ w=Math.round(w);h=Math.round(h);
+ const key=[w,h,c,b].join('/');
+ let tile=ovalTiles.get(key);
+ if(!tile){
+  tile=document.createElement('canvas');tile.width=2*w+1;tile.height=2*h+1;
+  const ctx=tile.getContext('2d');
+  for(let i=-h;i<=h;i++){
+   const d=Math.round(w*Math.sqrt(1-(i/(h+.35))**2));
+   ctx.fillStyle=b;ctx.fillRect(w-d,h+i,2*d+1,1);
+   if(Math.abs(i)<h-1&&d>2&&c!==b){
+    ctx.fillStyle=c;ctx.fillRect(w-d+2,h+i,2*d-3,1);
+   }
+  }
+  if(ovalTiles.size>=384)ovalTiles.delete(ovalTiles.keys().next().value);
+  ovalTiles.set(key,tile);
  }
+ g.drawImage(tile,Math.round(x)-w,Math.round(y)-h);
 }
 function limb(x,y,u,v,w,c=catStyle.fur){
  const count=Math.ceil(Math.hypot(u-x,v-y)/2)+1;
@@ -4377,9 +4419,10 @@ function drawDigging(s){
   const {reach,lift}=paws[i],x=-18+i*17;
   limb(x,-27+bob,x-reach*1.8,-7-lift*1.8,7);paw(x-reach*1.8,-6-lift*1.8);
  }
- limb(-10,-32,-20-8*look,-47-15*look,14);
- oval(-15,-28-11*look,8,6,red);oval(-15,-25-11*look,4,4,gold);
- g.translate(-21-9*look,-47-22*look+bob);g.rotate(.18-.64*look);
+ // Rotate about the base of the skull. The neck stays tucked in the chest.
+ oval(-10,-34,17,16,catStyle.fur);
+ oval(-14,-29,10,5,red);oval(-15,-25,4,4,gold);
+ g.translate(-20,-33+bob);g.rotate(.16-.43*look);g.translate(-3,-15);
  face(0,0,false,0);
  if(look>.5){
   upwardEyes();
@@ -4387,22 +4430,24 @@ function drawDigging(s){
  g.restore();
  if(t<1.7)rainbowPatch(t,smooth(t,.15,1.65));
  trayRim();
- for(const [i,{side,launch}] of sequence.entries()){
+ for(const {side,launch} of sequence){
   const age=t-launch;
   if(age<0||age>=sandFlight)continue;
   const u=age/sandFlight;
   for(let j=0;j<(s.house.scatter?5:1);j++){
-   const f=clamp(u*1.48-j*.14,0,1);
+   const f=clamp(u*1.48-j*.11,0,1);
    if(f<=0||f>=1)continue;
    const x=314+side*5+(j-1)*3+f*(10+j*3)*power;
    const y=248-(8+j*4)*power*4*f*(1-f);
    r(x,y,3,3,'#a86b34');r(x,y-1,3,2,cream);
   }
-  // Only the five grains that will actually land may cross the tray lip.
-  if(s.house.scatter&&i>=7&&i%2){
-   const q=grains[(i-7)/2],x=317+(q.x-317)*u,y=247+(q.y-247)*u-98*u*(1-u);
-   oval(Math.round(x),Math.round(y),3,3,cream,'#9b5b35');
-  }
+ }
+ if(s.house.scatter)for(const q of spray){
+  if(t<q.launch||t>=q.land)continue;
+  const u=(t-q.launch)/q.flight;
+  const x=314+(q.x-314)*u,y=248+(q.y-248)*u-4*q.height*u*(1-u);
+  oval(x,y,3,3,cream,'#9b5b35');
+  r(x-1,y-2,2,2,'white');
  }
 }
 function momentArt(s){
@@ -5112,7 +5157,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.22.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.22.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -6703,7 +6748,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.22.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.22.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -7408,7 +7453,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.22.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.22.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -7420,12 +7465,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.22.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.22.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.22.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.22.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -7882,5 +7927,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.22.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.22.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
