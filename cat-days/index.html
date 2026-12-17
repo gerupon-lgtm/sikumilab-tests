@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.22.1"><link rel="manifest" href="./manifest.webmanifest?v=0.22.1">
+<link rel="icon" href="./icon.svg?v=0.23.0"><link rel="manifest" href="./manifest.webmanifest?v=0.23.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.22.1</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.23.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -394,6 +394,10 @@ const tabbyMarks={
  nape(){
   for(const i of [-1,0,1])r(i*5-1,-10,3,5+(i===0?2:0),catStyle.stripe);
   r(-13,0,5,2,catStyle.stripe);r(8,0,5,2,catStyle.stripe);
+ },
+ bowl(hip,top){
+  for(const i of [-1,0,1])r(hip-8+i*9,top-17,4,10,catStyle.stripe);
+  for(const j of [5,11])r(hip+6,top+j,11,3,catStyle.stripe);
  },
  scratch(hip,back){
   for(const i of [-1,1])for(const j of [0,1])r(hip+i*(10-j)-2,back-4+j*5,5,2,catStyle.stripe);
@@ -522,7 +526,13 @@ function validMatch(s){
 // A trial chooses the initial situation. It never awards a separate result.
 const sitting=['sitDown','lapHop','onLap','bellyUp'];
 const hiddenCat=['underSofa','watchFeet','scratch'];
-const extraPhases=[...sitting,...hiddenCat,'toTray','relief','digging','dashOut','chaseStart','playTag','tagTurn','checkpoint','circle','breakAway','reinvite','scoot','sideJump','grit','trackHome'];
+const scratchBowl={x:122,y:250};
+const bowlPhases=['toScratchBowl','bowlScratch','bowlSleep','leaveBowl'];
+const trayRoutes=['dash','direct','viaDash','wash'];
+function afterTrayRoute(roll){
+ return roll<.35?'dash':roll<.65?'direct':roll<.85?'viaDash':'wash';
+}
+const extraPhases=[...bowlPhases,'toGroom',...sitting,...hiddenCat,'toTray','relief','digging','dashOut','chaseStart','playTag','tagTurn','checkpoint','circle','breakAway','reinvite','scoot','sideJump','grit','trackHome'];
 const fixtures={seat:{x:94,y:295},water:{x:194,y:153},tray:{x:245,y:220}};
 const clumps=[{x:111,y:135},{x:247,y:183},{x:147,y:224}];
 const grains=[{x:297,y:273},{x:272,y:249},{x:258,y:270},{x:245,y:276},{x:304,y:284}];
@@ -563,7 +573,9 @@ function digTick(s,t,dt){
  }
  if(t>=digEnd){
   note(s,h.sand.length?diaryLines.care.spill:diaryLines.care.clean);
-  roomPhase(s.life,'dashOut');
+  const route=h.trayRoute??=afterTrayRoute(Math.random());
+  if(route==='direct'||route==='viaDash')h.bowlNap??=Math.random()<.4;
+  roomPhase(s.life,route==='wash'?'toGroom':route==='direct'?'toScratchBowl':'dashOut');
  }
 }
 const inLap=s=>['onLap','bellyUp'].includes(s.life.phase);
@@ -738,7 +750,26 @@ function momentTick(s,dt){
   digTick(s,t,dt);
  }else if(m==='dashOut'){
   if(go({x:74,y:191},305)){
-   note(s,diaryLines.care.dash);witness(s,'dashOut');restCat(s,5);
+   note(s,diaryLines.care.dash);witness(s,'dashOut');
+   if(h.trayRoute==='viaDash')to('toScratchBowl');else restCat(s,5);
+  }
+ }else if(m==='toScratchBowl'){
+  if(go(scratchBowl,148))to('bowlScratch');
+ }else if(m==='bowlScratch'){
+  if(t>=3.42&&t-dt<3.42){
+   note(s,diaryLines.care.bowlScratch);witness(s,'bowlClaws');
+  }
+  if(t>=3.8)to(h.bowlNap?'bowlSleep':'leaveBowl');
+ }else if(m==='bowlSleep'){
+  if(t>=3.7&&t-dt<3.7){
+   note(s,diaryLines.rest.bowlSleep);witness(s,'bowlNap');
+  }
+  if(t>=10)to('leaveBowl');
+ }else if(m==='leaveBowl'){
+  if(go({x:185,y:243},93))restCat(s,4);
+ }else if(m==='toGroom'){
+  if(go({x:188,y:234},107)){
+   note(s,diaryLines.care.trayGroom);to('wash');
   }
  }else if(m==='grit'){
   if(t>.17)witness(s,'grit');
@@ -838,7 +869,9 @@ function validMoments(s){
  if(['vacuum','mop'].includes(s.chore)?!spot(h.head):h.head!==undefined)return false;
  const mask=n=>Number.isInteger(n)&&n>=0&&n<=7;
  if((s.chore==='scoop'||h.bits!==undefined||h.raked!==undefined)&&(h.tray||!mask(h.bits)||!mask(h.raked)))return false;
- if(['toTray','relief','digging','dashOut'].includes(p)&&!h.tray)return false;
+ if(['toTray','relief','digging','dashOut','toGroom',...bowlPhases].includes(p)&&!h.tray)return false;
+ if(h.trayRoute!==undefined&&!trayRoutes.includes(h.trayRoute))return false;
+ if(h.bowlNap!==undefined&&typeof h.bowlNap!=='boolean')return false;
  if(extraPhases.includes(p)&&(!['empty','done'].includes(s.meal)||s.scene!=='room'))return false;
  return ['hook','encore','scatter','highSeat','afterSniff','invited','unseen','hiddenOnce','blockedOnce','followed'].every(k=>h[k]===undefined||typeof h[k]==='boolean');
 }
@@ -862,7 +895,7 @@ const jobKind=id=>id.replace(/^\d+/,'');
 const jobDay=id=>parseInt(id,10);
 const faceValue=(d,i)=>i<d.legacy&&jobKind(d.jobs[i])==='food'?2:chores[jobKind(d.jobs[i])][1];
 const endings={
- flehmen:'フレーメン反応',
+ flehmen:'フレーメン反応',bowlClaws:'トイレのあとにバリバリ',bowlNap:'そのまま、おやすみ',
  whiteCat:'白猫になりました',whiteAgain:'洗ったばかりなのに',
  early:'呼ぶ前に戻ってきた',called:'ご飯の付き添い',stayed:'そこにいてね',
  selfReturn:'ひとりで戻れます',alone:'離れて見守る食卓',
@@ -1942,6 +1975,7 @@ const diaryLines={
   circle:'逃げる先へ走った。',
  },
  rest:{
+  bowlSleep:'爪をといだその場所で、くるりと丸くなって眠った。',
   seat:'ベッドのふちに腰をおろした。',
   away:'戻ると、膝が軽くなっていた。',
   lap:'膝の上で眠ってしまった。',
@@ -1955,6 +1989,8 @@ const diaryLines={
   spill:'勢いよく砂をかけた。床にも、ぱらぱら。',
   wall:'壁をかいた。砂はこぼれなかった。',
   clean:'夢中で砂をかいた。ひと粒もこぼれていない。',
+  bowlScratch:'トイレを出て、バリバリボウルでひとしきり爪をといだ。',
+  trayGroom:'トイレのあと、何事もなかったように毛づくろい。',
   dash:'掃除が終わったとたんに使って、猛ダッシュ。',
   grit:'猫砂を踏んだ。足の裏に一粒。',
  },
@@ -4064,7 +4100,74 @@ function drawStamp(s){
  g.restore();
 }
 
+// The cardboard rings and the front wall share one centre with the cat's landing.
+function cardboardBowl(){
+ const {x,y}=scratchBowl;
+ shadow(x,y+9,37,7);
+ oval(x,y,34,13,'#a86037');
+ oval(x,y-4,37,14,'#d88645');
+ oval(x,y-10,38,16,'#ffdda0');
+ oval(x,y-10,33,12,'#e7ac69','#ad6839');
+ for(let i=0;i<4;i++){
+  g.beginPath();g.ellipse(x,y-10,28-i*6,9-i*2,0,0,Math.PI*2);
+  g.strokeStyle='#b57240';g.lineWidth=1;g.stroke();
+ }
+ for(let i=-29;i<=29;i+=3){
+  const dy=Math.round(14*Math.sqrt(1-i*i/1300));
+  r(x+i,y-10+dy,1,2,'#94512f');
+ }
+ r(x-17,y+5,34,2,'#f9b154');
+ r(x-5,y+5,11,6,'#713e31');
+ r(x-3,y+6,7,3,cream);
+}
+function bowlPose(l){
+ const nap=l.phase==='bowlSleep',t=l.time;
+ const tuck=nap?smooth(t,.04,1.16):0;
+ const breath=tuck*Math.sin(t*2.8);
+ const active=!nap&&scratchStroke(t)>=0&&t<3.5;
+ const beat=(t%scratchCycle)/scratchBeat,cycle=beat*Math.PI;
+ const sway=active?Math.sin(cycle):0;
+ const hip=20+6*sway-7*tuck,top=-35+3*sway+9*tuck+breath;
+ const headX=-23+4*tuck,headY=-45+Math.abs(sway)*4+17*tuck+breath;
+ g.save();g.translate(scratchBowl.x,scratchBowl.y-4);g.scale(l.right?-.56:.56,.56);
+ // A raised tail follows the hips, then folds around the resting paws.
+ const tip=54-79*tuck,tipY=-73+66*tuck+3*Math.sin(5*t)*(1-tuck);
+ const curl=[hip+11,top,40,top+4,46,-40+27*tuck,46-7*tuck,-49+45*tuck,
+  44-16*tuck,-58+59*tuck,46-37*tuck,-66+68*tuck,49-59*tuck,-72+72*tuck,tip,tipY];
+ function tail(){
+  shape(curl,null,ink,14);shape(curl,null,catStyle.fur,10);
+  shape(curl.slice(-4),null,catStyle.stripe,9);
+ }
+ if(tuck<.7)tail();
+ oval(hip,top,24,23,catStyle.fur);
+ limb(hip,top,-11,-30+7*tuck,21);
+ oval(hip+4,top+11,16,13,catStyle.fur);
+ markCat('bowl',hip,top);
+ paw(hip-2,-7);
+ oval(-12,-25+4*tuck,15,14,catStyle.bib);
+ for(const d of [-1,1]){
+  const p=(beat+(d===1?1:0))%2;
+  const pull=active?Math.sin((p-.5)*Math.PI):0;
+  const x=-23+d*11+13*pull+10*tuck;
+  const y=-4+d*4+4*pull-(active&&p>1?8*Math.sin((p-1)*Math.PI):0);
+  limb(-12+d*8,-26+7*tuck,x,y,7);paw(x,y);
+  if(active&&p<.68){
+   for(const k of [-1,1])r(x-11,y+3*k,7,2,'#fff2cd');
+   r(x-15,y-5,3,3,gold);
+  }
+ }
+ oval(-15,headY+18,15,5,red);oval(-14,headY+21,4,4,gold);
+ face(headX,headY,nap&&t>.57,.17+.14*tuck);
+ if(tuck>=.7)tail();
+ g.restore();
+ if(nap&&t>1.3){
+  const u=(t-1.3)%2;
+  printLabel('z',scratchBowl.x+15+Math.round(3*u),scratchBowl.y-37-Math.round(u*6),11,cream,16,.75);
+  if(u>.7)printLabel('Z',scratchBowl.x+27,scratchBowl.y-49-Math.round(u*4),14,cream,18,.75);
+ }
+}
 function fixturesArt(h){
+ cardboardBowl();
  // Bowl and the tray stay clear of the room's route to the dish.
  shadow(163,145,18,5);block(146,134,35,13,'#3687ba');
  block(145,129,37,12,cream);r(149,132,29,6,h.water?'#4fd6ec':'#428eae');
@@ -4467,6 +4570,7 @@ function momentArt(s){
   cat(x,y,0,roomCatScale,l.right);bubble('ザリッ！',p.x,p.y-79);return;
  }
  if(m==='sideJump')return sideways(c,l,s.house.invited);
+ if(m==='bowlScratch'||m==='bowlSleep')return bowlPose(l);
  if(m==='relief')return drawRelief(s);
  if(m==='digging')return drawDigging(s);
  const still=m==='tagTurn'||m==='circle'&&t>.75||m==='breakAway'&&t<=detour.standoff||m==='checkpoint'||m==='toTray'&&t<2.66;
@@ -5157,7 +5261,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.22.1　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.23.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -6035,7 +6139,7 @@ function extraState(id){
   if(id==='rollOver'||id==='lightKnees')lapReturn(v,3600,id==='rollOver'?.5:.1);
  }else if(id==='topBite')beginPet(v,'bite');
  else if(id==='trayMess'||id==='trayClean'){
-  h.scatter=id==='trayMess';h.highSeat=h.scatter;h.afterSniff=false;h.traySniffed=true;goToFixture(v,'tray');
+  h.trayRoute='dash';h.scatter=id==='trayMess';h.highSeat=h.scatter;h.afterSniff=false;h.traySniffed=true;goToFixture(v,'tray');
  }else if(id==='stepSand'||id==='vacuumTest'){
   h.tray=true;v.diary.jobs.push('1tray');h.sand=grains.map(pt=>({...pt}));
   if(id==='stepSand')move(v,275,278);else beginVacuum(v);
@@ -6058,6 +6162,11 @@ function momentCaption(msg){
  if(s.chore==='mop')return '柄を動かして、白い足跡を拭こう。\nあと '+s.kitchen.prints.length+' か所';
  if(s.chore==='vacuum')return '柄を動かして、ヘッドで砂を吸おう。\nあと'+h.sand.length+'粒';
  if(showClue(s))return 'ソファに爪の跡。\n……でも、現場は見ていない。';
+ if(m==='toScratchBowl')return 'バリバリボウルへ、まっしぐら。';
+ if(m==='bowlScratch')return s.life.time>=3.5||scratchStroke(s.life.time)<0?'ふぅ。':'バリッ、バリッ、バリッ！';
+ if(m==='bowlSleep')return s.life.time<1.2?'くるり。':'下僕「そこで寝るの？」';
+ if(m==='leaveBowl')return 'すたすた。';
+ if(m==='toGroom')return '何事もなかったように……';
  if(m==='relief'){
   const t=s.life.time;
   if(t<1)return 'ザッ、ザッ。';
@@ -6748,7 +6857,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.22.1',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.23.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -7165,6 +7274,13 @@ function checkTray(v,high=v.house.highSeat,sniff=false){
  cleanAt(v,{x:299,y:179},{x:55,y:179});
  prepareUntil(v,()=>v.life.phase==='relief');
 }
+function checkAfterTray(route,nap=false){
+ return v=>{
+  checkTray(v);
+  v.house.trayRoute=route;v.house.bowlNap=nap;
+  prepareUntil(v,()=>v.life.phase==='digging'&&v.life.time>=digEnd-.85);
+ };
+}
 function checkToy(v,phase){
  v.scene='toy';v.sleepy=phase==='sleep';moveGrip(v,245,300);
  const wait=k=>prepareUntil(v,()=>v.toy.phase===k);
@@ -7300,6 +7416,10 @@ function registerChecks(){
  add('tray-low','腰を落として、盛大に','じっと一点を見つめたあと、砂が床まで飛びます。',v=>checkTray(v,false),'trayMess','dashOut');
  add('tray-high','お尻を上げて、そっと','すっと前足を伸ばし、静かに埋めます。',v=>checkTray(v,true),'trayClean','dashOut');
  add('tray-sniff','自分のにおいでフレーメン','すんすん、ぴたり。口が開いてから、静かに埋めます。',v=>checkTray(v,true,true),'trayClean','dashOut');
+ add('bowl-direct','トイレから爪とぎに直行','ラグの左へ。前足を交互に動かし、お尻もふりふり。',checkAfterTray('direct'),'trayClean','bowlClaws');
+ add('bowl-dash','猛ダッシュからの爪とぎ','砂を飛ばして駆け抜け、戻ってきたらバリバリ。',checkAfterTray('viaDash'),'trayMess','bowlClaws');
+ add('bowl-nap','爪をといで、そのまま寝る','バリバリボウルの中で前足をしまい、しっぽを巻いて眠ります。',checkAfterTray('direct',true),'trayClean','bowlNap');
+ add('after-tray-groom','トイレのあとに毛づくろい','ラグへ歩いていき、すました顔で前足をぺろぺろ。',checkAfterTray('wash'),'trayClean');
  add('grit','足の裏に一粒','猫砂を踏む直前から。音と反応を確認。',null,'stepSand','grit');
  add('vacuum','掃除機で砂を吸う','柄を動かして、砂の上にヘッドを通します。',null,'vacuumTest');
  group='膝の上・足元';
@@ -7453,7 +7573,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.22.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.23.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -7465,12 +7585,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.22.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.23.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.22.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.23.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -7798,7 +7918,8 @@ function roomSounds(s){
   if(index>=0&&roomCue!==m+index){roomCue=m+index;touchSound(s.house.scatter?'brush':'softBrush')}
   return;
  }
- const scraping=m==='scratch'||m==='watchFeet';
+ if(m==='bowlScratch'&&t>=3.5)return;
+ const scraping=m==='scratch'||m==='watchFeet'||m==='bowlScratch';
  const id=m+(scraping?scratchStroke(t):k);
  if(roomCue===id)return;
  roomCue=id;
@@ -7927,5 +8048,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.22.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.23.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
