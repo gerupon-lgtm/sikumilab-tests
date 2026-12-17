@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.24.0"><link rel="manifest" href="./manifest.webmanifest?v=0.24.0">
+<link rel="icon" href="./icon.svg?v=0.25.0"><link rel="manifest" href="./manifest.webmanifest?v=0.25.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.24.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.25.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -526,6 +526,56 @@ function validMatch(s){
 // A trial chooses the initial situation. It never awards a separate result.
 const sitting=['sitDown','lapHop','onLap','bellyUp'];
 const hiddenCat=['underSofa','watchFeet','scratch'];
+// Keep the sleeping room pose and its visit reason intact during the close-up.
+const tailHits=[1.62,2.87];
+const napPets=['purr','peek','belly','bite','leave'];
+const napSniffs={still:'bliss',ear:'bliss',tail:'zen',push:'escape',swat:'escape'};
+function enterNap(s,pet){
+ if(s.scene!=='room'||s.life.phase!=='bowlSleep'||s.action||s.chore)return false;
+ s.target=null;s.finger=0;s.pet=0;s.touch=newTouch();s.scene='pet';
+ s.life.time=Math.max(1.3,s.life.time);
+ s.napTouch={pet:pet||'purr',t:0,total:0,x:180,y:185,active:false};
+ return true;
+}
+function napStroke(s,length,point,roll){
+ const a=s.napTouch;
+ if(!length||a.pet==='bite'||a.pet==='leave')return false;
+ if(!a.active){
+  const u=roll??Math.random();
+  a.pet=u<.48?'purr':u<.77?'peek':'belly';a.active=true;
+  if(a.pet==='purr')note(s,diaryLines.touch.purr);
+ }
+ a.t=0;a.total+=length;
+ if(point){a.x=point.x;a.y=point.y}
+ if(a.total>=(s.nature==='sensitive'?385:605)){
+  a.pet=Math.random()<.5?'bite':'leave';
+  note(s,diaryLines.touch[a.pet==='bite'?'bite':'napLeave']);
+ }
+ return true;
+}
+function exitNap(s,wake=false){
+ delete s.napTouch;
+ if(wake){roomPhase(s.life,'leaveBowl');offended(s)}
+ else s.life.time=Math.min(s.life.time,4);
+}
+function tickNap(s,dt){
+ const a=s.napTouch;
+ a.t=Math.min(30,a.t+dt);
+ if(a.pet==='leave'&&a.t>=.92){
+  exitNap(s,true);s.scene='room';s.touch=newTouch();
+ }
+}
+function napResult(ticket,u){
+ return ticket==='escape'?(u<.6?'push':'swat'):ticket==='zen'||u<.33?'tail':u<.64?'ear':'still';
+}
+function validNap(s){
+ const a=s.napTouch;
+ if(a===undefined)return !s.diary?.sniff?.nap;
+ return !!a&&s.life?.phase==='bowlSleep'&&['pet','sniff'].includes(s.scene)&&!s.finger&&
+  napPets.includes(a.pet)&&typeof a.active==='boolean'&&
+  [a.x,a.y,a.t,a.total].every(n=>Number.isFinite(n)&&n>=0)&&a.x<=360&&a.y<=360&&a.t<=30&&
+  (s.scene!=='sniff'||Object.hasOwn(napSniffs,s.diary?.sniff?.nap));
+}
 const scratchBowl={x:122,y:250};
 const bowlPhases=['toScratchBowl','bowlScratch','bowlSleep','leaveBowl'];
 // Keep a spontaneous visit independent of the last litter-box outcome.
@@ -880,6 +930,7 @@ function checkFloor(s){
  h.sand.splice(i,1);roomPhase(s.life,'grit');note(s,diaryLines.care.grit);
 }
 function validMoments(s){
+ if(!validNap(s))return false;
  const h=s.house,p=s.life?.phase;
  const spot=q=>q&&Number.isFinite(q.x)&&Number.isFinite(q.y)&&q.x>=0&&q.x<=360&&q.y>=0&&q.y<=360;
  if(s.chore!==undefined&&(!['scoop','vacuum','mop'].includes(s.chore)||!freeRoom(s)||s.action||s.target||s.flow))return false;
@@ -895,7 +946,7 @@ function validMoments(s){
  if(bowlPhases.includes(p)&&!bowlVisit&&!h.tray)return false;
  if(h.trayRoute!==undefined&&!trayRoutes.includes(h.trayRoute))return false;
  if(h.bowlNap!==undefined&&typeof h.bowlNap!=='boolean')return false;
- if(extraPhases.includes(p)&&(!['empty','done'].includes(s.meal)||s.scene!=='room'))return false;
+ if(extraPhases.includes(p)&&(!['empty','done'].includes(s.meal)||(s.scene!=='room'&&!s.napTouch)))return false;
  return ['hook','encore','scatter','highSeat','afterSniff','invited','unseen','hiddenOnce','blockedOnce','followed'].every(k=>h[k]===undefined||typeof h[k]==='boolean');
 }
 
@@ -918,6 +969,7 @@ const jobKind=id=>id.replace(/^\d+/,'');
 const jobDay=id=>parseInt(id,10);
 const faceValue=(d,i)=>i<d.legacy&&jobKind(d.jobs[i])==='food'?2:chores[jobKind(d.jobs[i])][1];
 const endings={
+ napStill:'寝息のおすそわけ',napEar:'耳だけぴくっ',napTail:'しっぽだけご立腹',napPush:'肉球でお断り',napSwat:'寝起きの一発',
  idleClaws:'気まぐれにバリバリ',idleNap:'ぴったりの寝床',
  flehmen:'フレーメン反応',bowlClaws:'トイレのあとにバリバリ',bowlNap:'そのまま、おやすみ',
  whiteCat:'白猫になりました',whiteAgain:'洗ったばかりなのに',
@@ -1115,23 +1167,35 @@ function sniffChoice(s,roll){
  const chance=s.contact.tone==='cross'?.82:s.nature==='sensitive'?.55:s.nature==='patient'?.29:.4;
  return roll<chance-.18*trust?'escape':roll>.8?'zen':'bliss';
 }
-function startSniff(s){
+function startSniff(s,forcedNap){
+ if(s.napTouch&&['bite','leave'].includes(s.napTouch.pet))return false;
  const d=s.diary;
  if(s.scene!=='pet'||s.finger||petLocked(s.touch)||!progress(d).available||!['empty','done'].includes(s.meal))return false;
  if(!d.ticket||s.catTime>=d.reconsider){
   d.ticket=sniffChoice(s,Math.random());d.reconsider=s.catTime+20;
  }
- d.sniff={t:0,tried:false};d.reel=[];d.sample=0;s.pet=0;s.touch=newTouch();s.scene='sniff';return true;
+ d.sniff={t:0,tried:false};
+ if(s.napTouch)d.sniff.nap=forcedNap||napResult(d.ticket,Math.random());
+ d.reel=[];d.sample=0;s.pet=0;s.touch=newTouch();s.scene='sniff';return true;
 }
 function leanIn(s){
  const d=s.diary,a=d.sniff;
  if(s.scene!=='sniff'||!a||a.tried||a.t<1.25||!progress(d).available)return false;
+ if(a.nap)d.ticket=napSniffs[a.nap];
  a.tried=true;a.t=0;d.attempts.push(d.ticket);
  return true;
 }
+function sniffDone(a){return a.t>=(a.nap?3.4:1.95)}
 function tickSniff(s,dt){
  const d=s.diary,a=d.sniff;
  a.t=Math.min(6,a.t+dt);
+ if(a.nap){
+  if(a.tried&&a.t>=3.4&&a.t-dt<3.4){
+   note(s,diaryLines.touch[a.nap]);
+   witness(s,'nap'+a.nap[0].toUpperCase()+a.nap.slice(1));
+  }
+  return;
+ }
  if(a.tried&&a.t>=1.95&&a.t-dt<1.95){
   note(s,diaryLines.touch[d.ticket]);
   witness(s,d.ticket);
@@ -1140,12 +1204,14 @@ function tickSniff(s,dt){
 function finishSniff(s){
  const d=s.diary;
  if(d.sniff.tried){
-  if(d.sniff.t<1.95)return false;
-  if(d.ticket==='escape'){
+  if(!sniffDone(d.sniff))return false;
+  if(d.sniff.nap)exitNap(s,d.sniff.nap==='swat');
+  else if(d.ticket==='escape'){
    s.life.goal={x:s.cat.x<180?285:76,y:202};s.life.right=s.cat.x<180;roomPhase(s.life,'flee');
   }else roomPhase(s.life,'afterPetWash');
   d.ticket='';delete d.reconsider;
  }
+ if(s.napTouch)exitNap(s);
  d.sniff=null;return true;
 }
 
@@ -1161,7 +1227,7 @@ function pose(s){
  const n=Math.round;
  if(s.scene==='kitchen')return kitchenPose(s.kitchen);
  if(s.scene==='hug')return ['hug',n(d.hug.t*100),d.hug.result];
- if(s.scene==='sniff')return ['sniff',n(d.sniff.t*100),+d.sniff.tried,d.ticket];
+ if(s.scene==='sniff')return ['sniff',n(d.sniff.t*100),+d.sniff.tried,d.ticket,...(d.sniff.nap?[d.sniff.nap,+l.right]:[])];
  if(s.scene==='pet'&&s.finger)return ['nose',n(s.finger*100),s.contact.tone];
  return ['room',n(s.catTime*100),n(s.cat.x),n(s.cat.y),n(s.p.x),n(s.p.y),+s.look,+!!s.target,
   l.phase,n(l.time*100),+l.right,n(l.wand.x),n(l.wand.y),h.door,h.box,s.meal,n(s.remaining*100),
@@ -1220,7 +1286,7 @@ function frameState(frame,day){
  if(frame[0]==='kitchen')return {kitchen:replayKitchen(frame)};
  if(frame[0]==='hug')return {diary:{hug:{t:frame[1]/100,result:frame[2]}}};
  if(frame[0]==='nose')return {finger:frame[1]/100,contact:{tone:frame[2]}};
- if(frame[0]==='sniff')return {diary:{ticket:frame[3],sniff:{t:frame[1]/100,tried:!!frame[2]}}};
+ if(frame[0]==='sniff')return {life:{right:!!frame[5]},diary:{ticket:frame[3],sniff:{t:frame[1]/100,tried:!!frame[2],nap:frame[4]}}};
  const [,time,x,y,px,py,look,move,phase,t,right,wx,wy,door,box,meal,remaining,prior,age,greeting,visiting,cue,holding,round]=frame;
  return {day,devoted:!!frame[30],kitchen:{prints:unpackSpots(frame[31])},catTime:time/100,cat:{x,y},p:{x:px,y:py},look:!!look,target:move?{x:px,y:py}:null,
   life:{phase,time:t/100,right:!!right,wand:{x:wx,y:wy},round},house:{door,box,water:!!frame[24],tray:!!frame[25],scuffs:!!frame[26],sand:unpackSpots(frame[27]),scatter:!!frame[28],invited:!!frame[29],extraFood:frame[32]||0,highSeat:!!(frame[33]&1),afterSniff:!!(frame[33]&2)},meal,remaining:remaining/100,
@@ -1306,7 +1372,7 @@ function validDiary(s){
   if(f[0]==='kitchen')return (f.length===11||(f.length===17||f.length===18&&Number.isInteger(f[17])&&num(f[17],7))&&[11,13,15].every(i=>bit(f[i]))&&
    Number.isInteger(f[12])&&num(f[12],3)&&Number.isInteger(f[14])&&num(f[14],f[9])&&spots(f[16]))&&kitchenPhases.includes(f[1])&&f.slice(2,10).every(Number.isSafeInteger)&&num(f[9],2)&&['','saved','tipped'].includes(f[10])&&num(f[2])&&num(f[3],fullCoat)&&num(f[4],fullCoat)&&num(f[5],63)&&num(f[6],5)&&bit(f[7])&&bit(f[8]);
   if(f[0]==='hug')return f.length===3&&num(f[1],500)&&hugs.includes(f[2]);
-  if(f[0]==='sniff')return f.length===4&&num(f[1],600)&&bit(f[2])&&smells.includes(f[3]);
+  if(f[0]==='sniff')return (f.length===4||f.length===6&&Object.hasOwn(napSniffs,f[4])&&bit(f[5]))&&num(f[1],600)&&bit(f[2])&&smells.includes(f[3]);
   if(f[0]==='nose')return f.length===3&&num(f[1],360)&&['open','quiet','cross',''].includes(f[2]);
   const current=(f.length===32||(f.length===33||f.length===34&&f[8]==='relief'&&Number.isInteger(f[33])&&num(f[33],3))&&scoops(f[32]))&&[28,29,30].every(i=>bit(f[i]))&&spots(f[31]);
   return (f.length===24||(f.length===28||current)&&[24,25,26].every(i=>bit(f[i]))&&spots(f[27],spray.length))&&f[0]==='room'&&[1,9,18,23].every(i=>num(f[i],1e14))&&
@@ -1541,6 +1607,7 @@ function newFeeling(s,forced=''){
  f.onset=forced?0:105+Math.round(70*Math.random());f.rewarded=false;
 }
 function isPurring(s){
+ if(s.napTouch)return s.scene==='pet'&&s.napTouch.active&&s.napTouch.pet==='purr'&&s.napTouch.t<1.24;
  const c=s.touch,f=s.contact;
  return s.scene==='pet'&&c.phase==='stroke'&&c.timer<.84&&
   f.tone==='open'&&s.catTime<f.until&&c.travel>=f.onset;
@@ -1569,7 +1636,8 @@ function petLocked(c){
 }
 // Only movement over fur counts. A stationary finger, the nose greeting and
 // time spent in the background cannot push the cat past its tolerance.
-function stroke(s,travel){
+function stroke(s,travel,point){
+ if(s.napTouch)return napStroke(s,travel,point);
  const c=s.touch;
  if(!travel||petLocked(c)||s.finger>0)return false;
  if(!c.mood)beginPet(s);
@@ -1605,6 +1673,7 @@ function stroke(s,travel){
  return true;
 }
 function tickPet(s,dt){
+ if(s.napTouch)return tickNap(s,dt);
  const c=s.touch;
  if(s.finger>0){
   const before=noseTime(s);
@@ -1969,6 +2038,12 @@ const diaryLines={
   content:'なでていると、満足そうに目を閉じた。',
   pullBack:'手を近づけると、すっと身を引いた。',
   nip:'指先を、かぷっと甘噛みした。',
+  napLeave:'撫ですぎたら、黙ってボウルから出ていった。',
+  still:'猫吸いの間も、丸くなったまま眠っていた。',
+  ear:'顔を寄せたら、耳だけぴくぴく。',
+  tail:'猫吸いをしたら、しっぽだけが抗議していた。',
+  push:'顔を寄せると、前足でそっと押し返された。',
+  swat:'ボウルで寝ていた猫から、寝起きの一発。',
   bite:'いきなり手にガブッ。',
   purr:'喉が小さく鳴りだした。',
   eyes:'なでると目を細めた。',
@@ -2770,11 +2845,16 @@ function validKitchen(s){
 }
 
 // Expression overlays use local coordinates. Movement supplies the pose and timing.
-function face(x,y,closed,angle,lick=0,jaw=0){
+function face(x,y,closed,angle,lick=0,jaw=0,ear=0,peek=false){
  g.save();g.translate(Math.round(x),Math.round(y));g.rotate(angle);
  g.beginPath();g.moveTo(-29,-28);g.lineTo(23,-28);g.lineTo(26,-4);
  g.lineTo(26,10);g.lineTo(16,17);g.lineTo(8,23);g.lineTo(-9,23);g.lineTo(-30,11);g.closePath();g.clip();
- g.drawImage(coatSheet(catStyle),closed?5*152:0,0,152,136,-50,-83,152,136);
+ const sheetX=closed?5*152:0;
+ if(ear>0){
+  g.drawImage(coatSheet(catStyle),sheetX,0,152,68,-50,-83+7*ear,152,68);
+  g.drawImage(coatSheet(catStyle),sheetX,68,152,68,-50,-15,152,68);
+ }else g.drawImage(coatSheet(catStyle),sheetX,0,152,136,-50,-83,152,136);
+ if(peek)g.drawImage(coatSheet(catStyle),30,82,33,3,-20,-1,33,3);
  if(jaw>.04)flehmenFace(jaw);
  g.restore();
  if(lick>0){
@@ -3643,7 +3723,8 @@ function drawScene(s){
  }
  else{
   g.drawImage(home,0,0,360,360);
-  if(s.scene==='kitchen')drawKitchen(s);
+  if(s.napTouch)drawNapClose(s);
+  else if(s.scene==='kitchen')drawKitchen(s);
   else if(s.scene==='match')drawMatch(s);
   else if(s.scene==='hug')drawHug(s);
   else if(s.scene==='sniff')drawSniff(s);
@@ -4150,7 +4231,95 @@ function cardboardBowl(){
  r(x-5,y+5,11,6,'#713e31');
  r(x-3,y+6,7,3,cream);
 }
-function bowlPose(l){
+// Same impact instants drive the animation, sound and the recorded pose.
+function protestTail(curl,t){
+ const extend=smooth(t,.77,1.32)*(1-smooth(t,3.23,3.92));
+ const last=tailHits.findLast(at=>t>=at),age=t-last;
+ let angle=0;
+ for(const at of tailHits){
+  const d=t-at;
+  angle+=1.99*smooth(d,-.65,-.26)*(1-smooth(d,-.115,0));
+  if(d>=0&&d<.2)angle+=.19*Math.sin(Math.PI*d/.2)*(1-d/.2);
+ }
+ // Uncoil from the rump, swing the root first, then whip the tip down.
+ const path=[24,-26,34,-20,39,-12];
+ for(let j=1;j<=5;j++){
+  const a=angle-.58+j*.04;
+  path.push(39+j*5.95*Math.cos(a),-12-j*5.95*Math.sin(a));
+ }
+ for(let i=0;i<curl.length;i++)curl[i]+=(path[i]-curl[i])*extend;
+ if(age>=0&&age<.21){
+  const x=curl.at(-2),y=curl.at(-1),u=age/.21;
+  for(const d of [-1,0,1]){
+   const a=1.95+d*.88;
+   shape([x+(6+7*u)*Math.cos(a),y+(6+7*u)*Math.sin(a),x+17*Math.cos(a),y+17*Math.sin(a)],null,ink,4);
+   shape([x+(6+7*u)*Math.cos(a),y+(6+7*u)*Math.sin(a),x+17*Math.cos(a),y+17*Math.sin(a)],null,gold,2);
+  }
+ }
+}
+function napVisitor(x,y,punch){
+ g.save();g.translate(x,y);g.rotate(.33-punch*.37);g.scale(1.72,1.72);
+ const skin='#ffbf89';
+ block(-66,-90,57,79,shirt.blue);r(-60,-55,48,9,shirt.light);
+ oval(-30,-31,32,33,'#743932');
+ shape([-41,-41,-8,-36,-3,-20,3,-15,0,-11,-4,-11,-5,-4,-10,0,-28,-3,-40,-16],skin,ink,2);
+ shape([-57,-30,-49,-51,-15,-54,1,-40,2,-28,-5,-31,-5,-26,-14,-33,-19,-23,-30,-25,-37,-13,-48,-21], '#743932',ink,2);
+ r(-44,-48,22,4,'#ac5735');r(-51,-43,10,4,'#ac5735');
+ oval(-33,-18,5,6,skin);r(-21,-12,7,4,'#ee886b');
+ shape([-19,-22,-15,-18,-10,-19],null,ink,2);
+ r(-12,-6,6,2,ink);
+ g.restore();
+}
+function drawNapClose(s){
+ const a=s.diary.sniff,p=s.napTouch,right=s.life.right,kind=a?a.nap:p.pet;
+ const t=a?(a.tried?a.t:0):p.t;
+ const elapsed=a?a.t:s.catTime;
+ const belly=!a&&p.active&&kind==='belly'?smooth(p.total,0,75):0;
+ const peek=!a&&p.active&&kind==='peek'&&t<.83;
+ const lift=kind==='push'?smooth(t,.82,1.26)*(1-smooth(t,1.65,2.32)):
+  kind==='swat'?smooth(t,.93,1.1)*(1-smooth(t,1.16,1.43)):0;
+ const wake=kind==='swat'&&t>.88||kind==='bite'||kind==='leave';
+ // The blue rug remains under the bowl in both orientations.
+ r(0,0,360,360,'#28717c');
+ for(let i=0;i<44;i++){const x=(i*73)%355,y=(i*137)%354;r(x,y,5,2,'#327f86');r(x+3,y+4,6,2,'#216872')}
+ for(const y of [17,338]){
+  r(0,y,360,4,'#185362');
+  for(let x=0;x<360;x+=15)r(x,y+1,9,2,'#f4c27b');
+ }
+ g.save();g.translate(180,250);g.scale(4.12,4.12);g.translate(-scratchBowl.x,-scratchBowl.y);
+ cardboardBowl();
+ bowlPose({phase:'bowlSleep',time:2+elapsed,right},{kind,t,belly,peek,wake});
+ g.restore();
+ g.save();
+ if(right){g.translate(360,0);g.scale(-1,1)}
+ if(a){
+  const retreat=kind==='swat'?smooth(t,1.08,1.37):kind==='push'?smooth(t,1.19,1.93):smooth(t,2.26,3.13);
+  const lean=a.tried?smooth(t,.04,.91)*(1-retreat):0;
+  napVisitor(40+103*lean,-10+165*lean,kind==='swat'?retreat:0);
+  if(lean>.7&&kind!=='swat'&&kind!=='push'){
+   for(let j=0;j<3;j++){
+    const u=(t*2+j/3)%1;
+    r(149+18*u+4*j,145-19*u,3,6,cream);
+   }
+  }
+  if(lift){
+   const x=159-23*lift,y=199-56*lift;
+   limb(166,208,x,y,14);toesUp(x,y,1.94);
+   if(kind==='swat'&&t>=1.08&&t<1.31)spark(x-13,y-11,12);
+  }
+ }else if(p.active&&t<1.4){
+  const bite=kind==='bite',withdraw=smooth(t,bite?.48:.66,1.34);
+  const x=bite?118:right?360-p.x:p.x,y=bite?191:p.y;
+  sleeve(x+140*withdraw,y-158*withdraw,-.72,1.75);
+  if(bite&&t<.46){spark(120,192,9);r(120,193,3,6,cream)}
+ }
+ g.restore();
+ if(kind==='tail'&&tailHits.some(at=>t>=at&&t<at+.34))
+  printLabel('バタン！',right?74:286,300,25,ink,127,1.9);
+ if(kind==='swat'&&t>=1.1&&t<1.65)bubble('ぺしっ！',180,69);
+ if(!a&&isPurring(s))heart(right?87:273,108-18*t);
+}
+function bowlPose(l,response){
  const nap=l.phase==='bowlSleep',t=l.time;
  const tuck=nap?smooth(t,.04,1.16):0;
  const breath=tuck*Math.sin(t*2.8);
@@ -4164,6 +4333,7 @@ function bowlPose(l){
  const tip=54-79*tuck,tipY=-73+66*tuck+3*Math.sin(5*t)*(1-tuck);
  const curl=[hip+11,top,40,top+4,46,-40+27*tuck,46-7*tuck,-49+45*tuck,
   44-16*tuck,-58+59*tuck,46-37*tuck,-66+68*tuck,49-59*tuck,-72+72*tuck,tip,tipY];
+ if(response?.kind==='tail')protestTail(curl,response.t);
  function tail(){
   shape(curl,null,ink,14);shape(curl,null,catStyle.fur,10);
   shape(curl.slice(-4),null,catStyle.stripe,9);
@@ -4187,10 +4357,20 @@ function bowlPose(l){
   }
  }
  oval(-15,headY+18,15,5,red);oval(-14,headY+21,4,4,gold);
- face(headX,headY,nap&&t>.57,.17+.14*tuck);
+ const roll=response?.belly||0;
+ if(roll){
+  oval(10,-24,Math.round(23*roll),Math.round(18*roll),catStyle.bib,catStyle.bib);
+  for(const sign of [-1,1]){
+   const y=-24+sign*roll*15;
+   limb(19,-24,28,y,7);toesUp(28,y,.95);
+   limb(-3,-23,3,y,6);toesUp(3,y,.81);
+  }
+ }
+ const ear=response?.kind==='ear'?Math.max(0,...[1.12,1.61].map(at=>1-Math.abs(response.t-at)/.14)):0;
+ face(headX,headY,nap&&t>.57&&!response?.wake,.17+.14*tuck-.74*roll,0,0,ear,response?.peek);
  if(tuck>=.7)tail();
  g.restore();
- if(nap&&t>1.3){
+ if(nap&&!response&&t>1.3){
   const u=(t-1.3)%2;
   printLabel('z',scratchBowl.x+15+Math.round(3*u),scratchBowl.y-37-Math.round(u*6),11,cream,16,.75);
   if(u>.7)printLabel('Z',scratchBowl.x+27,scratchBowl.y-49-Math.round(u*4),14,cream,18,.75);
@@ -5291,7 +5471,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.24.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.25.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -5311,7 +5491,7 @@ function help(){
   s.scene==='pet'?'頭や背中を指でなぞります。手を止めたとき、なで続けたときの反応を見てみよう。いつでも部屋に戻れます。':
   s.scene==='kitchen'?'台所では料理ができます。袋や猫に触れたり、下のボタンで動けます。床は黄色い柄を動かして拭きます。シャワーは汚れをなぞります。右下の手を動かすと、指の左上にタオルが届きます。前足や水滴を直接なぞっても拭けます。「あとで続ける」でひと休みできます。':
   s.scene==='food'?'器をタップするか、黄色いボタンでカリカリを入れます。「戻る」なら入れずに部屋へ戻ります。':
-  '下中央の赤いお鍋が台所の入口です。左下のベッドで腰をおろせます。水は水色の器、トイレは右下の砂の入った箱。床に砂が残ったら、もう一度トイレをタップ。床をタップすると、青い服のあなたが歩きます。床を少し長押ししてから指をずらしても歩けます。猫を１回タップすると、そのままの画面で反応します。２回続けてタップするか「なでる」を選ぶと接写になります。器や机、猫じゃらしのほか、右上の扉、左の箱にも触れます。箱は２回に分けて開け、中身を出せます。上の名前を押すと呼びかけます。「おいで」「こら！」は短押し、長押し、連打ができます。';
+  '下中央の赤いお鍋が台所の入口です。左下のベッドで腰をおろせます。水は水色の器、トイレは右下の砂の入った箱。床に砂が残ったら、もう一度トイレをタップ。床をタップすると、青い服のあなたが歩きます。床を少し長押ししてから指をずらしても歩けます。ボウルで眠っているときは猫をタップすると寝姿のままなでたり、猫吸いを試せます。普段は猫を１回タップすると、そのままの画面で反応します。２回続けてタップするか「なでる」を選ぶと接写になります。器や机、猫じゃらしのほか、右上の扉、左の箱にも触れます。箱は２回に分けて開け、中身を出せます。上の名前を押すと呼びかけます。「おいで」「こら！」は短押し、長押し、連打ができます。';
  display('help',heading('どう遊ぶ？')+'<p>'+here+'</p>'+
   '<h3>猫のしぐさを見て、ひとつ試す</h3><p>どこへ行く？　何を見ている？　気になったら、下のボタンからお世話や声かけを選べます。そっと見守るのも自由です。</p>'+
   '<h3>ごはんを足す</h3><p>食事中は「器のそばへ」で戻ると「ごはん追加」が出ます。食べ終わったあとも、器をタップするか「ごはん追加」で器の中を見られます。「器に足す」で追加。お世話の肉球は１日１回です。</p>'+
@@ -5434,6 +5614,7 @@ function leaveScene(){
  if(s.scene==='hug')finishHug(s);
  if(s.scene==='sniff'&&!finishSniff(s))return;
  if(['toy','pet','sniff','hug'].includes(s.scene))dayReadyAt=performance.now()+420;
+ if(s.napTouch)exitNap(s,s.napTouch.pet==='leave'||s.napTouch.pet==='bite');
  if(s.scene==='pet'&&s.touch.phase==='content')afterPet(s);
  stopBuzz();s.touch=newTouch();
  s.scene='room';s.pet=0;s.finger=0;s.target=null;s.action='';s.toy=toy();press=null;until=0
@@ -5546,7 +5727,7 @@ function activate(id,style=''){
  case 'toy':takeWand(s);s.afterToy=0;s.target=null;s.action='';s.scene='toy';s.toy=toy();break;
  case 'serve':if(s.scene==='food')beginFlow(s,'pour');break;
  case 'leave':if(s.scene==='room')return;if(s.scene==='food')beginFlow(s,'back');else leaveScene();break;
- case 'pet':move(s,s.cat.x+(s.cat.x<180?43:-43),s.cat.y+6,'pet');break;
+ case 'pet':if(enterNap(s)){until=0;press=null;break}move(s,s.cat.x+(s.cat.x<180?43:-43),s.cat.y+6,'pet');break;
  case 'finger':
   if(s.scene==='pet'&&petLocked(s.touch))return;
   if(s.finger>0){cancelFlehmen(s);s.finger=0;stopShortSounds();break}
@@ -5678,6 +5859,12 @@ function hud(){
   stroke:isPurring(s)?'ゴロゴロゴロ……':'目を細めた。',refuse:'すっ……。',ask:'ぐいっ。',calm:'……ふぅ。',nip:'かぷっ。',bite:'ガブッ！',
   grab:'がしっ！',handKick:'ケリケリケリッ！',free:s.touch.mood==='nip'?'……。':'下僕「'+biteThought(rank.level)+'」'
  })[s.touch.phase]||'頭や背中を指でそっと なでてみよう。';
+ if(s.scene==='pet'&&s.napTouch){
+  const a=s.napTouch;
+  msg=!a.active?'寝ている頭や背中を、そっとなでよう。':
+   a.pet==='bite'?'かぷっ！':a.pet==='leave'?'……。':a.pet==='belly'?'ころん。おなかが見えた。':
+   a.t>1.3?'すぅ……すぅ……。':a.pet==='peek'?'ちらっ……。':'ゴロゴロゴロ……';
+ }
  if(room&&tapSeries?.state===s&&s.catTime>=tapSeries.hint&&s.catTime<tapSeries.hint+2.6)
   msg='……ダブルタップしてみる？';
  const taskLabel=s.chore||s.scene==='kitchen'?msg:'';
@@ -5711,13 +5898,14 @@ function hud(){
  const sniff=s.diary.sniff;
  const canHug=s.scene==='pet'&&!s.finger&&!petLocked(s.touch)&&(empty||end);
  const canSniff=canHug&&rank.available>0;
- let panelKey=[room&&canTopUp(),s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'',s.match?.speed,s.match&&(['intro','end','leave','ready'].includes(s.match.phase)?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
+ let panelKey=[s.napTouch?.pet,!!sniff&&sniffDone(sniff),room&&canTopUp(),s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'',s.match?.speed,s.match&&(['intro','end','leave','ready'].includes(s.match.phase)?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
  if(taskLabel&&stage.getAttribute?.('aria-label')!==taskLabel)stage.setAttribute('aria-label',taskLabel);
  if(lastPanel===panelKey)return;lastPanel=panelKey;
  $('panel').setAttribute('data-scene',s.scene);
  $('panel').innerHTML=room?roomActions():
  s.scene==='kitchen'?kitchenPanel(s.kitchen):s.match?matchPanel(s.match):s.scene==='hug'?hugPanel():
  s.scene==='sniff'?sniffPanel():
+ s.napTouch?row(btn('leave','そっと離れる','mint'),['bite','leave'].includes(s.napTouch.pet)?'':canSniff?btn('sniff','猫吸い　あと '+rank.available+' 回','sniff'):'<button disabled>猫吸い　あと０回</button>'):
  s.scene==='food'?row(btn('leave','戻る'),btn('serve',empty?'器に出す':'器に足す','sun')):
  s.scene==='toy'?row(btn('leave','片づける')):
  s.touch.phase==='content'?row(btn('leave','そっと手を引く','mint')):
@@ -6194,6 +6382,7 @@ function momentCaption(msg){
  if(showClue(s))return 'ソファに爪の跡。\n……でも、現場は見ていない。';
  if(m==='toScratchBowl')return s.life.bowlVisit?'てくてく……。':'バリバリボウルへ、まっしぐら。';
  if(m==='bowlScratch')return s.life.time>=3.5||scratchStroke(s.life.time)<0?'ふぅ。':'バリッ、バリッ、バリッ！';
+ if(m==='bowlSleep'&&s.life.time>1.5)return 'すぅ……。タップでそっと近づく。';
  if(m==='bowlSleep'){
   if(s.life.time<1.2)return 'くるり。';
   return s.life.bowlVisit==='nap'?'すぅ……すぅ……。':'下僕「そこで寝るの？」';
@@ -6635,7 +6824,7 @@ function paintAlbumFrame(v,f,copy,i){
   else if(f[0]==='kitchen')drawKitchen(copy);
   else{
    g.drawImage(home,0,0,360,360);
-   if(f[0]==='nose')drawGreeting(copy);else if(f[0]==='hug')drawHug(copy);else drawSniff(copy);
+   if(copy.diary?.sniff?.nap)drawNapClose(copy);else if(f[0]==='nose')drawGreeting(copy);else if(f[0]==='hug')drawHug(copy);else drawSniff(copy);
   }
   $('elapsed').value=i+1;
  }finally{g=main}
@@ -6692,6 +6881,11 @@ function dailyTrial(id){
 }
 function sniffCaption(){
  const d=s.diary,k=d.ticket,a=d.sniff;
+ if(a.nap){
+  if(!a.tried)return 'すぅ……すぅ……。';
+  if(a.t<1)return 'そーっと……';
+  return {tail:a.t<tailHits[0]?'すぅーっ……':'下僕「……しっぽだけ怒ってる。」',still:'すぅ……すぅ……。',ear:'ぴくっ、ぴくっ。',push:'むぎゅっ。',swat:'ぺしっ！'}[a.nap];
+ }
  if(!a.tried)return a.t<.7?'そっと手を添えた。':k==='escape'?'……ぷいっ。':k==='zen'?'遠くを見ている。':'あごを手に預けてきた。';
  if(a.t<1.95)return k==='escape'?'あっ……！':'すぅーっ……';
  if(k==='escape')return '下僕「そこまで嫌ですか……」';
@@ -6700,7 +6894,7 @@ function sniffCaption(){
 }
 function sniffPanel(){
  const a=s.diary.sniff;
- return a.tried?row(a.t>=1.95?btn('leave','そっと離れる','mint'):'<button disabled>……</button>'):
+ return a.tried?row(sniffDone(a)?btn('leave','そっと離れる','mint'):'<button disabled>……</button>'):
  row(btn('leave','手を引く'),a.t>=1.25?btn('lean','顔を寄せる','sun'):'<button disabled>顔を寄せる</button>');
 }
 function houseCaption(msg){
@@ -6890,7 +7084,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.24.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.25.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -7170,7 +7364,7 @@ function startPurr(){
 // a private noise seed so sound settings never change the cat's choices.
 const touchBuffers=new Map();
 function touchSamples(id,hz=24000){
- const duration={stamp:.24,touch:.15,fur:.28,nuzzle:.38,nose:.2,sniff:.19,paws:.24,land:.19,nip:.15,softBrush:.26,brush:.26,swat:.13}[id];
+ const duration={thump:.24,stamp:.24,touch:.15,fur:.28,nuzzle:.38,nose:.2,sniff:.19,paws:.24,land:.19,nip:.15,softBrush:.26,brush:.26,swat:.13}[id];
  const data=new Float32Array(Math.ceil(hz*duration));
  const tau=2*Math.PI;
  let seed=71459;
@@ -7198,6 +7392,8 @@ function touchSamples(id,hz=24000){
   });
  }
  switch(id){
+ case 'thump':
+  tap(0,135,.28,.2);tap(.014,248,.13,.15);soft(0,.047,.39,410,5500);soft(.023,.11,.14,170,1700);break;
  case 'stamp':tap(0,321,.17,.18);tap(.018,645,.085,.21);soft(0,.045,.12,500,2400);break;
  case 'touch':tap(0,535,.087,.14);tap(.006,867,.032,.095);break;
  case 'fur':soft(0,.27,.096,240,1230);soft(.045,.14,.038,680,1900);break;
@@ -7219,7 +7415,7 @@ function touchSamples(id,hz=24000){
  case 'swat':soft(0,.06,.228,460,3250);tap(.009,259,.092,.11);break;
  }
  // Keep strokes gentle, with a clearer onset for taps and the nose greeting.
- const gain={stamp:1.55,touch:1.97,fur:2,nuzzle:1.46,nose:1.89,sniff:2.1,paws:2.2,land:1.58,nip:1.25,softBrush:.83,brush:2,swat:1.08}[id];
+ const gain={thump:1.6,stamp:1.55,touch:1.97,fur:2,nuzzle:1.46,nose:1.89,sniff:2.1,paws:2.2,land:1.58,nip:1.25,softBrush:.83,brush:2,swat:1.08}[id];
  for(let i=0;i<data.length;i++)data[i]*=gain;
  return data;
 }
@@ -7306,6 +7502,11 @@ function checkTray(v,high=v.house.highSeat,sniff=false){
  for(const p of clumps)cleanAt(v,p);
  cleanAt(v,{x:299,y:179},{x:55,y:179});
  prepareUntil(v,()=>v.life.phase==='relief');
+}
+function napCheck(v){
+ v.house.water=true;complete(v,'water');complete(v,'toy');v.diary.stamp=null;
+ v.cat={...scratchBowl};v.life.bowlVisit='nap';v.life.right=false;
+ roomPhase(v.life,'bowlSleep');v.life.time=1.5;
 }
 function checkIdleBowl(visit){
  return v=>{
@@ -7465,6 +7666,19 @@ function registerChecks(){
  add('idle-claws','気まぐれにバリバリ','ふらっとやってきて爪をとぎ、また歩き出します。',checkIdleBowl('claws'),'','idleClaws');
  add('idle-curl','爪とぎのついでにひと眠り','前足をしまって、そのまま丸くなります。',checkIdleBowl('curl'),'','bowlNap');
  add('idle-nap','今日は寝床','爪をとがずに、まっすぐお昼寝。',checkIdleBowl('nap'),'','idleNap');
+ add('nap-touch','寝ている猫に触れる','ボウルの猫をタップしてなでたり、猫吸いを試せます。',napCheck);
+ for(const [pet,name] of Object.entries({purr:'寝ながらゴロゴロ',peek:'薄目を開けて、また眠る',belly:'寝たままへそ天',bite:'しつこい手に、かぷっ',leave:'黙って出ていく'})){
+  add('nap-'+pet,name,'バリバリボウルで手を伸ばしたところから。',v=>{
+   napCheck(v);enterNap(v,pet);Object.assign(v.napTouch,{active:true,total:pet==='bite'||pet==='leave'?620:80,x:172,y:145});
+  });
+ }
+ for(const effect of ['tail','still','ear','push','swat']){
+  const entry='nap'+effect[0].toUpperCase()+effect.slice(1);
+  add('nap-'+effect,endings[entry],'眠っている猫に顔を寄せたところから。',v=>{
+   napCheck(v);enterNap(v);startSniff(v,effect);
+   prepareUntil(v,()=>v.diary.sniff.t>=1.25);leanIn(v);
+  },'',entry);
+ }
  group='膝の上・足元';
  add('lap','膝の上で眠る','立ち上がるときの選択は「はい」から。',v=>{v.cat={x:v.p.x+83,y:v.p.y-5};roomPhase(v.life,'sitDown')},'lapTest','lap');
  add('top-lap','最高位の下僕と膝乗り','立ち上がるときの選択は「いいえ」から。',null,'topLap','lap');
@@ -7616,7 +7830,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.24.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.25.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -7628,12 +7842,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.24.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.25.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.24.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.25.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -7774,13 +7988,14 @@ function interact(pt,down){
   }
  }else if(s.scene==='pet'){
   if(down)primePurr();
-  const inFur=(Math.hypot((pt.x-154)/54,(pt.y-204)/52)<1||
+  const inFur=s.napTouch?Math.hypot((pt.x-180)/112,(pt.y-188)/65)<1:(Math.hypot((pt.x-154)/54,(pt.y-204)/52)<1||
    Math.hypot((pt.x-222)/75,(pt.y-236)/47)<1);
   const prev=press.fur;press.fur=inFur?{x:pt.x,y:pt.y}:null;
   if(!down&&prev&&inFur){
    press.dragged=true;
    const length=dist(pt,prev);
-   if(stroke(s,length)){
+   if(stroke(s,length,pt)){
+    if(s.napTouch?.pet==='bite')touchSound('nip');
     if(isPurring(s))startPurr();
     else stopPurr(true);
    }
@@ -7872,6 +8087,7 @@ stage.onpointerup=e=>{
   if(end.dragged)countCatTouch();
   return;
  }
+ if(s.life.phase==='bowlSleep'){tapSeries=null;activate('pet');return}
  if(end.twice){tapSeries=null;activate('pet');return}
  pendingTap={state:s,x:end.x,y:end.y,until:(e.timeStamp??last)+doubleTapMs};
 };
@@ -7995,6 +8211,7 @@ function loop(now){
    const dx=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),dy=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
    move(s,s.p.x+dx*8,s.p.y+dy*8)
   }
+  const beforeNap=s.diary.sniff?.tried?s.diary.sniff.t:-1;
   const was=s.match?.phase,matchTimer=s.match?.t||0;
   if(was==='intro'&&matchTimer===0&&settings.sound&&settings.bgm!==false&&audio?.decodeAudioData&&music.track!=='dojo'&&s.match.load<1.2){
    s.match.load+=dt;dt=0;
@@ -8012,6 +8229,8 @@ function loop(now){
    matchCues(was);
    if(!s.match){handSource=null;dayReadyAt=performance.now()+420;flash(s.name+'は あきた。勝敗なし。',1.3)}
   }
+  if(s.diary.sniff?.nap==='tail'&&beforeNap>=0&&tailHits.some(at=>beforeNap<at&&s.diary.sniff.t>=at))touchSound('thump');
+  if(s.diary.sniff?.nap==='swat'&&beforeNap>=0&&beforeNap<1.1&&s.diary.sniff.t>=1.1)touchSound('swat');
   greetingCues(previousFinger);
   const hug=s.diary.hug;
   if(hug){
@@ -8091,5 +8310,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.24.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.25.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
