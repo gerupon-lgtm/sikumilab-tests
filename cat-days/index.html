@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.20.4"><link rel="manifest" href="./manifest.webmanifest?v=0.20.4">
+<link rel="icon" href="./icon.svg?v=0.21.0"><link rel="manifest" href="./manifest.webmanifest?v=0.21.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -201,6 +201,10 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 .checkHeading button,.checkFoot button{margin-left:auto;width:auto;min-height:38px;font-size:13px;padding:4px 12px}
 .checkHeading small{color:#80e3ce}
 .checkFilter{margin:4px 0}
+.checkFoot small{white-space:nowrap;font-size:11px}
+@media(max-width:390px){.checkFoot{gap:3px}.checkFoot button{padding-inline:5px}.checkFoot .coatPreview select{max-width:95px}}
+.coatPreview{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
+.coatPreview select{width:auto;flex:1;height:38px;padding:4px 6px;margin:2px 0}
 .checkFilter select{flex:0 0 39%}
 .checkFilter input,.checkFilter select{padding:7px 5px;height:42px}
 #checkList{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 4px 4px;border-block:1px solid #55516f}
@@ -267,10 +271,142 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.20.4</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.21.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
+'use strict';
+// Stable IDs are saved, never colours, image data or display names.
+// The base atlas supplies the silhouette and poses. A coat can substitute
+// its own aligned atlas for markings that do not follow the base regions.
+const defaultCoat='monaka';
+const baseCoat={
+ label:'茶トラ',fur:'#ef9037',stripe:'#7a3428',shade:'#c45c2d',tailBand:'#c45c2d',neck:'#b34b24',
+ socks:'#fff1d9',bib:'#fff1d9',muzzle:'#fff5d6',iris:'#bcdc54',lookUp:'#ffe996',
+ toes:'#df916c',claws:'#d28c67',pad:'#f18f90',toePad:'#ef8787',
+ ear:'#ff927d',belly:'#f3c5ab',navel:'#ebae94',
+ atlasStripe:'#663334',atlasSocks:'#fff5d6',atlasShadow:'#ffdcae',atlasToes:'#d78053',
+ cardIris:'white',cardFur:'#ff9939',cardStripe:'#833a2c',cardEar:'#ff8181',cardNose:'#e96460',cardMuzzle:'#fff1d9'
+};
+function coatVariant(label,fur,stripe,shade,light,iris,extra={}){
+ return {...baseCoat,label,fur,stripe,shade,tailBand:stripe===fur?fur:shade,neck:shade,socks:light,bib:light,muzzle:light,
+  iris,lookUp:iris,atlasStripe:stripe,atlasSocks:light,atlasShadow:shade,
+  toes:shade,claws:shade,atlasToes:shade,cardIris:iris,cardFur:fur,cardStripe:stripe,cardMuzzle:light,...extra};
+}
+const catCoats={
+ monaka:baseCoat,
+ silver:coatVariant('サバトラ','#99a7ba','#455068','#63738c','#f6f4e9','#80dbc8'),
+ tuxedo:coatVariant('黒白','#444356','#444356','#343246','#fff8ec','#f6cb62',
+  {pad:'#b27886',toePad:'#a56776',cardNose:'#c87783'}),
+ snow:coatVariant('白猫','#fffaf0','#fffaf0','#d2cccb','#fffaf0','#80c9ed',
+  {atlasShadow:'#e5dfe0',toes:'#c8a9a8',claws:'#c8a9a8',atlasToes:'#c8a9a8'})
+};
+function knownCoat(id){return typeof id==='string'&&Object.hasOwn(catCoats,id)}
+function validCoat(id){return id===undefined||knownCoat(id)}
+function coatFor(id){return knownCoat(id)?catCoats[id]:baseCoat}
+
+// Recolour only the cat atlas, once per coat. Never tint the player,
+// collar, background, shadows on the floor, teeth, or effects.
+const coatSheets=new WeakMap();
+function coatSheet(style){
+ if(style===baseCoat)return sheet;
+ if(coatSheets.has(style))return coatSheets.get(style);
+ const layer=document.createElement('canvas');
+ layer.width=sheet.width;layer.height=sheet.height;
+ const ctx=layer.getContext('2d');
+ ctx.drawImage(sheet,0,0);
+ const pixels=ctx.getImageData(0,0,layer.width,layer.height),p=pixels.data;
+ const from=new Map([
+  [0xef9037,style.fur],[0x663334,style.atlasStripe],[0xb34b24,style.neck],
+  [0xffdcae,style.atlasShadow],[0xfff5d6,style.atlasSocks],[0xbcdc54,style.iris],
+  [0xd78053,style.atlasToes],[0xff927d,style.ear]
+ ].map(([key,hex])=>[key,parseInt(hex.slice(1),16)]));
+ for(let i=0;i<p.length;i+=4){
+  if(!p[i+3])continue;
+  const c=from.get((p[i]<<16)|(p[i+1]<<8)|p[i+2]);
+  if(c!==undefined){p[i]=c>>16;p[i+1]=(c>>8)&255;p[i+2]=c&255}
+ }
+ ctx.putImageData(pixels,0,0);
+ // Optional per-frame artwork for patches, masks or different markings.
+ style.paintAtlas?.(ctx,sheet);
+ coatSheets.set(style,layer);
+ return layer;
+}
+// As with the current Canvas context, scope the appearance to one synchronous
+// render. A diary entry may belong to a different coat from the live scene.
+let catStyle=baseCoat;
+function withCatStyle(id,paint){
+ const previous=catStyle;
+ try{catStyle=coatFor(id);return paint()}finally{catStyle=previous}
+}
+
+// The moving joints supply local coordinates. Different coats may paint
+// patches here, without branching on a coat ID in any animation.
+function markCat(part,...args){
+ const paint=catStyle.marks?.[part]??(catStyle.stripe!==catStyle.fur?tabbyMarks[part]:null);
+ if(paint)paint(...args);
+}
+function tailColour(i){
+ return i>18?catStyle.stripe:Math.floor(i/4)%2?catStyle.fur:catStyle.tailBand;
+}
+const tabbyMarks={
+ standing(){
+  for(const z of [-2,10])r(z,-32,4,10,catStyle.stripe);
+ },
+ kicking(bob){
+  for(let i=0;i<3;i++){
+   const x=40+i*10,y=-28+i+bob;
+   for(let j=0;j<9;j++)r(x+j*.33,y+j,6-Math.floor(j/2),1,catStyle.stripe);
+  }
+ },
+ thigh(bob){
+  r(67,-8+bob,12,3,catStyle.stripe);r(69,-2+bob,11,3,catStyle.stripe);
+ },
+ groom(){
+  r(22,-29,10,3,catStyle.stripe);r(25,-23,9,3,catStyle.stripe);
+ },
+ pounce(hip,back,shoulder){
+  for(const f of [.36,.67,.93]){
+   const a=Math.round(-16+(hip+16)*f),b=Math.round(shoulder+(back-shoulder)*f)-13;
+   for(let j=0;j<17;j++)r(a-9+j,b+Math.round(j*.35),2,j>12?1:3,catStyle.stripe);
+  }
+  r(hip+15,back-3,8,3,catStyle.stripe);r(hip+17,back+2,6,2,catStyle.stripe);
+ },
+ tailRing(hip,back){
+  r(hip+7,back-32,11,4,catStyle.stripe);
+ },
+ sofa(){
+  for(let i=0;i<3;i++)r(-14+i*5,-11,3,6,catStyle.stripe);
+ },
+ nape(){
+  for(const i of [-1,0,1])r(i*5-1,-10,3,5+(i===0?2:0),catStyle.stripe);
+  r(-13,0,5,2,catStyle.stripe);r(8,0,5,2,catStyle.stripe);
+ },
+ scratch(hip,back){
+  for(const i of [-1,1])for(const j of [0,1])r(hip+i*(10-j)-2,back-4+j*5,5,2,catStyle.stripe);
+ },
+ lap(){
+  for(let i=0;i<3;i++)r(5+i*7,-14+i,4,9,catStyle.stripe);
+ },
+ sideJump(top){
+  for(const a of [-7,4,15])r(a,top-8,5,12,catStyle.stripe);
+ },
+ dig(){
+  for(const a of [3,15,27])r(a,-50,5,11,catStyle.stripe);
+ },
+ cardSide(d){
+  shape([9,-35,16,-35,11,-19,7,-18,6,-21],catStyle.cardStripe,null);
+  shape([47,-7,36,-7,32,-3,48,-2],catStyle.cardStripe,null);
+  shape([48,4,37,4,38,10,48,10],catStyle.cardStripe,null);
+ },
+ cardCentre(){
+  shape([-3,-35,3,-35,3,-20,1,-16,-3,-18],catStyle.cardStripe,null);
+ },
+ cardArm(len){
+  if(len>21)shape([len*.42-4,-10,len*.42+4,-10,len*.42,1],catStyle.stripe,null);
+ }
+};
+
 // The home match has no autonomous demo, and never reads standalone scores.
 // In-flight inputs are transient. Completed exchanges and the final result
 // are serialized together with the home that owns this particular match.
@@ -992,7 +1128,7 @@ function witness(s,id){
  const end=id==='flehmen'&&s.house.flehmen?flehmenPose(s):pose(s);
  const frames=(id==='flehmen'?d.reel:d.reel.filter(f=>f[0]===end[0])).slice(1-(id==='flehmen'?flehmenMax:frameMax));
  frames.push(end);
- d.album.push({id,day:s.day,name:s.name,frames});
+ d.album.push({id,day:s.day,name:s.name,coatId:s.coatId??defaultCoat,frames});
  // Album entries are unique and ordered. Keep the first unannounced
  // entry as the cursor, so a second discovery cannot overwrite it.
  d.discovery??={id,t:0};
@@ -1102,7 +1238,7 @@ function validDiary(s){
  if(d.reconsider!==undefined&&!num(d.reconsider))return false;
  if(d.sample!==undefined&&!num(d.sample,.11))return false;
  if(!frames(d.reel)||!Array.isArray(d.album)||d.album.length>albumSize||
-  !d.album.every(e=>e&&typeof e.id==='string'&&Object.hasOwn(endings,e.id)&&Number.isInteger(e.day)&&e.day>=1&&e.day<=s.day&&
+  !d.album.every(e=>e&&validCoat(e.coatId)&&typeof e.id==='string'&&Object.hasOwn(endings,e.id)&&Number.isInteger(e.day)&&e.day>=1&&e.day<=s.day&&
    typeof e.name==='string'&&e.name.trim()&&e.name.length<=16&&frames(e.frames)&&e.frames.length)||
   new Set(d.album.map(e=>e.id)).size!==d.album.length)return false;
  return d.discovery===null||!!(d.discovery&&num(d.discovery.t,discoverySeconds)&&d.album.some(e=>e.id===d.discovery.id));
@@ -1679,7 +1815,7 @@ function living(s,dt){
  return true;
 }
 function fresh(name='もなか',prior='',range='near',gaze='either',sleepy=false){
- return {schema:1,name,prior,range,gaze,sleepy,day:prior?2:1,scene:'room',
+ return {schema:1,coatId:defaultCoat,name,prior,range,gaze,sleepy,day:prior?2:1,scene:'room',
   house:furnishings(),diary:newDiary(prior?2:1),life:roomLife(),contact:contact(),intro:false,afterToy:0,greeting:20,p:{...desk},cat:{...bowl},target:null,action:'',look:true,near:false,
   meal:'empty',remaining:13,wait:0,outcome:'',called:false,away:false,solo:false,
   age:0,cue:0,visiting:false,played:false,nature:'',touch:newTouch(),pet:0,finger:0,catTime:0,holding:0,
@@ -1816,6 +1952,7 @@ function note(s,msg){
 function tomorrow(s,continueHome=false){
  if((s.day>1&&!continueHome)||s.chore||inLap(s)||s.scene!=='room'||!['empty','done'].includes(s.meal))return false;
  const n=fresh(s.name,s.outcome,s.range,s.gaze,s.sleepy);
+ n.coatId=s.coatId??defaultCoat;
  n.diary={...s.diary,mornings:s.day,reel:[],sample:0,stamp:null};delete n.diary.reconsider;n.diary.ticket='';
  Object.assign(n,{nature:s.nature,contact:contact(s.contact.trust),day:s.day+1,log:s.log.slice(),revision:s.revision,saved:s.saved,clock:Math.max(s.clock,(s.day*24+8)*3600)});
  if(!busyKitchen(s.kitchen))delete s.kitchen;
@@ -2162,6 +2299,7 @@ function validPlay(a,num,point){
   (a.phase!=='miss'||num(a.land,360))&&a.phase!=='end';
 }
 function valid(s){
+ if(!validCoat(s?.coatId))return false;
  const choice=(v,...opts)=>opts.includes(v),num=(v,max=1e12)=>Number.isFinite(v)&&v>=0&&v<=max;
  const point=p=>p&&num(p.x,360)&&num(p.y,360);
  const a=s?.toy,c=s?.touch,l=s?.life,f=s?.contact;
@@ -2516,6 +2654,101 @@ function validKitchen(s){
   ['shelf','tipped','saved'].includes(n.vase)&&['','dodge','leap'].includes(n.jump));
 }
 
+// Expression overlays use local coordinates. Movement supplies the pose and timing.
+function face(x,y,closed,angle,lick=0,jaw=0){
+ g.save();g.translate(Math.round(x),Math.round(y));g.rotate(angle);
+ g.beginPath();g.moveTo(-29,-28);g.lineTo(23,-28);g.lineTo(26,-4);
+ g.lineTo(26,10);g.lineTo(16,17);g.lineTo(8,23);g.lineTo(-9,23);g.lineTo(-30,11);g.closePath();g.clip();
+ g.drawImage(coatSheet(catStyle),closed?5*152:0,0,152,136,-50,-83,152,136);
+ if(jaw>.04)flehmenFace(jaw);
+ g.restore();
+ if(lick>0){
+  g.save();g.translate(x,y);g.rotate(angle);
+  oval(-3,10+lick,4,2+lick,'#ff7990','#962e4b');g.restore();
+ }
+}
+function flehmenFace(jaw){
+ // E3 keeps the round eyes and a shared, slightly elevated gaze.
+ const lip=catStyle.muzzle;
+ if(jaw>.12){
+  const d=smooth(jaw,.12,.8),rim='#271c32',iris=catStyle.iris;
+  for(const x of [-13,6]){
+   g.save();g.globalAlpha*=d;
+   r(x-4,-1,9,5,iris);r(x-3,-2,7,7,iris);r(x-2,-3,5,9,iris);
+   r(x-4,-2,7,5,rim);r(x-3,-3,5,7,rim);r(x-3,-4,4,9,rim);
+   r(x-3,-3,2,2,'#fff5d6');
+   g.restore();
+  }
+ }
+ const h=Math.ceil(6*jaw);
+ r(-8,9,11,3,lip);
+ r(-3,8,1,2,ink);
+ r(-5,9,4,h,ink);
+ r(-6,10,6,Math.max(1,h-1),ink);
+ if(h>1)r(-5,10,4,h-1,'#632338');
+ if(h>=4)r(-5,8+h,4,1,'#eb868c');
+ if(h>=5)r(-4,7+h,2,1,'#eb868c');
+}
+
+function biteFace(dx,gentle){
+   oval(149-dx,226,9,gentle?3:6,ink);
+   r(142-dx,223,4,5,'#fff1d9');r(153-dx,223,4,5,'#fff1d9');
+}
+
+function upwardEyes(){
+  for(const x of [-9,10]){
+   oval(x,-1,6,6,catStyle.lookUp);oval(x-2,-3,3,4,ink,ink);r(x-4,-6,2,2,'white');
+  }
+}
+
+function silentFace(jaw){
+  if(jaw>.1){
+   oval(-31,-32,7,Math.round(2+6*jaw),'#932f40');
+   r(-34,-31+Math.round(3*jaw),7,3,'#ff9e99');
+  }
+}
+
+function angryFace(rect){
+ // Lower the eyelids toward the nose and turn down the corners of the mouth.
+ for(const dir of [-1,1]){
+  const eye=-31+dir*11;
+  for(let k=-6;k<7;k++){
+   const edge=-42-Math.round(k*.45);
+   rect(eye+dir*k,-49,1,edge+49,catStyle.fur);
+   rect(eye+dir*k,edge,1,2,ink);
+  }
+ }
+ rect(-40,-36,18,6,catStyle.muzzle);rect(-35,-36,8,2,ink);
+ rect(-38,-34,4,2,ink);rect(-28,-34,4,2,ink);
+}
+
+function matchMouth(x,y,open,box,rect){
+ x=Math.round(x);y=Math.round(y);
+ if(open){
+  box(x-8,y-2,17,12,ink,3);box(x-5,y+3,11,5,'#e77476',2);rect(x-5,y-1,2,4,cream);rect(x+4,y-1,2,4,cream)
+ }else{
+  rect(x-8,y,16,3,ink);rect(x-5,y+3,10,2,ink);rect(x-4,y+3,8,1,'#ff9a8c')
+ }
+}
+
+function clerkFace(smile){
+ for(const d of [-1,1]){
+  g.save();g.scale(d,1);
+  if(smile)shape([9,-1,14,-7,21,-9,27,-8,33,-2],null,midnight,3);
+  else{
+   shape([12,-12,24,-19],null,midnight,3);
+   shape([11,-5,16,-11,23,-12,29,-7,30,2,26,9,19,11,13,8,11,4],catStyle.cardIris,midnight,2.3);
+   shape([12,-2,16,-5,21,-4,24,1,23,7,20,10,15,9,12,6],midnight,null);
+   r(17,-3,4,4,'white');
+  }
+  shape([32,9,41,7,51,9],null,midnight,2);shape([31,14,39,15,48,20],null,midnight,2);
+  g.restore();
+ }
+ if(!smile)shape([-6,11,7,11,5,18,1,21,-3,19], '#ed7776');
+ shape([-11,7,-8,11,-4,11,0,8,5,11,9,10,11,7],null,midnight,2);
+ r(-1,1,2,8,midnight);shape([-4,0,4,0,4,3,0,6,-4,3],catStyle.cardNose,null);
+}
+
 const ink='#251e37', cream='#fff1c9', red='#cd384c', aqua='#2d9890', gold='#ffd86d';
 // All floor poses share a world scale. Close-ups have their own camera.
 const roomCatScale=.54;
@@ -2529,7 +2762,7 @@ function shadow(x,y,w,h){
 }
 function cat(x,y,f,scale,right=false){
  g.save();g.translate(Math.round(x),Math.round(y));g.scale(right?-scale:scale,scale);
- g.drawImage(sheet,f%8*152,(f>>3)*136,152,136,-77,-127,152,136);g.restore();
+ g.drawImage(coatSheet(catStyle),f%8*152,(f>>3)*136,152,136,-77,-127,152,136);g.restore();
 }
 function noticeBox(x,y,w,h,fill,edge,alpha=.74){
  x=Math.round(x);y=Math.round(y);w=Math.round(w);
@@ -2682,14 +2915,14 @@ function standAtKnee(s){
  g.save();g.translate(Math.round(c.x),Math.round(c.y));g.scale(l.right?-roomCatScale:roomCatScale,roomCatScale);
  // The feet stay planted while the pelvis and shoulder blades rise.
  const curl=Math.round(6*Math.sin(u*5));
- limb(16,-17,48,-9,6);limb(48,-9,60,-21+curl,6);limb(60,-21+curl,57,-36+curl,6,stripe);
- oval(11,-23,21,22,fur);oval(6-x,-30-rise,20,24,fur);
- limb(11,-25,4-x,-29-rise,16,fur);
- oval(-6-x,-28-rise,10,19,sock,sock);
- for(const z of [-2,10])r(z,-32,4,10,stripe);
- oval(15,-15,14,14,fur);paw(9,-3);paw(24,-4);
+ limb(16,-17,48,-9,6);limb(48,-9,60,-21+curl,6);limb(60,-21+curl,57,-36+curl,6,catStyle.stripe);
+ oval(11,-23,21,22,catStyle.fur);oval(6-x,-30-rise,20,24,catStyle.fur);
+ limb(11,-25,4-x,-29-rise,16,catStyle.fur);
+ oval(-6-x,-28-rise,10,19,catStyle.bib,catStyle.bib);
+ markCat('standing');
+ oval(15,-15,14,14,catStyle.fur);paw(9,-3);paw(24,-4);
  const endX=-23-Math.round(23*reach),endY=-4-Math.round(39*reach);
- limb(-9-x,-26-rise,endX+3,endY-5,6,shade);paw(endX+2,endY-5);
+ limb(-9-x,-26-rise,endX+3,endY-5,6,catStyle.shade);paw(endX+2,endY-5);
  limb(-4-x,-29-rise,-13-x,-17-rise,7);
  limb(-13-x,-17-rise,endX,endY+4,6);paw(endX,endY+4);
  face(-16-x,-51-rise,u>.92&&u<1.18,.12+.22*reach);
@@ -2922,7 +3155,6 @@ function plume(b){
 }
 // Pixel-art poses for the tussle and wash. Keep the face and markings of the
 // standing frames, articulate the wrists, ankles and tail around the same tip.
-const fur='#ef9037',stripe='#7a3428',sock='#fff1d9',shade='#c45c2d';
 function oval(x,y,w,h,c,b=ink){
  for(let i=-h;i<=h;i++){
   const d=Math.round(w*Math.sqrt(1-(i/(h+.35))**2));
@@ -2930,7 +3162,7 @@ function oval(x,y,w,h,c,b=ink){
   if(Math.abs(i)<h-1&&d>2)r(x-d+2,y+i,2*d-3,1,c);
  }
 }
-function limb(x,y,u,v,w,c=fur){
+function limb(x,y,u,v,w,c=catStyle.fur){
  const count=Math.ceil(Math.hypot(u-x,v-y)/2)+1;
  for(let k=0;k<2;k++)for(let n=0;n<=count;n++){
   const t=n/count,d=w-2*k;
@@ -2938,42 +3170,8 @@ function limb(x,y,u,v,w,c=fur){
  }
 }
 function paw(x,y){
- oval(x,y,8,6,sock);
- for(const d of [-3,2])r(x+d,y+1,1,3,'#df916c');
-}
-function face(x,y,closed,angle,lick=0,jaw=0){
- g.save();g.translate(Math.round(x),Math.round(y));g.rotate(angle);
- g.beginPath();g.moveTo(-29,-28);g.lineTo(23,-28);g.lineTo(26,-4);
- g.lineTo(26,10);g.lineTo(16,17);g.lineTo(8,23);g.lineTo(-9,23);g.lineTo(-30,11);g.closePath();g.clip();
- g.drawImage(sheet,closed?5*152:0,0,152,136,-50,-83,152,136);
- if(jaw>.04)flehmenFace(jaw);
- g.restore();
- if(lick>0){
-  g.save();g.translate(x,y);g.rotate(angle);
-  oval(-3,10+lick,4,2+lick,'#ff7990','#962e4b');g.restore();
- }
-}
-function flehmenFace(jaw){
- // E3 keeps the round eyes and a shared, slightly elevated gaze.
- const lip='#fff5d6';
- if(jaw>.12){
-  const d=smooth(jaw,.12,.8),rim='#271c32',iris='#bcdc54';
-  for(const x of [-13,6]){
-   g.save();g.globalAlpha*=d;
-   r(x-4,-1,9,5,iris);r(x-3,-2,7,7,iris);r(x-2,-3,5,9,iris);
-   r(x-4,-2,7,5,rim);r(x-3,-3,5,7,rim);r(x-3,-4,4,9,rim);
-   r(x-3,-3,2,2,lip);
-   g.restore();
-  }
- }
- const h=Math.ceil(6*jaw);
- r(-8,9,11,3,lip);
- r(-3,8,1,2,ink);
- r(-5,9,4,h,ink);
- r(-6,10,6,Math.max(1,h-1),ink);
- if(h>1)r(-5,10,4,h-1,'#632338');
- if(h>=4)r(-5,8+h,4,1,'#eb868c');
- if(h>=5)r(-4,7+h,2,1,'#eb868c');
+ oval(x,y,8,6,catStyle.socks);
+ for(const d of [-3,2])r(x+d,y+1,1,3,catStyle.toes);
 }
 // Keep the original sniffing pose for a beat. Start opening the mouth
 // while the head settles, so the magnifier catches an expression in progress.
@@ -2993,21 +3191,18 @@ function clutch(a,b,t,hand=false){
  const lift=Math.round(7*Math.sin(t*(kicking?13:4)));
  for(let pass=0;pass<2;pass++)for(let i=22;i>=0;i--){
   const q=i/22,X=67+47*q,Y=1-21*Math.sin(q*2.5)-q*q*(22+lift);
-  const c=!pass?ink:i>18?stripe:Math.floor(i/4)%2?fur:shade;
+  const c=!pass?ink:tailColour(i);
   oval(X,Y,pass?5:7,pass?5:7,c,c);
  }
  // Far hind leg, flank, white belly and collar.
  const far=25+Math.round(15*swing);
- limb(58,3,far,13,8,shade);paw(far,13);
- oval(43,-6+bob,39,24,fur);
- oval(37,3+bob,27,12,sock,sock);
- for(let i=0;i<3;i++){
-  const x=40+i*10,y=-28+i+bob;
-  for(let j=0;j<9;j++)r(x+j*.33,y+j,6-Math.floor(j/2),1,stripe);
- }
+ limb(58,3,far,13,8,catStyle.shade);paw(far,13);
+ oval(43,-6+bob,39,24,catStyle.fur);
+ oval(37,3+bob,27,12,catStyle.bib,catStyle.bib);
+ markCat('kicking',bob);
  limb(19,-13,29,-21,4,red);
  // The far forepaw passes behind the feathers.
- limb(18,-9,-7,-4,6,shade);paw(-7,-4);
+ limb(18,-9,-7,-4,6,catStyle.shade);paw(-7,-4);
  g.restore();
  if(hand)sleeve(-5,-10,.76,1.07);
  else plume(b);
@@ -3017,8 +3212,8 @@ function clutch(a,b,t,hand=false){
  const push=kicking?(1+swing)/2:.12;
  const contact=clamp(sign*(b.h.x-b.x)*20/(b.h.y-b.y),2,21);
  const foot=Math.round(38+(contact-38)*push),heel=Math.round(60-18*push);
- oval(64,0+bob,18,18,fur);
- r(67,-8+bob,12,3,stripe);r(69,-2+bob,11,3,stripe);
+ oval(64,0+bob,18,18,catStyle.fur);
+ markCat('thigh',bob);
  limb(61,5,heel,10,9);limb(heel,10,foot,17+Math.round(3*push),7);
  paw(foot,17+Math.round(3*push));
  limb(25,0,14,9,7);limb(15,9,3,6,6);paw(2,6);
@@ -3032,7 +3227,7 @@ function clutch(a,b,t,hand=false){
 }
 // Paint opaque pixel rows at native resolution, then shrink the complete
 // pose once. Scaling individual rows would blend the orange fur with ink.
-let groomSheet=null,groomFrame=-1,groomLift=0,groomJaw=0;
+let groomStyle=null,groomSheet=null,groomFrame=-1,groomLift=0,groomJaw=0;
 function wash(x,y,t,right,scale=1,reaction=-1){
  // Freeze with the paw still up, then lower it while lifting the muzzle.
  const frame=Math.floor(t*30),{lift,jaw,zoom}=flehmenMotion(reaction);
@@ -3040,12 +3235,12 @@ function wash(x,y,t,right,scale=1,reaction=-1){
   groomSheet=document.createElement('canvas');
   groomSheet.width=152;groomSheet.height=136;
  }
- if(frame!==groomFrame||lift!==groomLift||jaw!==groomJaw){
+ if(catStyle!==groomStyle||frame!==groomFrame||lift!==groomLift||jaw!==groomJaw){
   const main=g;
   try{
    g=groomSheet.getContext('2d');g.imageSmoothingEnabled=false;
    g.clearRect(0,0,152,136);
-   paintGroom(frame/30,lift,jaw);groomFrame=frame;groomLift=lift;groomJaw=jaw;
+   paintGroom(frame/30,lift,jaw);groomStyle=catStyle;groomFrame=frame;groomLift=lift;groomJaw=jaw;
   }finally{g=main}
  }
  g.save();g.translate(Math.round(x),Math.round(y));g.scale(right?-scale:scale,scale);
@@ -3072,9 +3267,9 @@ function paintGroom(t,lift=0,jaw=0){
  const rub=t%2.2>1.34?Math.round(23*Math.sin((t%2.2-1.34)*Math.PI/.86)):0;
  // Use the same foot position as the standing frames.
  g.save();g.translate(77,123);
- limb(27,-8,51,-8,7);limb(51,-8,58,-14+Math.round(4*Math.sin(t*3)),6,stripe);
- oval(1,-32,24,34,fur);oval(-9,-34,12,25,sock,sock);
- oval(19,-18,18,19,fur);r(22,-29,10,3,stripe);r(25,-23,9,3,stripe);
+ limb(27,-8,51,-8,7);limb(51,-8,58,-14+Math.round(4*Math.sin(t*3)),6,catStyle.stripe);
+ oval(1,-32,24,34,catStyle.fur);oval(-9,-34,12,25,catStyle.bib,catStyle.bib);
+ oval(19,-18,18,19,catStyle.fur);markCat('groom');
  paw(14,-2);limb(-7,-24,-9,-5,7);paw(-9,-2);
  face(-14+4*lift,-62+lick*.9-8*lift,!lift,(-.16-rub*.017)*(1-lift)+.09*lift,rub?0:lick,jaw);
  const wrist=rub*(1-lift)-9*lift;
@@ -3110,29 +3305,25 @@ function pouncePose(x,y,right,t,duration){
  const lag=Math.round(6*Math.sin(cycle-.85)*load);
  const tip=hip-8-lag;
  const tail=[hip+6,back-15,hip+13,back-28,hip+11,back-39,tip+11,back-47,tip,back-49];
- shape(tail,null,ink,14);shape(tail,null,fur,10);
- shape(tail.slice(4,8),null,shade,10);shape(tail.slice(-4),null,stripe,10);
- r(hip+7,back-32,11,4,stripe);
+ shape(tail,null,ink,14);shape(tail,null,catStyle.fur,10);
+ shape(tail.slice(4,8),null,catStyle.tailBand,10);shape(tail.slice(-4),null,catStyle.stripe,10);
+ markCat('tailRing',hip,back);
  // The far leg is foreshortened. Keep the loaded paw planted as the other lifts.
  for(const side of [-1,1]){
   const lift=Math.round(6*Math.max(0,-sway*side));
   const ankle=25+side*14,foot=-15-lift-(side<0?6:0);
-  const knee=hip+side*12,coat=side<0?shade:fur;
+  const knee=hip+side*12,coat=side<0?catStyle.shade:catStyle.fur;
   limb(knee,back+8,ankle,foot,9,coat);paw(ankle,foot);
  }
  // Overlap the fills inside a continuous outline from the shoulders to the thigh.
  const shoulder=-31+low;
  limb(-16,shoulder,hip,back,21);
- oval(hip,back,25,24,fur);
- oval(hip+10,back+10,16,15,fur);
- oval(hip,back+2,22,19,fur,fur);
+ oval(hip,back,25,24,catStyle.fur);
+ oval(hip+10,back+10,16,15,catStyle.fur);
+ oval(hip,back+2,22,19,catStyle.fur,catStyle.fur);
  const mid=Math.round((hip-16)/2);
- oval(mid,Math.round((back+shoulder)/2),17,17,fur,fur);
- for(const f of [.36,.67,.93]){
-  const a=Math.round(-16+(hip+16)*f),b=Math.round(shoulder+(back-shoulder)*f)-13;
-  for(let j=0;j<17;j++)r(a-9+j,b+Math.round(j*.35),2,j>12?1:3,stripe);
- }
- r(hip+15,back-3,8,3,stripe);r(hip+17,back+2,6,2,stripe);
+ oval(mid,Math.round((back+shoulder)/2),17,17,catStyle.fur,catStyle.fur);
+ markCat('pounce',hip,back,shoulder);
  for(const side of [-1,1]){
   const toe=-25+side*14;
   limb(-18+side*7,-23+low*.5,toe,-4,7);
@@ -3196,12 +3387,12 @@ function sleeve(x,y,angle,scale){
 // paws, filling in the neck behind the moving cheek and collar.
 function standingCloseup(dx,dy,closed,angle,jaw=0){
  r(-19,-52,25,2,ink);
- r(-19,-50,25,34,fur);
+ r(-19,-50,25,34,catStyle.fur);
  r(-35,-30,19,14,ink);
- r(-33,-29,15,13,'#b34b24');
- g.drawImage(sheet,81,0,71,97,4,-127,71,97);
- g.drawImage(sheet,70,97,82,12,-7,-30,82,12);
- g.drawImage(sheet,0,109,152,27,-77,-18,152,27);
+ r(-33,-29,15,13,catStyle.neck);
+ g.drawImage(coatSheet(catStyle),81,0,71,97,4,-127,71,97);
+ g.drawImage(coatSheet(catStyle),70,97,82,12,-7,-30,82,12);
+ g.drawImage(coatSheet(catStyle),0,109,152,27,-77,-18,152,27);
  face(-27+dx,-44+dy,closed,angle,0,jaw);
 }
 // The nose on the cat sheet is just left of the middle of the muzzle.
@@ -3286,8 +3477,7 @@ function drawContact(s){
    sleeve(146-dx+208*retract,231+retract*113,.76,1.86);
   }else sleeve(151-dx-205*retract,243+retract*53,Math.PI-.22,1.84);
   if(m!=='free'){
-   oval(149-dx,226,9,gentle?3:6,ink);
-   r(142-dx,223,4,5,sock);r(153-dx,223,4,5,sock);
+   biteFace(dx,gentle);
    bubble(gentle?'かぷっ':'ガブッ！',135,111);
   }
  }else if(isPurring(s)){
@@ -3311,7 +3501,8 @@ function drawLens(s){
  }
  g.restore();
 }
-function draw(s){
+function draw(s){return withCatStyle(s.coatId,()=>drawScene(s))}
+function drawScene(s){
  g.imageSmoothingEnabled=false;
  if(s.scene==='room'){
   drawRoom(s);
@@ -3506,10 +3697,7 @@ function houseCat(s){
   shadow(c.x,c.y,25,5);
   g.save();g.translate(Math.round(c.x),Math.round(c.y));g.scale(l.right?-roomCatScale:roomCatScale,roomCatScale);
   cat(0,0,0,1);
-  if(jaw>.1){
-   oval(-31,-32,7,Math.round(2+6*jaw),'#932f40');
-   r(-34,-31+Math.round(3*jaw),7,3,'#ff9e99');
-  }
+  silentFace(jaw);
   g.restore();
   if(t>.45&&t<1.7)bubble('……',c.x,c.y-66);
   return;
@@ -3658,7 +3846,7 @@ function pad(x,y,k,c,angle=0){
 }
 function pawTip(x,y,k){
  g.save();g.translate(x,y);g.scale(k,k);
- shape([-17,1,-15,-6,-10,-10,9,-10,15,-5,17,3,15,8,11,10,-11,10,-16,8],sock,midnight,2.6);
+ shape([-17,1,-15,-6,-10,-10,9,-10,15,-5,17,3,15,8,11,10,-11,10,-16,8],catStyle.socks,midnight,2.6);
  for(const a of [-6,6])shape([a,9,a,4,a+1,2],null,midnight,1.9);
  g.restore();
 }
@@ -3666,34 +3854,18 @@ function pawTip(x,y,k){
 // independently so the stamp touches the actual next cell.
 function clerk(x,y,k,smile=true,tilt=0){
  g.save();g.translate(x,y);g.rotate(tilt);g.scale(k,k);
- const orange='#ff9939',brown='#833a2c';
- shape([-46,-9,-45,-42,-41,-49,-35,-48,-15,-36,15,-36,34,-48,41,-49,45,-44,46,-9,50,0,49,13,43,22,34,28,17,33,-17,33,-35,28,-44,21,-50,11,-50,1],orange,midnight,3);
+ const base=catStyle.cardFur;
+ shape([-46,-9,-45,-42,-41,-49,-35,-48,-15,-36,15,-36,34,-48,41,-49,45,-44,46,-9,50,0,49,13,43,22,34,28,17,33,-17,33,-35,28,-44,21,-50,11,-50,1],base,midnight,3);
  for(const d of [-1,1]){
   g.save();g.scale(d,1);
-  shape([23,-33,37,-43,40,-42,42,-23,35,-28], '#ff8181',null);
+  shape([23,-33,37,-43,40,-42,42,-23,35,-28], catStyle.cardEar,null);
   shape([18,-35,29,-31,40,-20],null,midnight,2.5);
-  shape([9,-35,16,-35,11,-19,7,-18,6,-21],brown,null);
-  shape([47,-7,36,-7,32,-3,48,-2],brown,null);
-  shape([48,4,37,4,38,10,48,10],brown,null);
+  markCat('cardSide',d);
   g.restore();
  }
- shape([-3,-35,3,-35,3,-20,1,-16,-3,-18],brown,null);
- shape([-48,6,-39,3,-34,3,-27,-3,-14,-7,-7,-7,0,-5,7,-7,14,-7,27,-3,34,3,39,3,48,6,47,13,42,21,34,26,16,31,-16,31,-34,26,-43,19,-48,12],sock,null);
- for(const d of [-1,1]){
-  g.save();g.scale(d,1);
-  if(smile)shape([9,-1,14,-7,21,-9,27,-8,33,-2],null,midnight,3);
-  else{
-   shape([12,-12,24,-19],null,midnight,3);
-   shape([11,-5,16,-11,23,-12,29,-7,30,2,26,9,19,11,13,8,11,4],'white',midnight,2.3);
-   shape([12,-2,16,-5,21,-4,24,1,23,7,20,10,15,9,12,6],midnight,null);
-   r(17,-3,4,4,'white');
-  }
-  shape([32,9,41,7,51,9],null,midnight,2);shape([31,14,39,15,48,20],null,midnight,2);
-  g.restore();
- }
- if(!smile)shape([-6,11,7,11,5,18,1,21,-3,19], '#ed7776');
- shape([-11,7,-8,11,-4,11,0,8,5,11,9,10,11,7],null,midnight,2);
- r(-1,1,2,8,midnight);shape([-4,0,4,0,4,3,0,6,-4,3],'#e96460',null);
+ markCat('cardCentre');
+ shape([-48,6,-39,3,-34,3,-27,-3,-14,-7,-7,-7,0,-5,7,-7,14,-7,27,-3,34,3,39,3,48,6,47,13,42,21,34,26,16,31,-16,31,-34,26,-43,19,-48,12],catStyle.cardMuzzle,null);
+ clerkFace(smile);
  shape([-26,30,-11,33,11,33,26,30,24,36,0,41,-24,36],red);
  oval(0,38,7,7,gold,midnight);r(-2,36,4,4,midnight);r(-1,39,2,5,midnight);r(-3,33,4,2,'#fff');
  if(smile){pawTip(-27,34,1);pawTip(27,34,1)}
@@ -3770,12 +3942,12 @@ function stampPose(px,py,u){
 function stampClerk(px,py,u){
  const {x,y,ax,ay,high,press}=stampPose(px,py,u);
  g.save();g.translate(x,y);
- oval(0,30,29,18,fur);pawTip(20,42,.77);
+ oval(0,30,29,18,catStyle.fur);pawTip(20,42,.77);
  const sx=-20,sy=high?13:27;
  g.save();g.translate(sx,sy);g.rotate(Math.atan2(ay-sy,ax-sx));
  const len=Math.hypot(ay-sy,ax-sx);
- shape([-5,-9,0,-12,len-4,-10,len+5,-6,len+5,7,len-4,10,0,12,-5,9],fur,midnight,2.5);
- if(len>21)shape([len*.42-4,-10,len*.42+4,-10,len*.42,1],stripe,null);
+ shape([-5,-9,0,-12,len-4,-10,len+5,-6,len+5,7,len-4,10,0,12,-5,9],catStyle.fur,midnight,2.5);
+ markCat('cardArm',len);
  g.restore();
  clerk(0,0,.78,false,-.03-.08*press);
  pawTip(ax,ay,.84+.2*press);
@@ -3852,7 +4024,7 @@ function scuffMarks(){
   const bottom=y+depth;
   shape([x+1,y-1,x,y+5,x-4,bottom-3,x-8,bottom+1,x-5,bottom-5],ink,ink,1);
   shape([x,y,x-3,bottom-6,x-8,bottom],null,'#ffdd9e',1.8);
-  r(x-4,y+4,2,1,sock);r(x-3,bottom-4,3,1,sock);
+  r(x-4,y+4,2,1,'#fff1d9');r(x-3,bottom-4,3,1,'#fff1d9');
  }
 }
 function scuffDetail(){
@@ -3877,11 +4049,11 @@ function underCouch(t,exit=0){
  const clear=smooth(rise,.12,.8);
  g.beginPath();g.rect(15,97-32*clear,56+20*clear,35+32*clear);g.clip();
  g.translate(47+7*rise,y);
- oval(-5,-4,17,9+Math.round(3*rise),fur);
- for(let i=0;i<3;i++)r(-14+i*5,-11,3,6,stripe);
- oval(-13,-1,7,6,fur);
- oval(-10,4,4,2,sock,ink);
- oval(10,4,5,3,sock,ink);
+ oval(-5,-4,17,9+Math.round(3*rise),catStyle.fur);
+ markCat('sofa');
+ oval(-13,-1,7,6,catStyle.fur);
+ oval(-10,4,4,2,catStyle.socks,ink);
+ oval(10,4,5,3,catStyle.socks,ink);
  g.save();g.translate(12+4*rise,-7-4*rise);g.scale(-.51,.51);
  face(0,0,false,-.05);g.restore();
  if(clear<1){g.globalAlpha=1-clear;r(-32,97-y,56,8,'#23162d50')}
@@ -3889,9 +4061,9 @@ function underCouch(t,exit=0){
  const root=31+7*rise,mid=25+4*rise,end=14+12*rise;
  const lift=32*rise;
  shape([root,y-1,mid,111-lift*.5,end+4,114-lift,end-5,111+tip-lift],null,ink,8);
- shape([root,y-1,mid,111-lift*.5,end+4,114-lift,end-5,111+tip-lift],null,fur,5);
- shape([end+4,114-lift,end-5,111+tip-lift],null,stripe,5);
- r(mid-2,109-lift*.5,4,4,stripe);
+ shape([root,y-1,mid,111-lift*.5,end+4,114-lift,end-5,111+tip-lift],null,catStyle.fur,5);
+ shape([end+4,114-lift,end-5,111+tip-lift],null,catStyle.stripe,5);
+ r(mid-2,109-lift*.5,4,4,catStyle.stripe);
 }
 function scratchPose(t){
  const beat=scratchStroke(t),active=beat>=0,side=beat%2?-1:1;
@@ -3907,17 +4079,17 @@ function scratchPose(t){
  // The toes brace against the floor. Hips swing over them on each pull.
  for(const d of [-1,1]){
   const heel=49+d*11;
-  limb(hip+d*6,back,heel,129,6,d<0?shade:fur);
-  oval(heel,131,5,3,sock);
+  limb(hip+d*6,back,heel,129,6,d<0?catStyle.shade:catStyle.fur);
+  oval(heel,131,5,3,catStyle.socks);
  }
  // On each stroke one paw catches at the seam as the other reaches up.
  for(const d of [-1,1]){
   const k=active?(d===side?pull:1-pull):
    d<0?.9*smooth(pause,1.25,1.5):1-(t<scratchCycle?smooth(pause,1.5,scratchCycle):0);
   const x=32+d*9-3*k,y=78+16*k;
-  limb(neck+d*7,chin+5,x+2,y+2,5,d<0?shade:fur);
-  oval(x,y,5,4,sock);
-  for(const i of [-2,1])r(x+i,y-3,1,3,'#d28c67');
+  limb(neck+d*7,chin+5,x+2,y+2,5,d<0?catStyle.shade:catStyle.fur);
+  oval(x,y,5,4,catStyle.socks);
+  for(const i of [-2,1])r(x+i,y-3,1,3,catStyle.claws);
   if(d===side&&active&&phase<.68){
    for(const i of [-3,0,3])r(x+i,y-8,1,5,cream);
    if(phase>.32)r(x-7,y-9,2,3,gold);
@@ -3929,23 +4101,22 @@ function scratchPose(t){
   g.translate(3,-2);g.scale(-.53,.53);face(0,0,false,-.13);
  }else{
   for(const d of [-1,1]){
-   shape([d*12,-4,d*11,-14,d*4,-8],fur,ink,2);
-   r(d*10-1,-10,2,3,shade);
+   shape([d*12,-4,d*11,-14,d*4,-8],catStyle.fur,ink,2);
+   r(d*10-1,-10,2,3,catStyle.shade);
   }
-  oval(0,-1,13,10,fur);
-  for(const i of [-1,0,1])r(i*5-1,-10,3,5+(i===0?2:0),stripe);
-  r(-13,0,5,2,stripe);r(8,0,5,2,stripe);
+  oval(0,-1,13,10,catStyle.fur);
+  markCat('nape');
   shape([-8,6,-2,9,8,7,12,4],null,ink,6);
   shape([-8,6,-2,9,8,7,12,4],null,red,3);
  }
  g.restore();
  limb(neck+5,chin+9,hip,back,10);
- oval(hip,back,14,12,fur);
- for(const i of [-1,1])for(const j of [0,1])r(hip+i*(10-j)-2,back-4+j*5,5,2,stripe);
+ oval(hip,back,14,12,catStyle.fur);
+ markCat('scratch',hip,back);
  const curl=5*Math.sin(t*4-.65);
  const tail=[hip+2,back+1,hip+14,back-3,hip+22,back-14,hip+22+curl,back-26,hip+17+curl,back-31];
- shape(tail,null,ink,9);shape(tail,null,fur,6);
- shape(tail.slice(-4),null,stripe,6);r(hip+18+curl*.3,back-17,7,4,stripe);
+ shape(tail,null,ink,9);shape(tail,null,catStyle.fur,6);
+ shape(tail.slice(-4),null,catStyle.stripe,6);r(hip+18+curl*.3,back-17,7,4,catStyle.stripe);
 }
 function scoopView(s){
  const h=s.house;
@@ -4001,7 +4172,7 @@ function seatedOwner(x,y,devoted){
  r(-15,-33,30,4,cream);
  for(const sign of [-1,1]){
   const a=sign*22;
-  oval(a,-13,12,14,'#775472');block(a-8,-4,17,9,sock);
+  oval(a,-13,12,14,'#775472');block(a-8,-4,17,9,'#fff1d9');
   // Hands rest on the knees. The thumbs point in towards the lap.
   g.save();g.scale(sign,1);
   limb(21,-41,29,-28,7,shirt.blue);
@@ -4025,9 +4196,9 @@ function seatedOwner(x,y,devoted){
  g.restore();
 }
 function toesUp(x,y,k=1){
- g.save();g.translate(x,y);g.scale(k,k);oval(0,0,8,9,sock);
- oval(0,2,3,3,'#f18f90','#f18f90');
- for(const d of [-4,0,4])r(d-1,-4-(d===0?1:0),3,3,'#ef8787');
+ g.save();g.translate(x,y);g.scale(k,k);oval(0,0,8,9,catStyle.socks);
+ oval(0,2,3,3,catStyle.pad,catStyle.pad);
+ for(const d of [-4,0,4])r(d-1,-4-(d===0?1:0),3,3,catStyle.toePad);
  g.restore();
 }
 function lapPose(s){
@@ -4046,7 +4217,7 @@ function lapPose(s){
  g.rotate((1-settle)*.23-.13*turn);
  // Tail unwinds as the pelvis rolls and all four pads turn towards the viewer.
  const tailX=35+11*u,tailY=7+10*u+Math.round(2*Math.sin(t*2));
- limb(24,0,tailX,-3,6);limb(tailX,-3,tailX+3,tailY,6,stripe);
+ limb(24,0,tailX,-3,6);limb(tailX,-3,tailX+3,tailY,6,catStyle.stripe);
  if(u>.02){
   for(const sign of [-1,1]){
    const knee=sign*(8+11*u),ankle=sign*(10+15*u);
@@ -4054,15 +4225,15 @@ function lapPose(s){
    toesUp(36,ankle,.98);
   }
  }
- oval(4,1,33,18+Math.round(breath),fur);
- for(let i=0;i<3;i++)r(5+i*7,-14+i,4,9,stripe);
+ oval(4,1,33,18+Math.round(breath),catStyle.fur);
+ markCat('lap');
  const w=15+Math.round(11*u),h=7+Math.round(10*u+breath);
- oval(5,7-7*u,w,h,sock,sock);
- if(u>.6){r(13,-2,3,3,'#f3c5ab');r(15,-1,2,2,'#ebae94')}
+ oval(5,7-7*u,w,h,catStyle.bib,catStyle.bib);
+ if(u>.6){r(13,-2,3,3,catStyle.belly);r(15,-1,2,2,catStyle.navel)}
  if(u<1){
   const curl=smooth(u,0,1),tip=tailX+3;
   const bend=18+(tip-18)*curl,by=17+(tailY-17)*curl+3*turn;
-  limb(tip,tailY,bend,by,7);limb(bend,by,-8+(tip+8)*curl,by,7,stripe);
+  limb(tip,tailY,bend,by,7);limb(bend,by,-8+(tip+8)*curl,by,7,catStyle.stripe);
  }
  // Roll the ears out towards the left knee, with the chin on the chest side.
  const hx=-26-7*u+Math.sin(settle*Math.PI)*8;
@@ -4089,14 +4260,14 @@ function sideways(c,l,invited){
  g.save();g.translate(c.x,c.y-35*up);g.scale(l.right?-.55:.55,.55);
  const top=-38-17*arch,swing=Math.sin(u*Math.PI*2)*9;
  limb(27,top+14,43,top-4,7);limb(43,top-4,47,top-32,7);
- limb(47,top-32,39,top-41,7,stripe);r(38,top-20,14,6,stripe);
+ limb(47,top-32,39,top-41,7,catStyle.stripe);r(38,top-20,14,6,catStyle.stripe);
  for(const side of [-1,1])for(const near of [-1,1]){
   const a=side*27,b=a+near*9+side*up*12+swing;
-  limb(a,top+14,b,-7-up*6,7,near<0?shade:fur);paw(b,-5-up*6);
+  limb(a,top+14,b,-7-up*6,7,near<0?catStyle.shade:catStyle.fur);paw(b,-5-up*6);
  }
- shape([-32,top+19,-30,top-1,-19,top-13,-6,top-18,8,top-18,24,top-10,36,top+1,38,top+20,26,top+28,9,top+20,-6,top+18,-20,top+28,-33,top+26],fur,ink,3);
- shape([-17,top+22,-6,top+12,9,top+13,23,top+23,7,top+19,-6,top+17],sock,sock);
- for(const a of [-7,4,15])r(a,top-8,5,12,stripe);
+ shape([-32,top+19,-30,top-1,-19,top-13,-6,top-18,8,top-18,24,top-10,36,top+1,38,top+20,26,top+28,9,top+20,-6,top+18,-20,top+28,-33,top+26],catStyle.fur,ink,3);
+ shape([-17,top+22,-6,top+12,9,top+13,23,top+23,7,top+19,-6,top+17],catStyle.bib,catStyle.bib);
+ markCat('sideJump',top);
  limb(-23,top+9,-33,-35,9);
  face(-34,-40-5*arch,false,-.09);
  g.restore();
@@ -4115,11 +4286,11 @@ function drawDigging(s){
  // The hips stay in the tray. Both shoulders dip into the stroke.
  g.save();g.translate(323,252);g.scale(.55,.55);
  limb(29,-29,51,-49,8);limb(51,-49,47,-74+4*Math.sin(t*4),7);
- limb(47,-74+4*Math.sin(t*4),37,-79+4*Math.sin(t*4),7,stripe);
- r(42,-61,13,6,stripe);
- oval(12,-32,33,22,fur);
- for(const a of [3,15,27])r(a,-50,5,11,stripe);
- oval(26,-21,17,16,fur);paw(19,-5);
+ limb(47,-74+4*Math.sin(t*4),37,-79+4*Math.sin(t*4),7,catStyle.stripe);
+ r(42,-61,13,6,catStyle.stripe);
+ oval(12,-32,33,22,catStyle.fur);
+ markCat('dig');
+ oval(26,-21,17,16,catStyle.fur);paw(19,-5);
  for(let i=0;i<2;i++){
   const {reach,lift}=paws[i],x=-18+i*17;
   limb(x,-27+bob,x-reach*1.8,-7-lift*1.8,7);paw(x-reach*1.8,-6-lift*1.8);
@@ -4129,9 +4300,7 @@ function drawDigging(s){
  g.translate(-21-9*look,-47-22*look+bob);g.rotate(.18-.64*look);
  face(0,0,false,0);
  if(look>.5){
-  for(const x of [-9,10]){
-   oval(x,-1,6,6,'#ffe996');oval(x-2,-3,3,4,ink,ink);r(x-4,-6,2,2,'white');
-  }
+  upwardEyes();
  }
  g.restore();
  block(291,255,65,15,'#39929a');r(293,257,61,4,'#79e3ca');r(297,264,54,2,'#227379');
@@ -4181,7 +4350,7 @@ function momentArt(s){
   const q=smooth(t,.1,.31)*(1-smooth(t,.36,.55));
   const elbow=x+dir*(9+10*q),hand=x+dir*(10+22*q);
   limb(x+dir*7,y-16,elbow,y-9,4);
-  limb(elbow,y-9,hand,y-4,3);oval(hand,y-4,5,4,sock);
+  limb(elbow,y-9,hand,y-4,3);oval(hand,y-4,5,4,catStyle.socks);
   if(q>.88)for(let i=0;i<3;i++)r(hand+dir*7,y-17+i*5,4,2,gold);
  }
  if(m==='trackHome')powder(x+17*(l.right?1:-1),y-4,.26);
@@ -4214,7 +4383,7 @@ function sprite(idx,n,x,y,left,j=0){
  x=Math.round(x);y=Math.round(y);
  g.save();g.fillStyle='#173b4e80';g.beginPath();g.ellipse(x,y,44-j*.28,6,0,0,Math.PI*2);g.fill();
  g.translate(x,y-Math.round(j));g.scale(left?1:-1,1);
- g.drawImage(sheet,n%8*152,(idx*4+(n>>3))*136,152,136,-77,-127,152,136);g.restore()
+ g.drawImage(coatSheet(catStyle),n%8*152,(idx*4+(n>>3))*136,152,136,-77,-127,152,136);g.restore()
 }
 function bubble(t,x,y,c=cream,big=false){
  let w=Math.min(t.length*(big?19:14)+25,Math.min(x,360-x)*2-12);
@@ -4232,14 +4401,6 @@ function hand(x,y,p){
  const f=Math.round(cap(p)*8);g.save();
  g.fillStyle='#14394d62';g.beginPath();g.ellipse(Math.round(x+84),351,65,6,0,0,Math.PI*2);g.fill();
  g.drawImage(hands,f%3*180,Math.floor(f/3)*128,180,128,Math.round(x),Math.round(y),180,128);g.restore()
-}
-function mouth(x,y,open){
- x=Math.round(x);y=Math.round(y);
- if(open){
-  box(x-8,y-2,17,12,ink,3);box(x-5,y+3,11,5,'#e77476',2);rect(x-5,y-1,2,4,cream);rect(x+4,y-1,2,4,cream)
- }else{
-  rect(x-8,y,16,3,ink);rect(x-5,y+3,10,2,ink);rect(x-4,y+3,8,1,'#ff9a8c')
- }
 }
 function leavingStage(t){
  // A blink, a turn and a walk out to the right. The player's hand withdraws.
@@ -4300,9 +4461,9 @@ function arena(){
  if(touch){
   sprite(0,n,z,y,true,j);
   const mx=z-30,my=y-j-35;
-  mouth(mx,my,!closed);hand(hx,hy,d);
+  matchMouth(mx,my,!closed,box,rect);hand(hx,hy,d);
   if(closed){
-   box(Math.round(mx-1),Math.round(my-4),9,7,'#fff5d6',2); rect(Math.round(mx-6),Math.round(my-3),10,2,ink);
+   box(Math.round(mx-1),Math.round(my-4),9,7,catStyle.muzzle,2); rect(Math.round(mx-6),Math.round(my-3),10,2,ink);
    rect(Math.round(mx-4),Math.round(my-1),2,3,'#ffffff');rect(Math.round(mx-5),Math.round(my+4),8,2,ink)
   }
  }else{
@@ -4350,23 +4511,13 @@ function angryCat(x,y,turned,t){
  // Keep the paws planted. Pivot the striped tip at the bend in the tail.
  g.save();g.translate(Math.round(x),y);g.scale(turned?-1:1,1);
  g.fillStyle='#173b4e80';g.beginPath();g.ellipse(0,0,44,6,0,0,Math.PI*2);g.fill();
- g.drawImage(sheet,0,0,105,136,-77,-127,105,136);
- g.drawImage(sheet,105,71,47,65,28,-56,47,65);
+ g.drawImage(coatSheet(catStyle),0,0,105,136,-77,-127,105,136);
+ g.drawImage(coatSheet(catStyle),105,71,47,65,28,-56,47,65);
  g.save();g.translate(44,-56);
  const flick=t%1.35;
  g.rotate(flick<.75?.36*Math.sin(flick*Math.PI*4)*Math.sin(flick*Math.PI/.75):0);
- g.drawImage(sheet,105,0,47,74,-16,-71,47,74);g.restore();
- // Lower the eyelids toward the nose and turn down the corners of the mouth.
- for(const dir of [-1,1]){
-  const eye=-31+dir*11;
-  for(let k=-6;k<7;k++){
-   const edge=-42-Math.round(k*.45);
-   rect(eye+dir*k,-49,1,edge+49,'#ef9037');
-   rect(eye+dir*k,edge,1,2,ink);
-  }
- }
- rect(-40,-36,18,6,'#fff5d6');rect(-35,-36,8,2,ink);
- rect(-38,-34,4,2,ink);rect(-28,-34,4,2,ink);
+ g.drawImage(coatSheet(catStyle),105,0,47,74,-16,-71,47,74);g.restore();
+ angryFace(rect);
  g.restore();
 }
 function grump(x,y){
@@ -4490,7 +4641,7 @@ function stove(k){
    g.save();g.beginPath();g.rect(0,0,130,123);g.clip();
    // Redraw just the connected foreleg in front of the near seam.
    g.translate(cx,cy);g.scale(-.78,.78);
-   g.drawImage(sheet,6*152,2*136+86,43,27,-77,-41,43,27);
+   g.drawImage(coatSheet(catStyle),6*152,2*136+86,43,27,-77,-41,43,27);
    g.restore();
    if(k.dirt)powder(x,y,.39);
   }
@@ -4707,7 +4858,7 @@ function drawKitchen(s){
    cat(23+78*u,139+99*u-35*Math.sin(Math.PI*u),10,.76,true);return;
   }
   const y=247-smooth(t,.7,1.42)*47;
-  for(const x of [74,115])shape([x-9,y+14,x-7,y-9,x+10,y+14],fur);
+  for(const x of [74,115])shape([x-9,y+14,x-7,y-9,x+10,y+14],catStyle.fur);
   powder(97,236,2.5);
   if(t<1.38)for(let i=0;i<10;i++)powder(97+80*Math.cos(i*2.4)*(t-.68),235-92*Math.sin(4*(t-.68))*(i%5+1)/5,.28);
   return;
@@ -4869,7 +5020,7 @@ function sceneSoundButton(){
 function title(){
  fromTitle=true;
  const frame=document.createElement('canvas');frame.width=152;frame.height=136;
- frame.getContext('2d').drawImage(sheet,0,0,152,136,0,0,152,136);
+ frame.getContext('2d').drawImage(coatSheet(coatFor(s.coatId)),0,0,152,136,0,0,152,136);
  display('title','<div class="center"><small>シクミラボ　／　猫と暮らす日々</small><img src="'+frame.toDataURL()+'" alt="">'+
  '<h2 class="hero">下僕の日常</h2><p class="lead"><b>あなたは、この子の下僕です。</b><br>しぐさを見て、お望みを想像してみよう。<br>今日のお世話で、明日は何が変わるかな？</p>'+
  (started?'<p>'+esc(s.name)+'と暮らす、'+s.day+'日目。</p>'+kitchenResume()+
@@ -4877,7 +5028,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.20.4　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.21.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -4987,6 +5138,9 @@ function endTrial(){
  close();
 }
 function startTrial(state,showCard=false,check=null){
+ if(!check){
+  state.coatId=menu==='checkInfo'?previewId():normal?.coatId??s.coatId??defaultCoat;
+ }
  if(check?.id.startsWith('flehmen-'))flehmenTrials.set(state,check.id.slice(8));
  if(check?.id==='nose')flehmenTrials.set(state,'');
  cardTrial=showCard;
@@ -6101,7 +6255,7 @@ function card(page){
   (history?'<h3>'+esc(s.name)+'が押した印</h3>'+history:'')+
   '<details><summary>最初の昇格での呼び名</summary><select aria-label="最初の昇格での呼び名" id="role">'+role+'</select></details>'+
   btn('back','閉じる','mint')+'</section>');
- certificate($('certificate').getContext('2d'),sheetInfo,s.name);
+ withCatStyle(s.coatId,()=>certificate($('certificate').getContext('2d'),sheetInfo,s.name));
  const input=$('role');
  if(input)input.onchange=()=>{if(['','father','mother'].includes(input.value)){const y=popup.scrollTop;s.diary.role=input.value;save();card(page);popup.scrollTop=y;hud()}};
 }
@@ -6182,6 +6336,10 @@ function playEntry(now){
  if(i===v.index)return;
  v.index=i;
  const f=v.e.frames[i],copy=frameState(f,v.e.day);
+ copy.coatId=v.e.coatId??defaultCoat;
+ withCatStyle(copy.coatId,()=>paintAlbumFrame(v,f,copy,i));
+}
+function paintAlbumFrame(v,f,copy,i){
  const main=g;
  try{
   g=$('film').getContext('2d');g.imageSmoothingEnabled=false;
@@ -6452,7 +6610,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.20.4',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.21.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -7102,6 +7260,23 @@ function registerChecks(){
 registerChecks();
 
 // Only allow known event IDs, never a serialized home or an arbitrary action.
+// Preview only. This choice never edits the cat in the saved home.
+let previewCoat='';
+function previewId(){
+ return previewCoat||normal?.coatId||s.coatId||defaultCoat;
+}
+function coatSelector(){
+ return '<label class="coatPreview">柄<select id="checkCoat" aria-label="検証用の猫の柄">'+
+ Object.entries(catCoats).map(([id,c])=>'<option value="'+id+'">'+esc(c.label)+'</option>').join('')+'</select></label>';
+}
+function bindCoatSelector(event){
+ const chooser=$('checkCoat');
+ chooser.value=previewId();
+ chooser.onchange=()=>{
+  if(knownCoat(chooser.value))previewCoat=chooser.value;
+  if(event&&$('checkUrl'))$('checkUrl').value=checkUrl(event);
+ };
+}
 let currentCheck=null,checkQuery='',checkGroup='',checkScroll=0,checkShown=checks;
 function normalizeCheck(text){
  return text.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96))
@@ -7132,12 +7307,13 @@ function renderCheckList(){
 function checkMenu(message=''){
  syncCheckLink('#events');
  display('checks','<section class="checkMenu"><div class="checkHeading"><h2 tabindex="-1">イベント確認</h2><small id="checkCount" role="status"></small>'+
- btn('back',trial?'再開':'戻る')+'</div><small>'+(message||'名前を押すとすぐ開始。通しの記録には残りません。')+'</small>'+
+ btn('back',trial?'再開':'戻る')+'</div><small>'+(message||'柄は検証用です。通しの記録には残りません。')+'</small>'+
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.20.4</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.21.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
+ bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
  filter.value=checkGroup;query.value=checkQuery;
  filter.onchange=query.oninput=()=>{
@@ -7147,17 +7323,18 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.20.4#event='+c.id;
+ return location.origin+location.pathname+'?v=0.21.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.20.4</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.21.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
- btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
+ coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
  (web?'<input readonly id="checkUrl" aria-label="このイベントのリンク" value="'+esc(checkUrl(c))+'">'+btn('copy-'+c.id,'リンクをコピー')+'<small role="status" id="copyReport"></small>':'')+
  btn('checks','一覧へ','mint')+btn('back',trial?'元の場面へ':'閉じる','link'));
+ bindCoatSelector(c);
 }
 async function copyCheck(c){
  const out=$('copyReport'),input=$('checkUrl');
@@ -7168,6 +7345,8 @@ function openCheckLink(){
  if(recording||popup.open&&!['title','checks','checkInfo'].includes(menu))return;
  const h=location.hash||'';
  if(h!=='#events'&&!h.startsWith('#event='))return;
+ const requested=/(?:^|[?&])coat=([a-z0-9-]+)(?:&|$)/.exec(location.search||'')?.[1];
+ if(knownCoat(requested))previewCoat=requested;
  checkQuery=checkGroup='';checkScroll=0;checkShown=checks;
  const c=checks.find(c=>h==='#event='+c.id);
  if(c)checkInfo(c);
@@ -7193,7 +7372,7 @@ function setCheck(c){
 function runCheck(c){
  let v;
  try{
-  v=checkState(c.base);c.setup?.(v);
+  v=checkState(c.base);v.coatId=previewId();c.setup?.(v);
   if(!valid(v))throw Error('Invalid event state');
  }catch(e){
   console.error(c.id,e);checkMenu('場面を準備できませんでした。別の項目を選んでください。');return;
@@ -7601,5 +7780,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.20.4',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.21.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
