@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.20.1"><link rel="manifest" href="./manifest.webmanifest?v=0.20.1">
+<link rel="icon" href="./icon.svg?v=0.20.2"><link rel="manifest" href="./manifest.webmanifest?v=0.20.2">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -267,7 +267,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.20.1</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.20.2</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -954,7 +954,7 @@ function recordFlehmen(s,a){
  const last=d.reel.at(-1);
  if(last?.[0]==='flehmen'&&Math.floor(Math.round(a.t*100)/10)===Math.floor(last[2]/10))return;
  d.reel.push(flehmenPose(s));
- if(d.reel.length>frameMax)d.reel.shift();
+ if(d.reel.length>flehmenMax)d.reel.shift();
 }
 function replayFlehmen(f,day){
  const [,kind,time,base,bits,raked]=f;
@@ -990,7 +990,7 @@ function witness(s,id){
  const d=s.diary;
  if(!id||d.album.some(e=>e.id===id))return;
  const end=id==='flehmen'&&s.house.flehmen?flehmenPose(s):pose(s);
- const frames=(id==='flehmen'?d.reel:d.reel.filter(f=>f[0]===end[0])).slice(1-frameMax);
+ const frames=(id==='flehmen'?d.reel:d.reel.filter(f=>f[0]===end[0])).slice(1-(id==='flehmen'?flehmenMax:frameMax));
  frames.push(end);
  d.album.push({id,day:s.day,name:s.name,frames});
  // Album entries are unique and ordered. Keep the first unannounced
@@ -1047,7 +1047,7 @@ function validDiary(s){
  const scoops=v=>Number.isInteger(v)&&num(v,maxScoops);
  if(h.extraFood!==undefined&&(!scoops(h.extraFood)||h.extraFood&&s.meal==='empty'))return false;
  const spots=(v,max=18)=>Array.isArray(v)&&v.length<=max*2&&v.length%2===0&&v.every(n=>num(n,360));
- const frames=arr=>Array.isArray(arr)&&arr.length<=frameMax&&arr.every(f=>{
+ const frames=arr=>Array.isArray(arr)&&arr.length<=flehmenMax&&arr.every(f=>{
   if(!Array.isArray(f))return false;
   if(f[0]==='flehmen'){
    const [,kind,t,base,bits,raked]=f;
@@ -1201,10 +1201,12 @@ function upgradeToy(a){
 const flehmenDefaults={food:15,finger:10,groom:5,tray:20};
 // Seconds from the instant the cat stops, shared by live play and replay.
 // At the tray the first second is still part of the sniff.
-const flehmenBeat={still:.84,raised:1.24,part:1.06,open:1.5,zoom:1.36,enlarged:1.68,
- capture:2.78,relax:2.9,end:3.24};
+const flehmenBeat={still:1.85,raised:2.42,part:2.1,open:2.85,zoom:2.64,enlarged:3.1,
+ capture:5.16,relax:5.3,end:5.64};
 const flehmenStart=kind=>kind==='tray'?1:0;
 const flehmenDuration=kind=>flehmenStart(kind)+flehmenBeat.end;
+// Reserve 15 lead-in poses plus the sniff, pause and final still.
+const flehmenMax=16+Math.ceil(10*(flehmenStart('tray')+flehmenBeat.capture));
 const flehmenTrials=new WeakMap();
 function flehmenRate(kind){
  const value=typeof settings==='undefined'?undefined:settings.flehmen?.[kind];
@@ -2952,31 +2954,26 @@ function face(x,y,closed,angle,lick=0,jaw=0){
  }
 }
 function flehmenFace(jaw){
- // The original eye rims are eleven pixels wide. Leave the tabby markings
- // intact as the pupils settle a little closer together and lose focus.
+ // E3 keeps the round eyes and a shared, slightly elevated gaze.
  const lip='#fff5d6';
  if(jaw>.12){
-  const d=smooth(jaw,.12,.8);
+  const d=smooth(jaw,.12,.8),rim='#271c32',iris='#bcdc54';
   for(const x of [-13,6]){
-   const cx=x+(x<0?1:-1),cy=2;
    g.save();g.globalAlpha*=d;
-   const rim='#271c32',iris='#d7e782';
    r(x-4,-1,9,5,iris);r(x-3,-2,7,7,iris);r(x-2,-3,5,9,iris);
-   r(cx-2,cy-1,5,3,rim);r(cx-1,cy-2,3,5,rim);
-   r(cx-1,cy-1,2,1,lip);
-   r(x-4,-4,9,2,fur);r(x-5,-2,11,1,rim);
+   r(x-4,-2,7,5,rim);r(x-3,-3,5,7,rim);r(x-3,-4,4,9,rim);
+   r(x-3,-3,2,2,lip);
    g.restore();
   }
  }
- // Replace just the smile. Let the small lower lip drop in pixel steps.
  const h=Math.ceil(6*jaw);
  r(-8,9,11,3,lip);
- r(-5,9,4,h+1,ink);r(-6,10,6,h-1,ink);
- if(h>1)r(-5,10,4,h-1,'#742941');
- if(h>3){
-  r(-5,8+h,4,1,'#fe9091');r(-4,7+h,3,1,'#fe9091');
-  r(-5,10,1,1,lip);r(-2,10,1,1,lip);
- }
+ r(-3,8,1,2,ink);
+ r(-5,9,4,h,ink);
+ r(-6,10,6,Math.max(1,h-1),ink);
+ if(h>1)r(-5,10,4,h-1,'#632338');
+ if(h>=4)r(-5,8+h,4,1,'#eb868c');
+ if(h>=5)r(-4,7+h,2,1,'#eb868c');
 }
 // Keep the original sniffing pose for a beat. Start opening the mouth
 // while the head settles, so the magnifier catches an expression in progress.
@@ -4880,7 +4877,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.20.1　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.20.2　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -6151,7 +6148,22 @@ function album(){
 }
 let viewing=null;
 function viewEntry(i){
- const e=s.diary.album[i];if(!e)return;
+ let e=s.diary.album[i];if(!e)return;
+ // Older clips end before the new pose. Rebuild only the frozen part
+ // from the saved scene, leaving the original recording untouched.
+ if(e.id==='flehmen'){
+  const last=e.frames.at(-1);
+  if(last[0]==='flehmen'){
+   const start=flehmenStart(last[1])*100;
+   if(last[2]<start+flehmenBeat.open*100){
+    const frames=e.frames.filter(f=>f[0]!=='flehmen'||f[2]<start);
+    for(let t=0;t<=flehmenBeat.capture*100;t+=10){
+     const frame=last.slice();frame[2]=start+t;frames.push(frame);
+    }
+    e={...e,frames};
+   }
+  }
+ }
  display('view',heading(endings[e.id])+'<p>'+e.day+'日目の'+esc(e.name)+'　／　初めての目撃</p>'+
   '<canvas id="film" width="360" height="360" aria-label="記録したしぐさの再生"></canvas>'+
   '<progress id="elapsed" max="'+e.frames.length+'" value="0"></progress>'+
@@ -6440,7 +6452,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.20.1',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.20.2',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -7124,7 +7136,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.20.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.20.2</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  const filter=$('checkGroup'),query=$('checkQuery');
  filter.value=checkGroup;query.value=checkQuery;
@@ -7135,12 +7147,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.20.1#event='+c.id;
+ return location.origin+location.pathname+'?v=0.20.2#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.20.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.20.2</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -7589,5 +7601,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.20.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.20.2',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
