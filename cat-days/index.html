@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.19.0"><link rel="manifest" href="./manifest.webmanifest?v=0.19.0">
+<link rel="icon" href="./icon.svg?v=0.19.1"><link rel="manifest" href="./manifest.webmanifest?v=0.19.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -61,6 +61,7 @@ canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-a
 .albumTrack{background:#474863;height:3px;border-radius:2px;overflow:hidden;margin-top:3px}
 .albumTrack i{height:100%;display:block;background:#ffda83}
 /* The live notice floats over the room. Keep the book itself solid. */
+#albumToast[data-sofa=yes]{top:auto;bottom:clamp(6px,2.4%,12px)}
 #albumToast .collection{background:rgba(19,18,41,.73);border:1px solid #a8d6c782;box-shadow:0 2px 4px #11112933;text-shadow:0 1px 2px #131222}
 #albumToast .collectionLine{color:#b6ede1}
 #albumToast .collection strong{font-size:15px}
@@ -266,7 +267,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.19.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.19.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -460,6 +461,15 @@ function lapReturn(s,secs,roll=Math.random()){
   wake(s);note(s,diaryLines.rest.away);
  }else if(roll<.75)roomPhase(s.life,'bellyUp');
 }
+// The two front paws pull in turn. Share the stroke clock with the sound.
+const scratchBeat=.25,scratchCycle=1.75;
+function scratchStroke(t){
+ const phase=t%scratchCycle,beat=Math.floor(phase/scratchBeat);
+ return beat<5?beat:-1;
+}
+function showClue(s){
+ return s.house?.scuffs&&s.diary?.discovery?.id==='clue'&&canAnnounce(s)&&!s.chore;
+}
 function startHide(s,tail){
  s.cat={x:54,y:99};s.life.right=true;
  roomPhase(s.life,tail?'underSofa':'watchFeet');
@@ -485,11 +495,31 @@ function incidental(s){
    l.right=s.p.x>s.cat.x;roomPhase(l,'checkpoint');return true;
   }
  }
- if(!s.target&&!h.hiddenOnce&&l.round>=3&&l.time>=l.pause&&l.birdIn!==0&&dist(s.p,{x:55,y:140})>110){
-  h.hiddenOnce=true;
-  if(Math.random()<.55){roomPhase(l,'chaseStart');return true}
- }
  return false;
+}
+// Choose once, on the same tick that living() finishes the rest.
+function trySofaHide(s){
+ const h=s.house,l=s.life;
+ if(s.intro||s.target||h.hiddenOnce||l.round<3||l.birdIn===0||dist(s.p,{x:55,y:140})<=110)return false;
+ h.hiddenOnce=true;
+ if(Math.random()>=.55)return false;
+ roomPhase(l,'chaseStart');return true;
+}
+// The close-up cuts back to the rug. Leave a clear stretch of floor
+// in front of the cat, including when the hug started against a wall.
+const detour={span:112,run:.9,line:1.1,arrive:2.35,standoff:1.32};
+function startDetour(s){
+ const {life:l,p,cat:c}=s;
+ l.right=p.x<=180;
+ const side=l.right?1:-1;
+ l.goal={x:180+detour.span*side,y:219};
+ c.x=180+side*clamp((p.x-180)*side+44,-30,24);
+ c.y=clamp(p.y+10,199,252);
+ roomPhase(l,'circle');note(s,diaryLines.play.circle);
+}
+function detourLine(name,l){
+ if(l.phase==='circle')return l.time<detour.line?name+'は逃げた！':'';
+ if(l.phase==='breakAway')return 'しかし、まわりこまれてしまった！';
 }
 function momentTick(s,dt){
  const l=s.life,h=s.house,c=s.cat,p=s.p,m=l.phase;
@@ -535,16 +565,18 @@ function momentTick(s,dt){
  }else if(m==='circle'){
   // The player actually goes around the cat. A cancelled detour earns no line.
   const side=l.right?1:-1;
-  const a={x:l.goal.x+side*Math.sin(Math.PI*clamp(t/1.4,0,1))*32,y:l.goal.y-51*Math.sin(Math.PI*clamp(t/1.4,0,1))};
-  walk(p,a,198,dt);
-  if(t>.36)walk(c,{x:l.goal.x-41*side,y:l.goal.y},131,dt);
-  if(t>1.4&&dist(p,l.goal)<3){
+  walk(c,{x:l.goal.x-48*side,y:l.goal.y},145,dt);
+  if(t>detour.run){
+   const bend=smooth(t,detour.arrive-.67,detour.arrive);
+   walk(p,{x:l.goal.x+side*8*(1-bend),y:l.goal.y-50*(1-bend)},314,dt);
+  }
+  if(t>=detour.arrive&&dist(p,l.goal)<3){
    note(s,diaryLines.play.block);to('breakAway');
   }
  }else if(m==='breakAway'){
-  if(t>.91){
+  if(t>detour.standoff){
    l.right=c.x<p.x?false:true;
-   if(go({x:p.x>180?43:313,y:180},219)){
+   if(go({x:p.x>180?43:313,y:180},253)){
     note(s,diaryLines.play.detour);witness(s,'around');to('tagTurn');
    }
   }
@@ -559,18 +591,18 @@ function momentTick(s,dt){
  }else if(m==='underSofa'){
   if(t>.88)witness(s,'tail');
   if(dist(p,c)<100||t>7){
-    l.right=true;l.goal={x:147,y:163};to('sideJump');
+    c.y=124;l.right=true;l.goal={x:147,y:163};to('sideJump');
    }
  }else if(m==='watchFeet'){
-  if(dist(p,c)<104)to('scratch');
+  if(dist(p,c)<104){c.y=132;to('scratch')}
   else if(t>5.4){
-   h.scuffs=true;h.unseen=true;c.x=112;c.y=139;to('tagTurn');
+   h.scuffs=true;h.unseen=true;c.x=128;c.y=129;to('tagTurn');
   }
  }else if(m==='scratch'){
   if(t>.88&&!h.scuffs){
    h.scuffs=true;note(s,diaryLines.room.caught);witness(s,'caught');
   }
-  if(t>2.25)out();
+  if(t>scratchCycle*2)out();
  }else if(m==='sideJump'){
   if(t>.33&&t<=.96){
    const u=clamp((t-.33)/.63,0,1),v=clamp((t-dt-.33)/.63,0,1);
@@ -1396,6 +1428,7 @@ function living(s,dt){
  if(m==='rest'){
   const bird=l.birdIn===0&&l.previous!=='notice';
   if(t<l.pause)return false;
+  if(trySofaHide(s))return true;
   let choices=['zoom','rub'];
   if(!s.sleepy&&!l.cooldown)choices.push('fetch');
   if(!empty)choices.push('wash');
@@ -1463,7 +1496,7 @@ function living(s,dt){
   }
  }else if(m==='swat'){
   l.right=l.goal.x>c.x;
-  if(t>.3&&walk(l.wand,l.goal,302,dt))next('pounce');
+  if(t>.3&&walk(l.wand,l.goal,302,dt)&&t>=.3+shortWiggle)next('pounce');
  }else if(m==='pounce'){
   if(go({x:l.wand.x+(l.right?-19:19),y:l.wand.y+1},239)){
    note(s,diaryLines.play.solo);
@@ -1631,6 +1664,11 @@ function tomorrow(s,continueHome=false){
 function move(s,x,y,action=''){
  enterRoom(s);
  if(action||['sitDown','lapHop','circle','breakAway'].includes(s.life.phase))stopActivity(s);
+ // A tap on the sofa means standing beside it, clear of the cat and the fabric.
+ if(!action&&x<90&&y<113&&s.house){
+  if(['watchFeet','scratch'].includes(s.life.phase)){x=114;y=153}
+  else if(s.house.unseen){x=106;y=197}
+ }
  s.target={x:clamp(x,26,335),y:clamp(y,132,298)};s.action=action;
 }
 function serve(s){
@@ -1669,6 +1707,10 @@ function moveGrip(s,x,y,placing=false){
  if(a.phase==='wait'&&a.start>15)changeToy(a,'watch');
 }
 function flightTime(a){return a.catches+a.misses>0 ? .38:.52}
+// Spend more of the original 1.86 seconds crouching, without changing
+// when the first leap locks onto the feather or the sleepy response.
+const shortWiggle=.62;
+function wiggleTime(a){return a.catches+a.misses?shortWiggle:1.4}
 function aimRight(a){
  // Don't turn around in mid-leap for a short drag across the center.
  if(a.x<70||a.x>290)return a.x>180;
@@ -1695,13 +1737,13 @@ function playToy(s,dt){
   return;
  }
  if(m==='wait')return;
- if(m==='watch'&&t>=((a.catches+a.misses)>0 ? .32:.72)){
+ if(m==='watch'&&t>=((a.catches+a.misses)>0 ? .32:s.sleepy?.72:.46)){
   if(s.sleepy){
    a.result='pass';s.played=true;changeToy(a,'sleep');
    note(s,diaryLines.play.ear);return;
   }
   changeToy(a,'wiggle');
- }else if(m==='wiggle'&&t>=((a.catches+a.misses)>0 ? .62:1.14)){
+ }else if(m==='wiggle'&&t>=wiggleTime(a)){
   a.target=a.x;a.land=a.y;a.right=aimRight(a);
   changeToy(a,'jump');
  }else if(m==='jump'&&t>=flightTime(a)){
@@ -1959,6 +2001,9 @@ function valid(s){
 // touched, not to a list of active quests. Bits 1/2/4/8/16 = paw, chest, back, forehead, tail.
 const flourSpots=[{x:97,y:248},{x:136,y:277},{x:171,y:291},{x:213,y:308},{x:255,y:301},{x:290,y:321}];
 const bathSpots=[{x:118,y:257},{x:158,y:211},{x:237,y:202},{x:143,y:154},{x:277,y:136}];
+const bathRadius=36;
+// The cloth touches the coat at its centre. The hand holds its lower right corner.
+const towelRest={x:234,y:292},towelGrip={x:52,y:30};
 const fullCoat=(1<<bathSpots.length)-1;
 const kitchenPhases=['idle','mix','reach','paw','fall','floor','safe','tidy'];
 const kitchenModes=['room','rinse','dry','wipe','sweep'];
@@ -2124,7 +2169,7 @@ function scrubKitchen(s,pt,from=pt){
  const before=k[mask],count=k.extra?.length||0,spots=m==='sweep'?flourSpots:bathSpots;
  k.hand={x:clamp(pt.x,0,360),y:clamp(pt.y,0,360)};
  for(let i=0;i<spots.length;i++){
-  const radius=m==='sweep'?(i?19:33):36;
+  const radius=m==='sweep'?(i?19:33):bathRadius;
   if(sweepHit(from,pt,spots[i],radius))k[mask]&=~(1<<i);
  }
  if(m==='sweep'&&count)k.extra=k.extra.filter(p=>!sweepHit(from,pt,p,20));
@@ -2309,10 +2354,14 @@ function dish(x,y,s,food){
  g.restore();
 }
 function human(s){
- const {p,look,target}=s;
+ const {p,look,target,life:l}=s;
  const facing=s.cat.x<p.x?-1:1;
- const dir=target&&Math.abs(target.x-p.x)>1?Math.sign(target.x-p.x):look?facing:-facing;
- const stride=target?Math.round(2.5*Math.sin(s.catTime*19)):0;
+ const reaching=!!touchNotes[l.phase];
+ const rounding=l.phase==='circle'&&l.time>detour.run;
+ const passing=rounding&&(p.x-180)*(l.right?1:-1)<detour.span;
+ const dir=reaching?(l.right?-1:1):passing?(l.right?1:-1):l.phase==='circle'||l.phase==='breakAway'?facing:
+  target&&Math.abs(target.x-p.x)>1?Math.sign(target.x-p.x):showClue(s)?-1:look?facing:-facing;
+ const stride=target||rounding?Math.round(2.5*Math.sin(s.catTime*19)):0;
  shadow(p.x,p.y,17,5);g.save();g.translate(Math.round(p.x),Math.round(p.y)-Math.abs(stride));g.scale(dir,1);
  for(let side of [-1,1]){
   let x=side*6-5;
@@ -2320,7 +2369,9 @@ function human(s){
   block(x,-8+side*stride,14,9,cream);r(x+2,-4+side*stride,10,2,'#d79051');g.restore()
  }
  block(-12,-36,24,23,shirt.shadow);r(-10,-31,19,8,shirt.light);r(-10,-25,20,3,shirt.stripe);
- block(-12,-31,11,17,shirt.blue);r(-10,-23,7,2,shirt.stripe);block(-10,-19,10,8,'#ffbf84');
+ if(!reaching){
+  block(-12,-31,11,17,shirt.blue);r(-10,-23,7,2,shirt.stripe);block(-10,-19,10,8,'#ffbf84');
+ }
  block(-16,-59,32,28,'#6c3932');block(-5,-52,22,21,'#ffbf84');
  r(-14,-54,18,18,'#743e32');r(-11,-62,21,7,ink);r(-10,-60,19,9,'#86412b');r(-6,-58,12,4,'#b85d36');
  r(2,-55,16,6,'#70342a');r(4,-50,5,6,'#70342a');r(-4,-42,6,7,'#e89160');r(11,-45,3,6,ink);r(9,-38,6,3,'#f68a75');r(15,-36,2,2,ink);
@@ -2429,15 +2480,19 @@ function chatting(m,t){
  return m==='chatter'?t%1.5<.85:t<.84||t>=1.16&&t<1.57||t>=2&&t<2.17;
 }
 function roomHand(s){
- const {life:l,cat:c,p}=s,t=l.time,bite=l.phase==='roomNip',rub=l.phase==='headRub';
+ const {life:l,p}=s,t=l.time,bite=l.phase==='roomNip',rub=l.phase==='headRub';
  const reach=smooth(t,0,.27)*(1-smooth(t,bite?.49:1.72,bite?.79:2.1));
- const stroke=rub||bite?0:Math.sin(t*6.4)*6;
- const x=(l.right?-1:1)*(12+reach*(15+stroke));
- const y=-21-reach*(bite? -8:rub?10:17);
- g.save();g.translate(Math.round(p.x),Math.round(p.y));
- limb(Math.sign(x)*7,-27,x*.68,y+3,5,shirt.blue);
- limb(x*.68,y+3,x,y,4,'#ffbf84');oval(x,y,6,3,'#ffcf92');
- r(x-3,y-1,6,1,'#fff1c9');
+ const stroke=rub||bite?0:Math.sin(t*6.4)*5;
+ const x=-6+reach*((bite?21:25)+stroke),y=-18-reach*(bite?-3:rub?11:14);
+ // Move the visible arm from its resting shoulder. Mirror the sleeve,
+ // wrist and fingers together when the cat approaches from the other side.
+ g.save();g.translate(Math.round(p.x),Math.round(p.y));g.scale(l.right?-1:1,1);
+ limb(-6,-27,x,y,6,shirt.blue);
+ g.translate(x,y);g.rotate(1.47*(1-reach)+(bite?.36:.1)*reach);
+ r(-3,-4,2,8,shirt.stripe);
+ g.scale(.55+.45*reach,1);
+ shape([1,-3,7,-4,13,-2,14,0,13,2,9,2,7,4,3,3,1,2],'#ffbf84',ink,1.8);
+ r(4,-2,5,1,'#ffebbf');r(6,1,4,1,'#ca754f');
  g.restore();
 }
 function drawLivingCat(s){
@@ -2496,6 +2551,11 @@ function drawLivingCat(s){
  if(phase==='carry')frame=8+Math.floor(t*9)%4;
  if(phase==='pounce'){frame=22;up=-11*Math.sin(clamp(u/.42,0,1)*Math.PI)}
  if(phase==='swat'){frame=23;if(u<.56)label='ていっ'}
+ if(phase==='swat'&&u>.3){
+  shadow(c.x,c.y,27,5);
+  roomPounce(c,l.right,u-.3);
+  return;
+ }
  if(phase==='zoom'||phase==='dash')label='ダダダッ';
  if(phase==='settle'){frame=30;up=Math.sin(u*5)*2;if(u>.55&&u<1.6)label='すりっ'}
  if(phase==='wash'||phase==='afterPetWash'){
@@ -2536,10 +2596,11 @@ function drawRoom(s){
  if(s.intro)floorHint(t);
  if(s.target&&!press?.stick){let a=s.target;r(a.x-5,a.y,12,3,cream);r(a.x,a.y-5,3,12,cream)}
  if(sitting.includes(l.phase))return lapPose(s);
- if(p.y<c.y)human(s);
+ const catInFront=p.y<c.y||l.phase==='scratch'&&p.y<183;
+ if(catInFront)human(s);
  if(l.phase!=='rest'){
   drawLivingCat(s);
-  if(p.y>=c.y)human(s);
+  if(!catInFront)human(s);
   if(touchNotes[l.phase])roomHand(s);
   if(l.phase==='offer')drawFloorWand(s);
   return;
@@ -2661,7 +2722,7 @@ function paw(x,y){
 }
 function face(x,y,closed,angle,lick=0){
  g.save();g.translate(Math.round(x),Math.round(y));g.rotate(angle);
- g.beginPath();g.moveTo(-29,-24);g.lineTo(23,-24);g.lineTo(26,-4);
+ g.beginPath();g.moveTo(-29,-28);g.lineTo(23,-28);g.lineTo(26,-4);
  g.lineTo(26,10);g.lineTo(16,17);g.lineTo(8,23);g.lineTo(-9,23);g.lineTo(-30,11);g.closePath();g.clip();
  g.drawImage(sheet,closed?5*152:0,0,152,136,-50,-83,152,136);g.restore();
  if(lick>0){
@@ -2751,6 +2812,66 @@ function paintGroom(t){
  paw(-24-rub*.47,-40-rub);
  g.restore();
 }
+// Shrink the finished pose in one pass, keeping the 1px fur rows opaque.
+let pounceSheet=null;
+function roomPounce(c,right,t){
+ if(!pounceSheet){
+  pounceSheet=document.createElement('canvas');pounceSheet.width=152;pounceSheet.height=136;
+ }
+ const main=g;
+ try{
+  g=pounceSheet.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,152,136);
+  pouncePose(77,127,false,t,shortWiggle);
+ }finally{g=main}
+ g.save();g.translate(Math.round(c.x),Math.round(c.y));
+ g.scale(right?-roomCatScale:roomCatScale,roomCatScale);g.drawImage(pounceSheet,-77,-127);g.restore();
+}
+// Brace the front paws, then transfer weight from one hock to the other.
+// Use the same pose for a loose feather in the room and for the close-up.
+function pouncePose(x,y,right,t,duration){
+ const u=clamp(t/duration,0,1),turns=duration===shortWiggle?1:2;
+ const cycle=2*Math.PI*turns*clamp((u-.07)/.78,0,1);
+ const sway=Math.sin(cycle),shift=Math.round(13*sway);
+ const load=smooth(u,0,.14)*(1-smooth(u,.83,.94));
+ const hip=23+shift,back=-45-Math.round(6*load+2*Math.abs(sway));
+ const low=Math.round(10*smooth(u,0,.16)+3*smooth(u,.84,.93));
+ g.save();g.translate(Math.round(x),Math.round(y));g.scale(right?-1:1,1);
+ // The tail rises from the spine. Its curl follows the hips a beat later.
+ const lag=Math.round(6*Math.sin(cycle-.85)*load);
+ const tip=hip-8-lag;
+ const tail=[hip+6,back-15,hip+13,back-28,hip+11,back-39,tip+11,back-47,tip,back-49];
+ shape(tail,null,ink,14);shape(tail,null,fur,10);
+ shape(tail.slice(4,8),null,shade,10);shape(tail.slice(-4),null,stripe,10);
+ r(hip+7,back-32,11,4,stripe);
+ // The far leg is foreshortened. Keep the loaded paw planted as the other lifts.
+ for(const side of [-1,1]){
+  const lift=Math.round(6*Math.max(0,-sway*side));
+  const ankle=25+side*14,foot=-15-lift-(side<0?6:0);
+  const knee=hip+side*12,coat=side<0?shade:fur;
+  limb(knee,back+8,ankle,foot,9,coat);paw(ankle,foot);
+ }
+ // Overlap the fills inside a continuous outline from the shoulders to the thigh.
+ const shoulder=-31+low;
+ limb(-16,shoulder,hip,back,21);
+ oval(hip,back,25,24,fur);
+ oval(hip+10,back+10,16,15,fur);
+ oval(hip,back+2,22,19,fur,fur);
+ const mid=Math.round((hip-16)/2);
+ oval(mid,Math.round((back+shoulder)/2),17,17,fur,fur);
+ for(const f of [.36,.67,.93]){
+  const a=Math.round(-16+(hip+16)*f),b=Math.round(shoulder+(back-shoulder)*f)-13;
+  for(let j=0;j<17;j++)r(a-9+j,b+Math.round(j*.35),2,j>12?1:3,stripe);
+ }
+ r(hip+15,back-3,8,3,stripe);r(hip+17,back+2,6,2,stripe);
+ for(const side of [-1,1]){
+  const toe=-25+side*14;
+  limb(-18+side*7,-23+low*.5,toe,-4,7);
+  paw(toe,-3+(side<0?-4:0));
+ }
+ limb(-35,-28+low,-10,-28+low,4,red);oval(-23,-23+low,4,4,gold);
+ face(-27,-40+low,false,-.06+.025*sway);
+ g.restore();
+}
 function drawToy(s){
  const a=s.toy,t=s.catTime,m=a.phase,b=shaft(a);
  wandBase(a,t,b);
@@ -2772,7 +2893,6 @@ function drawToy(s){
  const right=m==='jump'||m==='miss'?a.right:aimRight(a);
  let j=0,f=s.sleepy?31:Math.floor(t*3)%8;
  if(m==='watch')f=s.sleepy?(a.timer<.3?5:31):16;
- if(m==='wiggle')f=18+Math.floor(t*10)%4;
  if(m==='jump'){
   j=clamp(a.timer/flightTime(a),0,1);
   const end=landing(a.target,a.land,right);
@@ -2781,19 +2901,8 @@ function drawToy(s){
  }
  if(m==='miss'||m==='slip')f=17;
  shadow(x,y,57,9);
- if(m==='wiggle'){
-  // Front paws stay planted. Alternate rear steps shift the haunch and tail.
-  // Fractional landings blend adjacent 1px rows with the background.
-  // Snap only the drawing origin, keeping aim and contact positions precise.
-  g.save();g.translate(Math.round(x),Math.round(y));g.scale(right?-1:1,1);
-  const dx=Math.round(Math.sin(a.timer*16)*6);
-  for(let i=0;i<136;i++){
-   const d=Math.round(dx*clamp((119-i)/55,0,1));
-   g.drawImage(sheet,f%8*152,(f>>3)*136+i,77,1,-77,i-127,77,1);
-   g.drawImage(sheet,f%8*152+77,(f>>3)*136+i,75,1,0,i-127,75+d,1);
-  }
-  g.restore()
- }else cat(x,y-(a.catches+a.misses?36:53)*Math.sin(j*Math.PI),f,1,right);
+ if(m==='wiggle')pouncePose(x,y,right,a.timer,wiggleTime(a));
+ else cat(x,y-(a.catches+a.misses?36:53)*Math.sin(j*Math.PI),f,1,right);
  plume(b);
  if(m==='sleep'||m==='miss'||m==='slip')bubble({sleep:'……すぴー',miss:'すかっ',slip:'すぽっ'}[m],x,y-116);
 }
@@ -2812,6 +2921,18 @@ function sleeve(x,y,angle,scale){
  limb(15,-10,24,-6,4,skin);
  g.restore()
 }
+// The standing sprite already has a head. Copy only the back, legs and
+// paws, filling in the neck behind the moving cheek and collar.
+function standingCloseup(dx,dy,closed,angle){
+ r(-19,-52,25,2,ink);
+ r(-19,-50,25,34,fur);
+ r(-35,-30,19,14,ink);
+ r(-33,-29,15,13,'#b34b24');
+ g.drawImage(sheet,81,0,71,97,4,-127,71,97);
+ g.drawImage(sheet,70,97,82,12,-7,-30,82,12);
+ g.drawImage(sheet,0,109,152,27,-77,-18,152,27);
+ face(-27+dx,-44+dy,closed,angle);
+}
 // The nose on the cat sheet is just left of the middle of the muzzle.
 // Animate the head separately so the feet stay planted as the cat sniffs.
 function drawGreeting(s){
@@ -2828,14 +2949,12 @@ function drawGreeting(s){
   cat(x,291,8+Math.floor(t*11)%4,1.85);
  }else{
   g.save();g.translate(x,291);g.scale(1.85,1.85);
-  g.save();g.beginPath();g.rect(-12,-118,86,121);g.rect(-73,-24,62,30);g.clip();
-  cat(0,0,0,1);g.restore();
-  oval(-17,-33,12,12,fur,fur);
-  face(-27-3*sniff-8*lean,-44+sniff-4*tilt,shut,-.07*lean-.23*tilt);
+  // The last pixel of the nudge coincides with the sound and vibration.
+  standingCloseup(-3*sniff-(shut?8:7)*lean,sniff-4*tilt,shut,-.07*lean-.23*tilt);
   g.restore();
  }
- // Fingertip pauses beside the nose until the cat has pulled away.
- const tip=Math.round(-7+(98+10*walkIn+10*lean)*reach);
+ // Leave a visible gap while sniffing, then meet the edge of the nose.
+ const tip=Math.round(-7+(90-(shy?0:10)*walkIn+34*lean)*reach);
  g.save();g.translate(tip,Math.round(223+7*(1-lean)+10*(1-reach)));
  block(-150,5,99,54,'#e69868');
  block(-97,-9,91,21,'#ffc48a');
@@ -2923,6 +3042,7 @@ function draw(s){
  g.imageSmoothingEnabled=false;
  if(s.scene==='room'){
   drawRoom(s);
+  if(showClue(s))scuffDetail();
   if(s.chore==='scoop')scoopView(s);
   else if(s.chore==='vacuum'||s.chore==='mop')floorTool(s.house.head,s.chore==='mop');
   else{drawStamp(s);if(!isHidden(s))drawLens(s)}
@@ -3130,11 +3250,8 @@ function drawSniff(s){
  else if(retreat&&away>.65)cat(x,y,0,size,true);
  else{
   g.save();g.translate(x,y);g.scale(size,size);
-  g.save();g.beginPath();g.rect(-12,-118,86,121);g.rect(-73,-21,62,27);g.clip();
-  cat(0,0,0,1);g.restore();
-  oval(-17,-33,12,12,fur,fur);
-  oval(-18,-26,7,6,fur,fur);
-  face(-27-4*lift,-44-4*lift,lift>.8,.26*lift);g.restore();
+  standingCloseup(-4*lift,-4*lift,lift>.8,.26*lift);
+  g.restore();
  }
  // The player's hand comes in under the chin. The blue cuff matches the room.
  sleeve(109+lean*18,245-lift*20+away*36+takeoff*102,2.74,1.57);
@@ -3150,6 +3267,26 @@ function drawSniff(s){
   if(!retreat&&t>1.1)heart(254,141-15*Math.min(2,t-1.1));
  }else if(t>1.1)bubble(retreat?'ぷいっ':blank?'……':'すりっ',165,119);
 }
+// A pair of upturned palms. Reflect the whole wrist (including its thumb),
+// then bend the sleeve down towards the player as the cat comes up.
+function cradleHand(x,y,side,tilt,bend){
+ const skin='#ffbf89',warm='#ed935e';
+ g.save();g.translate(Math.round(x),Math.round(y));g.scale(side*1.6,1.6);
+ g.rotate(tilt);
+ g.save();g.translate(34,0);g.rotate(bend);
+ block(-3,-10,163,22,shirt.blue);r(0,5,157,5,shirt.shadow);r(4,-8,150,3,shirt.light);
+ block(-5,-12,11,26,shirt.blue);r(-1,-10,3,22,shirt.stripe);
+ g.restore();
+ // Four staggered fingertips, a cupped palm and a separate, raised thumb.
+ shape([31,-8,26,-10,23,-17,19,-20,16,-18,16,-15,18,-9,6,-12,3,-11,
+  3,-8,0,-8,-1,-5,0,-3,2,-2,1,0,2,3,5,4,5,7,9,9,18,11,25,10,31,8],skin,ink,2);
+ shape([7,6,17,8,24,7,30,4,30,8,24,9,18,10,9,8],warm,null);
+ for(const [a,b] of [[3,-7],[2,-2],[5,3]])shape([a,b,11,b+2,15,b+2],null,'#bf694c',1.3);
+ shape([18,-9,22,-6,23,-3],null,'#b7533d',1.4);
+ shape([18,-17,20,-15,21,-12],null,'#ffdfae',2);
+ r(5,-10,4,2,'#ffdfae');r(2,-6,3,2,'#ffdfae');
+ g.restore();
+}
 function drawHug(s){
  const {t,result}=s.diary.hug;
  const duck=result==='duck',slip=result==='slipOut',cozy=result==='cuddle';
@@ -3157,18 +3294,24 @@ function drawHug(s){
  const drop=slip?smooth(t,2.12,2.59):0;
  const bolt=duck?smooth(t,.56,1.41):slip?smooth(t,2.47,3.14):0;
  const settle=cozy?smooth(t,1.51,2.24):0;
- const x=192-326*bolt,y=282-80*lift+80*drop+5*settle+3*Math.sin(t*4)*settle;
- const reach=stretch*(1-bolt*.75),handY=334-66*reach-83*lift+41*drop;
- const left=7+157*reach,right=356-141*reach;
+ const breathe=(5+3*Math.sin(t*4))*settle;
+ const x=192-326*bolt,y=282-80*lift+80*drop+breathe;
+ // Stop short on a dodge. On a slip the hands open first, leaving
+ // a gap for the body instead of following it down through the floor.
+ const open=slip?smooth(t,2.01,2.53):0;
+ const withdraw=duck?smooth(t,1.24,1.96):slip?smooth(t,2.94,3.66):0;
+ const reach=stretch*(1-.64*withdraw);
+ const gap=154-(duck?107:143)*reach+72*open*(1-withdraw);
+ const handY=338-(duck?30:65)*reach-80*lift+12*open+withdraw*(duck?0:65)+breathe;
+ const tilt=.73-.39*reach+.25*open,bend=.06+.4*lift-.23*withdraw;
  if(bolt<1)shadow(x,286,96-28*lift,11);
- sleeve(left,handY,2.65,1.68);
+ for(const side of [-1,1])cradleHand(188+side*gap,handY,side,tilt,bend);
  if(!drop||bolt>0){
   const frame=bolt?8+Math.floor(t*12)%4:duck&&t>.34?19:settle>.63?30:slip&&t>1.8?17:0;
   cat(x,y,frame,1.78);
  }else{
   g.save();g.translate(x,y-81);g.rotate(-.44*Math.sin(Math.PI*drop));cat(0,81,22,1.78);g.restore();
  }
- sleeve(right,handY+1,.48,1.68);
  if(settle>.78)heart(107,56+3*Math.sin(t*5));
  if(duck&&t>.52&&t<1.8)bubble('サッ！',132,128);
  if(slip&&t>2.12&&t<3.36)bubble('するり',194,107);
@@ -3395,14 +3538,112 @@ function fixturesArt(h){
  for(let i=0;i<24;i++)r(301+i*17%46,233+i*5%20,2,2,i%2?'#b88154':cream);
  if(!h.tray)for(let i=0;i<3;i++)if((h.bits??7)&1<<i)oval(307+i*15,238+i%2*8,4,3,'#965842','#754230');
  r(295,259,57,3,'#b3f2de');r(307,264,31,2,'#64b9b5');
- if(h.scuffs)for(let i=0;i<3;i++){
-  shape([33+i*6,98,29+i*6,104,27+i*6,108],null,'#733634',3);
-  shape([34+i*6,98,30+i*6,105],null,'#ffe49d',1.5);
- }
+ if(h.scuffs)scuffMarks();
  for(const q of h.sand||[]){
   shadow(q.x,q.y+3,5,2);
   r(q.x-3,q.y-2,7,6,'#913d34');r(q.x-2,q.y-2,5,4,'#fff6d4');r(q.x-2,q.y-3,3,3,'white');
  }
+}
+// Torn threads stay on the upholstered front, between the piping and the seam.
+function scuffMarks(){
+ for(const [x,y,depth] of [[26,79,14],[34,77,18],[42,78,15]]){
+  const bottom=y+depth;
+  shape([x+1,y-1,x,y+5,x-4,bottom-3,x-8,bottom+1,x-5,bottom-5],ink,ink,1);
+  shape([x,y,x-3,bottom-6,x-8,bottom],null,'#ffdd9e',1.8);
+  r(x-4,y+4,2,1,sock);r(x-3,bottom-4,3,1,sock);
+ }
+}
+function scuffDetail(){
+ // Repeat the same crop without a player, cat or notification covering it.
+ const x=43,y=160;
+ g.save();
+ for(const [a,b,radius] of [[32,103,3],[36,111,5],[x,y,41]]){
+  g.beginPath();g.arc(a,b,radius,0,Math.PI*2);g.fillStyle=cream;g.fill();
+  g.lineWidth=2;g.strokeStyle=ink;g.stroke();
+ }
+ g.beginPath();g.arc(x,y,37,0,Math.PI*2);g.clip();
+ g.translate(x,y);g.scale(2.22,2.22);g.translate(-31,-85);
+ g.drawImage(home,0,0,360,144,0,0,360,110);scuffMarks();g.restore();
+}
+// A low, folded pose. The sofa masks the top of the head and shoulders.
+// The tail belongs to the same silhouette and lifts as the cat springs out.
+function underCouch(t,exit=0){
+ const rise=smooth(exit,0,.32),tip=Math.round(Math.sin(t*5)*4*(1-rise));
+ const y=104+14*rise;
+ shadow(45,y+5,29,4);
+ g.save();
+ const clear=smooth(rise,.12,.8);
+ g.beginPath();g.rect(15,97-32*clear,56+20*clear,35+32*clear);g.clip();
+ g.translate(47+7*rise,y);
+ oval(-5,-4,17,9+Math.round(3*rise),fur);
+ for(let i=0;i<3;i++)r(-14+i*5,-11,3,6,stripe);
+ oval(-13,-1,7,6,fur);
+ oval(-10,4,4,2,sock,ink);
+ oval(10,4,5,3,sock,ink);
+ g.save();g.translate(12+4*rise,-7-4*rise);g.scale(-.51,.51);
+ face(0,0,false,-.05);g.restore();
+ if(clear<1){g.globalAlpha=1-clear;r(-32,97-y,56,8,'#23162d50')}
+ g.restore();
+ const root=31+7*rise,mid=25+4*rise,end=14+12*rise;
+ const lift=32*rise;
+ shape([root,y-1,mid,111-lift*.5,end+4,114-lift,end-5,111+tip-lift],null,ink,8);
+ shape([root,y-1,mid,111-lift*.5,end+4,114-lift,end-5,111+tip-lift],null,fur,5);
+ shape([end+4,114-lift,end-5,111+tip-lift],null,stripe,5);
+ r(mid-2,109-lift*.5,4,4,stripe);
+}
+function scratchPose(t){
+ const beat=scratchStroke(t),active=beat>=0,side=beat%2?-1:1;
+ const phase=(t%scratchBeat)/scratchBeat;
+ const pull=smooth(phase,0,.72);
+ const pause=t%scratchCycle;
+ const sway=active?side*(2*smooth(phase,0,1)-1):
+  1-smooth(pause,1.25,1.5)-(t<scratchCycle?smooth(pause,1.5,scratchCycle):0);
+ const bend=active?Math.sin(phase*Math.PI):0;
+ const hip=49+Math.round(7*sway),back=116+Math.round(2*bend);
+ const neck=34+Math.round(sway*2),chin=103+Math.round(3*bend);
+ shadow(48,132,24,4);
+ // The toes brace against the floor. Hips swing over them on each pull.
+ for(const d of [-1,1]){
+  const heel=49+d*11;
+  limb(hip+d*6,back,heel,129,6,d<0?shade:fur);
+  oval(heel,131,5,3,sock);
+ }
+ // On each stroke one paw catches at the seam as the other reaches up.
+ for(const d of [-1,1]){
+  const k=active?(d===side?pull:1-pull):
+   d<0?.9*smooth(pause,1.25,1.5):1-(t<scratchCycle?smooth(pause,1.5,scratchCycle):0);
+  const x=32+d*9-3*k,y=78+16*k;
+  limb(neck+d*7,chin+5,x+2,y+2,5,d<0?shade:fur);
+  oval(x,y,5,4,sock);
+  for(const i of [-2,1])r(x+i,y-3,1,3,'#d28c67');
+  if(d===side&&active&&phase<.68){
+   for(const i of [-3,0,3])r(x+i,y-8,1,5,cream);
+   if(phase>.32)r(x-7,y-9,2,3,gold);
+  }
+ }
+ // Raked shoulders, tabby nape, collar and rounded haunches, seen from behind.
+ g.save();g.translate(neck,chin);
+ if(t>scratchCycle+1.28){
+  g.translate(3,-2);g.scale(-.53,.53);face(0,0,false,-.13);
+ }else{
+  for(const d of [-1,1]){
+   shape([d*12,-4,d*11,-14,d*4,-8],fur,ink,2);
+   r(d*10-1,-10,2,3,shade);
+  }
+  oval(0,-1,13,10,fur);
+  for(const i of [-1,0,1])r(i*5-1,-10,3,5+(i===0?2:0),stripe);
+  r(-13,0,5,2,stripe);r(8,0,5,2,stripe);
+  shape([-8,6,-2,9,8,7,12,4],null,ink,6);
+  shape([-8,6,-2,9,8,7,12,4],null,red,3);
+ }
+ g.restore();
+ limb(neck+5,chin+9,hip,back,10);
+ oval(hip,back,14,12,fur);
+ for(const i of [-1,1])for(const j of [0,1])r(hip+i*(10-j)-2,back-4+j*5,5,2,stripe);
+ const curl=5*Math.sin(t*4-.65);
+ const tail=[hip+2,back+1,hip+14,back-3,hip+22,back-14,hip+22+curl,back-26,hip+17+curl,back-31];
+ shape(tail,null,ink,9);shape(tail,null,fur,6);
+ shape(tail.slice(-4),null,stripe,6);r(hip+18+curl*.3,back-17,7,4,stripe);
 }
 function scoopView(s){
  const h=s.house;
@@ -3459,7 +3700,14 @@ function seatedOwner(x,y,devoted){
  for(const sign of [-1,1]){
   const a=sign*22;
   oval(a,-13,12,14,'#775472');block(a-8,-4,17,9,sock);
-  limb(a,-41,sign*28,-25,7,shirt.blue);oval(sign*27,-21,5,6,'#ffbc89');
+  // Hands rest on the knees. The thumbs point in towards the lap.
+  g.save();g.scale(sign,1);
+  limb(21,-41,29,-28,7,shirt.blue);
+  shape([24,-27,33,-29],null,shirt.stripe,2);
+  shape([25,-25,31,-25,31,-19,28,-15,23,-15,22,-17,23,-20,20,-19,20,-22],
+   '#ffbf89',ink,1.8);
+  r(26,-24,3,2,'#ffe5b8');r(25,-18,1,3,'#cb7652');r(28,-19,1,3,'#cb7652');
+  g.restore();
  }
  block(-18,-73,36,31,'#743932');block(-15,-64,30,23,'#ffbf86');
  r(-15,-66,30,7,'#743932');r(-13,-70,20,3,'#b65f3b');r(-7,-62,6,6,'#743932');
@@ -3509,14 +3757,17 @@ function lapPose(s){
  const w=15+Math.round(11*u),h=7+Math.round(10*u+breath);
  oval(5,7-7*u,w,h,sock,sock);
  if(u>.6){r(13,-2,3,3,'#f3c5ab');r(15,-1,2,2,'#ebae94')}
- if(u<.87){
-  limb(tailX+3,tailY,18,17+5*u,7);limb(18,17+5*u,-8+27*u,17,7,stripe);
+ if(u<1){
+  const curl=smooth(u,0,1),tip=tailX+3;
+  const bend=18+(tip-18)*curl,by=17+(tailY-17)*curl+3*turn;
+  limb(tip,tailY,bend,by,7);limb(bend,by,-8+(tip+8)*curl,by,7,stripe);
  }
- const hx=-25-6*u+Math.sin(settle*Math.PI)*8;
+ // Roll the ears out towards the left knee, with the chin on the chest side.
+ const hx=-26-7*u+Math.sin(settle*Math.PI)*8;
  g.save();g.translate(hx,2-9*(1-settle)-3*turn);g.scale(.77,.77);
- face(0,0,settle>.69,-.19+u*.84-.52*Math.sin(settle*Math.PI));g.restore();
+ face(0,0,settle>.69,-.19-(Math.PI/2-.19)*u-.52*Math.sin(settle*Math.PI));g.restore();
  for(const sign of [-1,1]){
-  const a=-9+sign*3,b=5+sign*(6+10*u)-5*u;
+  const a=-6+sign*2,b=5+sign*(6+10*u)-5*u;
   limb(-16,sign*8,a,b,6);
   if(u<.5)paw(a,b);else toesUp(a,b,.84);
  }
@@ -3524,6 +3775,7 @@ function lapPose(s){
  if(t>(belly?1.8:1.2)&&t%3>.6)printLabel('Z z',x+40,y-51-Math.floor(t%3*3),13,ink);
 }
 function sideways(c,l,invited){
+ if(!invited&&l.time<.32)return underCouch(0,l.time);
  const u=clamp((l.time-.33)/.63,0,1),up=Math.sin(Math.PI*u);
  const arch=smooth(l.time,0,.32)*(1-smooth(l.time,.91,1.26));
  if(l.time>1.28){
@@ -3602,17 +3854,10 @@ function drawDigging(s){
 function momentArt(s){
  const {life:l,cat:c,p}=s,t=l.time,m=l.phase;
  const x=c.x,y=c.y;
- if(m==='underSofa'){
-  const off=Math.round(Math.sin(t*6)*4);
-  limb(43,106,33,113,3);limb(34,113,21,113+off,3,stripe);return;
- }
+ if(m==='underSofa')return underCouch(t);
  if(m==='watchFeet'||m==='scratch'){
-  if(m==='scratch'){
-   cat(56,134,18+Math.floor(t*7)%4,roomCatScale);
-   const reach=3*Math.sin(t*31);
-   limb(54,121,37,110+reach,4);oval(37,110+reach,4,3,sock);
-  }
-  if((typeof settings==='undefined'||settings.captions!==false)&&t%1.76<1.23){
+  if(m==='scratch')scratchPose(t);
+  if((typeof settings==='undefined'||settings.captions!==false)&&scratchStroke(t)>=0){
    const near=dist(p,c)<150;
    block(0,44,near?110:88,25,midnight,gold);
    printLabel('バリバリ…',near?54:43,57,near?15:12,cream);
@@ -3624,7 +3869,7 @@ function momentArt(s){
  }
  if(m==='sideJump')return sideways(c,l,s.house.invited);
  if(m==='digging')return drawDigging(s);
- const still=m==='tagTurn'||m==='breakAway'&&t<.91||m==='checkpoint'||m==='toTray'&&t<2.66;
+ const still=m==='tagTurn'||m==='circle'&&t>.75||m==='breakAway'&&t<=detour.standoff||m==='checkpoint'||m==='toTray'&&t<2.66;
  const lift=still?0:2*Math.sin(t*24);
  const frame=still?0:8+Math.floor(t*11)%4;
  shadow(x,y+1,25,4);
@@ -3964,8 +4209,15 @@ function towel(p,shower){
    shape(jet,null,'#2d95b9',3);shape(jet,null,'#b8faff',1.5);
   }
  }else{
-  block(x-25,y-13,50,27,'#91ecdc');r(x-20,y-11,4,22,aqua);r(x+15,y-11,3,22,aqua);
-  block(x-10,y-29,24,30,'#ffbc8e');block(x-13,y-48,30,23,shirt.blue);r(x-10,y-34,24,4,cream);
+  g.save();g.translate(Math.round(x),Math.round(y));
+  block(-25,-12,52,29,'#4bb9ae');block(-25,-16,52,28,'#91ecdc');
+  r(-19,-14,4,24,aqua);r(14,-14,4,24,aqua);r(-12,-13,22,3,'#ecfff7');
+  // A folded corner leads to the hand. The wrist sits under the finger.
+  shape([19,5,26,4,37,8,48,16,39,33,23,21,18,16,19,10,12,6,13,1,17,1,23,4],'#ffbc8e');
+  shape([20,10,25,12,29,16],null,'#cf754f');
+  g.translate(towelGrip.x,towelGrip.y);g.rotate(.55);
+  block(-13,-15,36,30,shirt.blue);r(-7,-13,4,26,shirt.stripe);r(-11,8,32,5,shirt.shadow);
+  g.restore();
  }
 }
 function bathView(s){
@@ -4008,7 +4260,7 @@ function bathView(s){
  block(6,294,348,34,'#eaffff');r(11,318,338,7,'#80d1d7');
  for(let j=0;j<7;j++){const x=20+j*46;oval(x,285+4*Math.sin(t+j),10,9,'#bff6ee','white');r(x-4,280,5,3,'white')}
  if(rinse&&t<1.3)bubble(likes.water?'ほわ……':'みゃっ！',112,90);
- towel(k.hand,rinse);
+ towel(k.hand||(!rinse&&!shy?towelRest:null),rinse);
 }
 function fallingDish(n){
  const u=clamp((n.t-1.8)/1.75,0,1);
@@ -4232,7 +4484,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.19.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.19.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -4250,7 +4502,7 @@ function purpose(){
 function help(){
  const here=s.match?'ねこぱんち道場。合図のあとで画面か下のボタンを長押し。猫が飛び出して「！」が見えたときに離します。手を出さずに10秒経つと、猫が飽きて立ち去ります。PCはスペースキーでも遊べます。':s.scene==='hug'?'両腕でそっと抱き上げます。下ろすタイミングは自由です。':s.scene==='sniff'?'猫の顔を見て、近づくか選びます。手を引いたら、また後で。顔を寄せると、結果にかかわらず１回使います。':s.scene==='toy'?'画面下の黄色い持ち手をドラッグ。棒の先の羽が動きます。捕まっても、そのまま横に引けます。「片づける」でいつでも部屋に戻れます。':
   s.scene==='pet'?'頭や背中を指でなぞります。手を止めたとき、なで続けたときの反応を見てみよう。いつでも部屋に戻れます。':
-  s.scene==='kitchen'?'台所では料理ができます。袋や猫に触れたり、下のボタンで動けます。床は黄色い柄を動かして拭きます。タオルとシャワーは汚れや水滴をなぞります。「あとで続ける」でひと休みできます。':
+  s.scene==='kitchen'?'台所では料理ができます。袋や猫に触れたり、下のボタンで動けます。床は黄色い柄を動かして拭きます。シャワーは汚れをなぞります。右下の手を動かすと、指の左上にタオルが届きます。前足や水滴を直接なぞっても拭けます。「あとで続ける」でひと休みできます。':
   s.scene==='food'?'器をタップするか「器に出す」を押せます。部屋に戻ってからも歩けます。':
   '下中央の赤いお鍋が台所の入口です。左下のベッドで腰をおろせます。水は水色の器、トイレは右下の砂の入った箱。床に砂が残ったら、もう一度トイレをタップ。床をタップすると、青い服のあなたが歩きます。床を少し長押ししてから指をずらしても歩けます。猫を１回タップすると、そのままの画面で反応します。２回続けてタップするか「なでる」を選ぶと接写になります。器や机、猫じゃらしのほか、右上の扉、左の箱にも触れます。箱は２回に分けて開け、中身を出せます。上の名前を押すと呼びかけます。「おいで」「こら！」は短押し、長押し、連打ができます。';
  display('help',heading('どう遊ぶ？')+'<p>'+here+'</p>'+
@@ -4292,7 +4544,7 @@ function lab(){
  '<h3>１日目から　距離と視線</h3>'+row(pick('range',{near:'近くにいて',either:'どちらでも',far:'離れて'}),pick('gaze',{either:'どちらでも',look:'見ていて',avert:'見ないで'}))+btn('try','この条件で始める','mint')+
  '<h3>２日目から　昨日の食事</h3>'+row(btn('early','先に戻った'),btn('called','呼ばれて戻った'))+row(btn('stayed','そばにいた'),btn('selfReturn','猫だけ戻った'))+
  dailyLab()+'<h3>部屋でのしぐさ</h3>'+btn('roomTouch','猫に触ってみる')+row(btn('protest','鳥のあと・抗議'),btn('ankle','鳥のあと・がぶっ'))+
- '<h3>捜索の音楽</h3>'+btn('searchMusic','捜索BGMで部屋を歩く')+(!settings.sound||settings.bgm===false?'<small>設定で音全体とBGMを入れてください。</small>':'')+
+ '<h3>捜索の音楽</h3>'+btn('searchMusic','捜索BGMの試聴')+(!settings.sound||settings.bgm===false?'<small>設定で音全体とBGMを入れてください。</small>':'')+
  '<h3>猫じゃらし</h3>'+row(btn('awake','遊びたい'),btn('sleepy','眠たい'))+
  '<h3>なでる</h3>'+row(btn('more','ずっとなでて'),btn('nip','甘噛み'))+
  row(btn('boop','指に鼻ちょん'),btn('sated','満足して毛づくろい'))+
@@ -4505,7 +4757,7 @@ function hud(){
  $('name').textContent=(trial?'検証・':'')+s.name;
  const time=s.day+'日目 '+(s.scene==='kitchen'&&s.kitchen.night&&!trial?'深夜':[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(n=>String(n).padStart(2,'0')).join(':'));
  if($('time').textContent!==time)$('time').title=$('time').textContent=time;
- $('status').textContent=trial?(s.searchMusic&&s.scene==='room'?'捜索の検証・保存なし':'お試し中・保存なし'):problem||(s.scene==='kitchen'?'台所':'ワンルーム');
+ $('status').textContent=trial?(s.searchMusic&&s.scene==='room'?'BGM試聴・保存なし':'お試し中・保存なし'):problem||(s.scene==='kitchen'?'台所':'ワンルーム');
  let msg=empty?'猫にも触れてみよう。':end?'器が空っぽになった。':({watch:'顔を上げた。',follow:'こっちへ歩いてくる。',call:'足元で鳴いている。',return:'器に向かっている。',solo:'ひとりで戻っていく。',pause:'器の前で、じっとしている。',eat:'カリカリ、カリカリ。'})[s.meal];
  if(room&&['toy','pet','hug','sniff'].includes(previousScene))dayReadyAt=performance.now()+420;
  previousScene=s.scene;
@@ -4611,8 +4863,8 @@ function kitchenHint(k){
  if(k.fan>0)return s.diary.bath.air?'ふわわわ……':'風は苦手。タオルの下へ、もぞもぞ。';
  if(k.mode==='sweep')return '柄を動かして、粉と足跡を拭こう。\nあと '+(k.floor.toString(2).replaceAll('0','').length+(k.extra?.length||0))+' か所';
  if(k.mode==='rinse')return !s.diary.bath.water&&k.tool<1.3?'……イヤそうな顔。':'白くなったところをなぞって洗おう。';
- if(k.mode==='dry')return '水滴のところをタオルで拭こう。';
- if(k.mode==='wipe')return '白い前足をタオルで拭こう。';
+ if(k.mode==='dry')return '右下の手を動かして、タオルで水滴を拭こう。';
+ if(k.mode==='wipe')return '右下の手を動かして、白い前足を拭こう。';
  if(debris(k))return '床に落ちたものを片づけよう。';
  if(k.phase==='floor'){
   if(!k.dirt&&!k.wet&&!kitchenDirty(k)&&roomDirty(k))return '部屋にも白い足跡が残っている。';
@@ -4663,11 +4915,26 @@ function kitchenAction(id){
  else if(op==='fan')kitchenFan(s);
  save();return true;
 }
+function guideTowel(pt,k){
+ // Choose the grip once, so crossing another drop never shifts the cloth.
+ if(!press.grip){
+  const mask=k.mode==='dry'?k.wet:k.dirt;
+  const nearest=at=>Math.min(...bathSpots.map((p,i)=>mask&1<<i?dist(at,p):Infinity));
+  const direct=nearest(pt),held=nearest({x:pt.x-towelGrip.x,y:pt.y-towelGrip.y});
+  const grab={x:pt.x-towelRest.x,y:pt.y-towelRest.y};
+  const onCloth=Math.abs(grab.x)<=27&&Math.abs(grab.y)<=18;
+  const onHand=sweepHit({x:0,y:0},towelGrip,grab,20);
+  if(direct<=bathRadius&&direct<held)press.grip={x:0,y:0};
+  else press.grip=onCloth||onHand?grab:towelGrip;
+ }
+ return {x:clamp(pt.x-press.grip.x,25,335),y:clamp(pt.y-press.grip.y,16,344)};
+}
 function kitchenPress(pt){
  const k=s.kitchen;
  if(k.mode!=='room'){
   const mode=k.mode;
   if(mode==='sweep')pt=guideTool(pt,k.hand||{x:179,y:242});
+  if(mode==='dry'||mode==='wipe')pt=guideTowel(pt,k);
   if(scrubKitchen(s,pt,press.tool)){
    touchSound(mode==='rinse'?'nuzzle':'brush',.05);
    if(k.mode!==mode)press=null;
@@ -5038,17 +5305,19 @@ function momentCaption(msg){
  if(s.chore==='scoop')return h.bits?'固まった砂をタップ。残り '+[1,2,4].filter(i=>h.bits&i).length+' か所':'砂の上を横になぞって、平らにならそう。';
  if(s.chore==='mop')return '柄を動かして、白い足跡を拭こう。\nあと '+s.kitchen.prints.length+' か所';
  if(s.chore==='vacuum')return '柄を動かして、ヘッドで砂を吸おう。\nあと'+h.sand.length+'粒';
+ if(showClue(s))return 'ソファに爪の跡。\n……でも、現場は見ていない。';
  if(m==='watchFeet')return settings.captions===false?'……。':'どこかで音がする。';
  if(m==='sideJump'&&h.invited)return s.life.time<1.05?'行く手に、ぴょんっ！':'下僕「えっ、まだ遊ぶの？」';
  if(m==='reinvite')return '下僕「よし、そろそろおしまい。」';
  if(m==='bellyUp'&&s.life.time<1.42)return 'もぞもぞ……ころん。';
  if(m==='onLap'&&s.life.time<1.16)return '膝の上で、くるっと。';
+ if(m==='circle'||m==='breakAway')return detourLine(s.name,s.life);
  if(roomDirty(s.kitchen)&&m==='rest'&&freeRoom(s))return '白い足跡……。跡をタップして床拭き。';
  return ({trackHome:'歩くたびに、白い肉球がぽん、ぽん。',sitDown:'ちょっと、ひと休み。',lapHop:'よいしょ。',onLap:s.name+'が ねている。',bellyUp:'おなかを見せて、ぐっすり。',
   toTray:'そわそわ……',digging:s.life.time<lookAtSand?'ザッ、ザッ、ザッ。':s.life.time<lookUntil?'……ん？':'ザザザザザッ！',dashOut:'下僕「さっき掃除したところ……」',
   grit:'ザリッ！　下僕は猫砂を踏んだ！',underSofa:'……。',chaseStart:'トットットッ。',playTag:'タタタッ！',
-  tagTurn:'ちらっ。',checkpoint:'ちょいっ。',scratch:'下僕「あっ！」',circle:'たたたっ……',
-  breakAway:'しかし まわりこまれてしまった！',sideJump:'ぴょいっ！'})[m]||msg;
+  tagTurn:'ちらっ。',checkpoint:'ちょいっ。',scratch:s.life.time<1.45?'バリバリ、バリバリ……':'下僕「あっ、そこで研いでる！」',
+  sideJump:'ぴょいっ！'})[m]||msg;
 }
 function biteThought(lv){
  return lv===9?'ありがとうございます':lv>=7?'今日も元気でよろしい':lv>=5?'今日は機嫌が悪いのかな':lv>=2?'もう、しょうがないなぁ':'痛っ！　なんで！？';
@@ -5056,11 +5325,6 @@ function biteThought(lv){
 function roundHug(){
  if(s.scene!=='hug'||s.diary.hug?.result!=='duck'||s.diary.hug.t<.8)return;
  leaveScene();startDetour(s);save();
-}
-function startDetour(s){
- const l=s.life;
- l.right=s.p.x<=180;l.goal={x:l.right?274:86,y:225};
- roomPhase(l,'circle');note(s,diaryLines.play.circle);
 }
 let riseIntent=null;
 function askToRise(intent){
@@ -5394,6 +5658,8 @@ function updateAlbumToast(){
  if(next!==visibleDiscovery){
   visibleDiscovery=next;
   if(!next){el.innerHTML='';return}
+  // Keep the sofa visible even when the room is cropped in landscape.
+  el.dataset.sofa=['tail','caught','clue','sideJump'].includes(next.id)?'yes':'no';
   const count=d.album.findIndex(e=>e.id===next.id)+1;
   el.innerHTML=albumProgress(count,count===albumSize?'あるある図鑑　完成！':'あるある図鑑に登録！',endings[next.id]);
  }
@@ -5435,7 +5701,14 @@ function playEntry(now){
  const main=g;
  try{
   g=$('film').getContext('2d');g.imageSmoothingEnabled=false;
-  if(f[0]==='room')drawRoom(copy);
+  if(f[0]==='room'){
+   drawRoom(copy);
+   if(v.e.id==='clue'&&i===v.e.frames.length-1&&copy.house.scuffs)scuffDetail();
+   if(v.e.id==='around'){
+    const line=detourLine(v.e.name,copy.life);
+    if(line)printLabel(line,180,327,16,midnight,330,2);
+   }
+  }
   else if(f[0]==='kitchen')drawKitchen(copy);
   else{
    g.drawImage(home,0,0,360,360);
@@ -5563,7 +5836,7 @@ function stampAudio(){
 function hugCaption(){
  const {t,result}=s.diary.hug;
  if(t<.56)return 'そっと両手を伸ばした。';
- if(result==='duck')return s.name+'は にげだした！';
+ if(result==='duck')return s.name+'は逃げた！';
  if(t<1.64)return 'よいしょ。';
  if(result==='cuddle')return '……ぽすん。腕に重みが伝わってくる。';
  return t<2.12?'……ん？':s.name+'は えきたいになった！';
@@ -5694,7 +5967,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.19.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.19.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -6240,15 +6513,15 @@ function registerChecks(){
  add('right','関所・右から','反対側から足を引っかける。左右の向きを比較。',null,'rightPaw','checkpoint');
  add('again','延長戦・横っ跳び','遊びを切り上げた下僕の前へ横っ跳び。振り向いて待ち、じゃらしを取りに行きます。',v=>{v.cat={x:112,y:207};v.p={x:174,y:209};v.life.wand={x:100,y:219};v.greeting=20;move(v,243,258)},'againTest','again');
  group='ソファ・追いかけっこ';
- add('search','捜索BGMで歩く','部屋で捜索の曲を確認。音全体とBGMをオンに。',v=>{v.searchMusic=true},'searchMusic');
+ add('search','捜索BGMの試聴','部屋の曲だけを捜索BGMに切り替えます。猫が隠れる場面は「しっぽが見えてる」で試せます。',v=>{v.searchMusic=true},'searchMusic');
  add('tail','しっぽが見えてる','ソファの下に隠れた猫。近寄ると飛び出す。',null,'tailTest','tail');
  add('jump','横っ跳びから追いかけっこ','ソファの陰に近寄るところから。',v=>move(v,56,132),'tailTest','sideJump');
  add('chase','追いかけて振り返る','走り出した猫の行き先へ下僕が追いかける。',v=>{
   move(v,56,132);prepareUntil(v,()=>v.life.phase==='playTag');move(v,v.life.goal.x,v.life.goal.y);
  },'tailTest','chase');
- add('caught','爪とぎを目撃','バリバリと音がするうちに近づく。',v=>move(v,56,132),'scratchTest','caught');
- add('clue','傷だけを発見','爪とぎの後に到着。現場を見た場合と図鑑を比較。',v=>{
-  prepareUntil(v,()=>v.house.unseen);move(v,56,132);
+ add('caught','爪とぎを目撃','前足を交互に引っかけて、お尻をふりふり。ソファの横まで自動で歩きます。',v=>move(v,32,85),'scratchTest','caught');
+ add('clue','傷だけを発見','音がやんだあと、左上のソファへ。近づくと、布に残る爪の跡が大きく見えます。',v=>{
+  prepareUntil(v,()=>v.house.unseen);move(v,32,85);
  },'scratchTest','clue');
  group='部屋・窓辺';
  add('silent','サイレントニャー','名前を呼ぶと、声を出さずにお返事。',null,'silentName','silent');
@@ -6294,7 +6567,7 @@ function registerChecks(){
  }
  group='猫じゃらし';
  for(const [id,name,hint] of [
-  ['wiggle','おしりフリフリ','狙いを定め、ジャンプして捕まえる。'],
+  ['wiggle','おしりフリフリ','前足を踏ん張り、お尻を左右に２往復。ぐっと伏せて、羽に飛びつきます。'],
   ['miss','飛びついて空振り','ジャンプの直後に羽を引いたところから。'],
   ['hold','羽を抱え込む','引っ張ったときと待ったときの違いを試す。'],
   ['kick','後ろ足でケリケリ','両腕で抱え、蹴り始める瞬間から。'],
@@ -6328,7 +6601,7 @@ let currentCheck=null,checkQuery='',checkGroup='',checkScroll=0,checkShown=check
 function normalizeCheck(text){
  return text.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96))
   .replace(/毛[づず]くろい|けずくろい/g,'けづくろい').replace(/ご飯/g,'ごはん')
-  .replace(/爪とぎ/g,'つめとぎ').replace(/抱っこ/g,'だっこ').replace(/猫/g,'ねこ');
+  .replace(/探索/g,'捜索').replace(/爪とぎ/g,'つめとぎ').replace(/抱っこ/g,'だっこ').replace(/猫/g,'ねこ');
 }
 function matchingChecks(){
  const words=normalizeCheck(checkQuery).split(/\s+/).filter(Boolean);
@@ -6358,7 +6631,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.19.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot"><small>検証版 v0.19.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  const filter=$('checkGroup'),query=$('checkQuery');
  filter.value=checkGroup;query.value=checkQuery;
@@ -6369,12 +6642,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.19.0#event='+c.id;
+ return location.origin+location.pathname+'?v=0.19.1#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.19.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.19.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -6695,10 +6968,10 @@ function roomSounds(s){
   return;
  }
  const scraping=m==='scratch'||m==='watchFeet';
- const id=m+(scraping?Math.floor(t*4):k);
+ const id=m+(scraping?scratchStroke(t):k);
  if(roomCue===id)return;
  roomCue=id;
- if(scraping&&t%1.76<1.23){touchSound('brush');return}
+ if(scraping){if(scratchStroke(t)>=0)touchSound('brush');return}
  if(m==='checkpoint'&&t<.12)touchSound('paws');
  if(hit&&k&&t<.5){
   touchSound('nip');
@@ -6823,5 +7096,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.19.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.19.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
