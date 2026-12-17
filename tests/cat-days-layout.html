@@ -13,7 +13,7 @@ select{font:inherit;color:inherit;background:#363659;padding:5px 9px;margin:3px 
 h1{margin-bottom:4px}p{margin-top:0;color:#d2d0df}
 </style>
 <h1>下僕の日常　画面配置の試験</h1>
-<p>各サイズで日記の切り替え、図鑑の通知、部屋の表示幅、コメント欄と操作ボタンの位置、文字の収まりを調べます。確認用の一時データだけを使います。</p>
+<p>固定コメントの光り方を確認し、各サイズで日記の切り替え、図鑑の通知、部屋の表示幅、コメント欄と操作ボタンの位置、文字の収まりを調べます。確認用の一時データだけを使います。</p>
 <section id="demo" style="position:absolute;left:-3000px;width:844px">
 <label>画面 <select id="size"></select></label>
 <label>場面 <select id="scene"><option value="room">部屋</option><option value="notice">図鑑登録</option><option value="quiet">いつものひと遊び</option><option value="stamp">押印</option><option value="award">昇格</option><option value="flour">台所</option><option value="bath">お風呂</option><option value="powder-door">扉を閉めた直後</option><option value="floor">床拭き</option><option value="room-prints">部屋の足跡</option><option value="shards">落ちた皿と花</option><option value="dryer">タオルの下</option></select></label>
@@ -67,7 +67,7 @@ function previews(w){
 async function test(){
  // Use the trial entry only. Do not start a normal game, change preferences
  // or simulate any user input on a saved home.
- frame.src='../cat-days/?v=0.19.2#events';
+ frame.src='../cat-days/?v=0.19.3#events';
  const w=frame.contentWindow;
  const $=id=>w.document.getElementById(id);
  for(let i=0;i<600&&!$('checkList');i++)await paint();
@@ -76,6 +76,36 @@ async function test(){
  report.textContent=w.document.querySelector('footer>span:last-child').innerText.replace(/\n/g,' ')+'\n';
  const box=el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(n=>Math.round(n*100)).join(',')};
  let failures=0;
+ // Sample the actual colors at both ends and midway through the effect.
+ // Changing the time of this one animation keeps the test frame deterministic.
+ function checkCaption(){
+  const say=$('say'),reduced=w.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const v=w.fresh('もなか');
+  w.seedPrints(v,99);w.complete(v,'box');v.house.box='nest';
+  w.startTrial(v);w.hud();
+  const pulses=say.getAnimations(),pulse=pulses[0],atRest=box(say);
+  if(reduced)return !pulses.length?'動きを減らす設定で発光なし':'';
+  if(pulses.length!==1||pulse.effect.getTiming().duration!==470)return '';
+  pulse.pause();
+  const colors=t=>{
+   pulse.currentTime=t;
+   const css=w.getComputedStyle(say);
+   return [css.backgroundColor,css.color,box(say)];
+  };
+  const start=colors(0),mid=colors(235),end=colors(470);
+  if([start,mid,end].some(p=>p[2]!==atRest))return '';
+  if([0,1].some(i=>new Set([start[i],mid[i],end[i]]).size!==3))return '';
+  for(const t of [.65,3.1]){
+   v.diary.stamp.t=t;w.hud();
+   if(say.getAnimations().some(a=>a!==pulse))return '';
+  }
+  v.diary.stamp.t=5.8;w.hud();
+  const next=say.getAnimations();
+  return next.length===1&&next[0]!==pulse&&box(say)===atRest?'背景と文字が470ミリ秒で戻る・押印で再発光なし・昇格文で再発光':'';
+ }
+ const caption=checkCaption();
+ if(!caption)failures++;
+ report.textContent+='固定コメント　'+(caption||'要確認')+'\n';
  for(const [width,height] of sizes){
   frame.width=width;frame.height=height;await paint();
   let roomSize;
