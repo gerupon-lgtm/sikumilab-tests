@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.25.0"><link rel="manifest" href="./manifest.webmanifest?v=0.25.0">
+<link rel="icon" href="./icon.svg?v=0.25.1"><link rel="manifest" href="./manifest.webmanifest?v=0.25.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.25.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.25.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -4231,23 +4231,32 @@ function cardboardBowl(){
  r(x-5,y+5,11,6,'#713e31');
  r(x-3,y+6,7,3,cream);
 }
+const sleepTail=[24,-26,32,-22,37,-16,38,-9,34,-3,28,0,21,1,14,-1];
 // Same impact instants drive the animation, sound and the recorded pose.
-function protestTail(curl,t){
+function swingNapTail(curl,t){
  const extend=smooth(t,.77,1.32)*(1-smooth(t,3.23,3.92));
- const last=tailHits.findLast(at=>t>=at),age=t-last;
  let angle=0;
  for(const at of tailHits){
   const d=t-at;
   angle+=1.99*smooth(d,-.65,-.26)*(1-smooth(d,-.115,0));
   if(d>=0&&d<.2)angle+=.19*Math.sin(Math.PI*d/.2)*(1-d/.2);
  }
- // Uncoil from the rump, swing the root first, then whip the tip down.
- const path=[24,-26,34,-20,39,-12];
- for(let j=1;j<=5;j++){
-  const a=angle-.58+j*.04;
-  path.push(39+j*5.95*Math.cos(a),-12-j*5.95*Math.sin(a));
+ // Rotate each resting segment without stretching it, including on recoil.
+ const down=[.62,.8,1.07,1.05,.78,.38,.13];
+ const swing=[.06,.32,.78,1.12,1.16,1,.91];
+ let x=curl[0],y=curl[1];
+ for(let j=0;j<down.length;j++){
+  const i=2*j+2,dx=curl[i]-x,dy=curl[i+1]-y;
+  x=curl[i];y=curl[i+1];
+  const len=Math.hypot(dx,dy),rest=Math.atan2(dy,dx);
+  const a=rest+extend*(down[j]-angle*swing[j]-rest);
+  curl[i]=curl[i-2]+len*Math.cos(a);
+  curl[i+1]=curl[i-1]+len*Math.sin(a);
  }
- for(let i=0;i<curl.length;i++)curl[i]+=(path[i]-curl[i])*extend;
+}
+function protestTail(curl,t){
+ swingNapTail(curl,t);
+ const last=tailHits.findLast(at=>t>=at),age=t-last;
  if(age>=0&&age<.21){
   const x=curl.at(-2),y=curl.at(-1),u=age/.21;
   for(const d of [-1,0,1]){
@@ -4330,9 +4339,8 @@ function bowlPose(l,response){
  const headX=-23+4*tuck,headY=-45+Math.abs(sway)*4+17*tuck+breath;
  g.save();g.translate(scratchBowl.x,scratchBowl.y-4);g.scale(l.right?-.56:.56,.56);
  // A raised tail follows the hips, then folds around the resting paws.
- const tip=54-79*tuck,tipY=-73+66*tuck+3*Math.sin(5*t)*(1-tuck);
- const curl=[hip+11,top,40,top+4,46,-40+27*tuck,46-7*tuck,-49+45*tuck,
-  44-16*tuck,-58+59*tuck,46-37*tuck,-66+68*tuck,49-59*tuck,-72+72*tuck,tip,tipY];
+ const raised=[hip+11,top-breath,40,top+4-breath,46,-40,46,-49,44,-58,46,-66,49,-72,54,-73+3*Math.sin(5*t)];
+ const curl=raised.map((n,i)=>n+(sleepTail[i]-n)*tuck);
  if(response?.kind==='tail')protestTail(curl,response.t);
  function tail(){
   shape(curl,null,ink,14);shape(curl,null,catStyle.fur,10);
@@ -5471,7 +5479,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.25.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.25.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -7084,7 +7092,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.25.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.25.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -7830,7 +7838,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.25.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.25.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -7842,12 +7850,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.25.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.25.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.25.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.25.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -8310,5 +8318,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.25.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.25.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
