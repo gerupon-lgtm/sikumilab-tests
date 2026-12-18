@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.30.2"><link rel="manifest" href="./manifest.webmanifest?v=0.30.2">
+<link rel="icon" href="./icon.svg?v=0.31.0"><link rel="manifest" href="./manifest.webmanifest?v=0.31.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.30.2</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.31.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -596,7 +596,7 @@ const trayRoutes=['dash','direct','viaDash','wash'];
 function afterTrayRoute(roll){
  return roll<.35?'dash':roll<.65?'direct':roll<.85?'viaDash':'wash';
 }
-const extraPhases=['wormRoll',...bowlPhases,'toGroom',...sitting,...hiddenCat,'toTray','relief','digging','dashOut','chaseStart','playTag','tagTurn','checkpoint','circle','breakAway','reinvite','scoot','sideJump','grit','trackHome'];
+const extraPhases=['wormTrap','wormRoll',...bowlPhases,'toGroom',...sitting,...hiddenCat,'toTray','relief','digging','dashOut','chaseStart','playTag','tagTurn','checkpoint','circle','breakAway','reinvite','scoot','sideJump','grit','trackHome'];
 const fixtures={seat:{x:94,y:295},water:{x:194,y:153},tray:{x:245,y:220}};
 const clumps=[{x:111,y:135},{x:247,y:183},{x:147,y:224}];
 const grains=[{x:297,y:273},{x:272,y:249},{x:258,y:270},{x:245,y:276},{x:304,y:284}];
@@ -783,6 +783,17 @@ function wormTravel(t){
  };
  return 5*step(1.38)+4*step(3.12)+6*step(5.04);
 }
+const trapKick=.54,trapBite=1.82,trapRelease=2.32,trapEnd=2.98;
+function catchBelly(s,pt){
+ const l=s.life;
+ if(l.phase!=='wormRoll'||s.scene!=='room'||s.action||s.chore)return false;
+ const bend=(wormTurn(l.time+.1)+wormTurn(l.time-.1))/2;
+ if(Math.abs(bend)>.58)return false;
+ const dx=(pt.x-s.cat.x-2)*(l.right?-1:1)-3;
+ const dy=pt.y-s.cat.y+20+2*bend;
+ if(Math.hypot(dx/16,dy/10)>1)return false;
+ s.target=null;roomPhase(l,'wormTrap');return true;
+}
 function momentTick(s,dt){
  const l=s.life,h=s.house,c=s.cat,p=s.p,m=l.phase;
  if(!extraPhases.includes(m))return false;
@@ -792,7 +803,12 @@ function momentTick(s,dt){
   return walk(c,at,speed,dt);
  };
  const out=()=>{l.goal={x:c.x<180?286:78,y:207};l.right=l.goal.x>c.x;to('playTag')};
- if(m==='wormRoll'){
+ if(m==='wormTrap'){
+  if(t>=.32&&t-dt<.32)note(s,diaryLines.touch.grab);
+  if(t>=trapKick&&t-dt<trapKick)note(s,diaryLines.touch.handKick);
+  if(t>=trapBite&&t-dt<trapBite)note(s,diaryLines.touch.bite);
+  if(t>=trapEnd){witness(s,'wormTrap');restCat(s,3)}
+ }else if(m==='wormRoll'){
   const dx=wormTravel(t)-wormTravel(t-dt);
   c.x=clamp(c.x+(l.right?dx:-dx),43,317);
   if(t>=wormEnd&&t-dt<wormEnd){note(s,diaryLines.room.wormRoll);witness(s,'wormRoll')}
@@ -1007,7 +1023,7 @@ const jobKind=id=>id.replace(/^\d+/,'');
 const jobDay=id=>parseInt(id,10);
 const faceValue=(d,i)=>d.grades?.[d.jobs[i]]?.value??(i<d.legacy&&jobKind(d.jobs[i])==='food'?2:chores[jobKind(d.jobs[i])][1]);
 const endings={
- wormRoll:'いもむしごろごろ',thriller:'猫スリラー',
+ wormTrap:'おなかは罠',wormRoll:'いもむしごろごろ',thriller:'猫スリラー',
  napStill:'寝息のおすそわけ',napEar:'耳だけぴくっ',napTail:'しっぽだけご立腹',napPush:'肉球でお断り',napSwat:'寝起きの一発',
  idleClaws:'気まぐれにバリバリ',idleNap:'ぴったりの寝床',
  flehmen:'フレーメン反応',bowlClaws:'トイレのあとにバリバリ',bowlNap:'そのまま、おやすみ',
@@ -5000,58 +5016,107 @@ function toesUp(x,y,k=1){
  for(const d of [-4,0,4])r(d-1,-4-(d===0?1:0),3,3,catStyle.toePad);
  g.restore();
 }
+// Project the flanks, belly and paws from the same roll about the spine.
+function wormTurn(t){
+ const pass=center=>(smooth(t,center-.81,center-.1)+smooth(t,center+.1,center+.81))*.5;
+ return 1-2*pass(1.9)+2*pass(3.7)-2*pass(5.6);
+}
 function wormPose(s){
- const {time:t,right}=s.life,{x,y}=s.cat;
- const up=smooth(t,0,.85)*(1-smooth(t,wormEnd-.85,wormEnd));
- // Rest on one flank before unwinding. The pelvis and tail turn last.
- const turn=at=>up*(smooth(at,.14,1.1)-2*smooth(at,1.37,2.48)+
-  2*smooth(at,3.02,4.28)-2*smooth(at,4.97,6.03));
- const chest=turn(t),hip=turn(t-.38),tail=turn(t-.69);
- const bend=.5*(chest+hip),curl=Math.abs(bend);
- const stretch=up*(1-curl),breath=Math.sin(t*2.6);
- // Keep the rib cage and pelvis full even at the deepest bend.
- const length=33+2*stretch-2*curl;
+ const {time:clock,right,phase}=s.life,{x,y}=s.cat;
+ const trap=phase==='wormTrap',t=trap?1.9:clock;
+ const grip=trap?smooth(clock,.1,.33)*(1-smooth(clock,trapRelease,2.59)):0;
+ const bite=trap?smooth(clock,trapBite-.14,trapBite)*(1-smooth(clock,trapRelease,2.5)):0;
+ const chest=wormTurn(t+.1),hip=wormTurn(t-.1),tail=wormTurn(t-.35);
+ const bend=(chest+hip)/2,curl=Math.abs(bend),breath=Math.sin(t*2.6);
+ const length=35-4*curl,depth=18+breath-2*curl;
  const spine=q=>bend*(7*q*q-3)+(hip-chest)*q*2;
- shadow(x,y-6,33,6);
- g.save();g.translate(x+2,y-20+breath+2*bend);
+ const angle=q=>1.49*(bend+.5*(hip-chest)*q);
+ // As the rib cage rolls, the back travels across the floor opposite the paws.
+ const cy=y-20-8*bend;
+ shadow(x,cy+9,34,8);
+ g.save();g.translate(x+2,cy);
  g.scale(right?-.69:.69,.69);g.rotate(.09*(hip-chest)-.07*bend);
  const tailPath=[];
  for(let i=0;i<=15;i++){
   const f=i/15;
   tailPath.push(22+31*f+5*Math.sin(f*Math.PI),
-   spine(.8)+f*f*(10-22*tail)-6*Math.sin(f*Math.PI)+f*3*Math.sin(t*2));
+   spine(.8)-f*f*22*tail-6*Math.sin(f*Math.PI)+f*3*Math.sin(t*2));
  }
  shape(tailPath,null,ink,12);shape(tailPath,null,catStyle.fur,8);
  shape(tailPath.slice(-8),null,catStyle.stripe,8);
- for(const side of [-1,1]){
-  const knee=side*13+6*hip,ankle=side*(22-2*curl)+7*hip;
-  const foot=33+4*stretch-2*curl-side*2*hip;
-  limb(14,side*6,25,knee,8);
-  limb(25,knee,foot,ankle,7);toesUp(foot,ankle,.91);
- }
- function contour(span,h,shift,fill,edge){
-  const points=[];
-  for(let i=0;i<48;i++){
-   const a=i*Math.PI/24,q=span*Math.cos(a);
-   points.push(3+length*q,spine(q)+shift+h*Math.sin(a));
+ function leg(front,side){
+  const q=front?-.47:.54,a=angle(q),v=Math.sin(a),w=Math.cos(a);
+  const near=-side*v,fold=Math.abs(v);
+  const ax=front?-14:19,ay=spine(q)+side*8*w+5*v;
+  let px=front?-8+side*2+fold*4+near*6:36-fold*13-near*6;
+  let py=spine(q)+side*(front?15:22)*w+(front?26:29)*v+side*3*fold;
+  const kick=trap&&clock>=trapKick&&clock<trapKick+1.2?
+   .5+.5*side*Math.cos((clock-trapKick)*Math.PI*5):0;
+  px+=grip*((front?1+side*3:30-12*kick)-px);
+  py+=grip*((front?side*5:9+side*(17-12*kick))-py);
+  const color=catStyle.fur;
+  const mx=front?-9:28,my=ay+(py-ay)*.52+side*grip*(front?3:6);
+  limb(ax,ay,mx,my,front?7:9,color);
+  limb(mx,my,px,py,front?6:7,color);
+  const k=front?.83:.93;
+  g.save();g.translate(px,py);g.scale(k,k);
+  oval(0,0,8,8,catStyle.socks);
+  if(w>.3){
+   const d=4*v;
+   oval(0,d+1,3,3*w,catStyle.pad,catStyle.pad);
+   for(const toe of [-4,0,4])oval(toe,d-3,1.5,1.5*w,catStyle.toePad,catStyle.toePad);
   }
-  shape(points,fill,edge,2.5);
+  g.restore();
  }
- contour(1,18+breath,0,catStyle.fur,ink);
+ // Hide the far pair behind the flank and bring both pairs forward on the back.
+ const visibility=(front,side)=>1-smooth(side*Math.sin(angle(front?-.47:.54)),.08,.58);
+ for(const front of [false,true])for(const side of [-1,1]){
+  if(visibility(front,side)<1)leg(front,side);
+ }
+ const body=[],bib=[];
+ // The edge of the white patch disappears around the side of the torso.
+ for(const side of [-1,1])for(let j=-22;j<=22;j++){
+  const q=j*side/22,h=depth*Math.sqrt(1-q*q);
+  body.push(3+length*q,spine(q)+side*h);
+  const u=q*.81,r=depth*Math.sqrt(1-u*u)-1;
+  const phi=clamp(angle(u)+side*.94*Math.sqrt(1-q*q),-Math.PI/2,Math.PI/2);
+  bib.push(3+length*u,spine(u)+r*Math.sin(phi));
+ }
+ shape(body,catStyle.fur,ink,2.5);
  for(const q of [.06,.29,.52]){
-  const y=spine(q)-chest*13*Math.sqrt(1-q*q);
-  shape([3+length*q,y,1+length*q,spine(q)],null,catStyle.stripe,4);
+  const h=(depth-2)*Math.sqrt(1-q*q),px=3+length*q;
+  for(const side of [-1,1]){
+   const project=a=>spine(q)+h*Math.sin(clamp(angle(q)+side*a,-Math.PI/2,Math.PI/2));
+   const base=project(2.25),end=project(1.04);
+   if(Math.abs(base-end)>1)shape([px,base,px-2,end],null,catStyle.stripe,4);
+  }
  }
- contour(.79,14-4*curl,5*bend,catStyle.bib,null);
- const belly=spine(.22)+5*bend;
- r(9,belly-2,3,3,catStyle.belly);r(11,belly-1,2,2,catStyle.navel);
- // The paws fold toward the sternum. Keep the face in front of the shoulders.
- for(const side of [-1,1]){
-  const px=-6+side*2-5*stretch+4*curl,py=side*(14-3*curl)+9*chest;
-  limb(-15,side*7+3*chest,px,py,6);toesUp(px,py,.82);
+ shape(bib,catStyle.bib,null);
+ if(curl<.54){
+  const n=spine(.22)+14*Math.sin(angle(.22));
+  r(9,n-2,3,3,catStyle.belly);r(11,n-1,2,2,catStyle.navel);
  }
- g.save();g.translate(-length,spine(-1)+5*chest);
- g.scale(.80,.80);face(0,0,true,-Math.PI/2+.36*chest);g.restore();
+ if(trap){
+  const away=1-smooth(clock,0,.23)+smooth(clock,2.48,2.94);
+  g.save();g.globalAlpha*=1-away;
+  g.translate(-16+38*away-4*bite,2+39*away);
+  g.rotate(.27+.56*away);
+  // The cuff crosses the belly, leaving the paws free to close over it.
+  block(27,-8,64,16,shirt.blue);r(31,4,60,3,shirt.shadow);
+  r(31,-7,3,13,shirt.stripe);
+  oval(15,0,16,10,'#ffbd88');limb(14,-6,21,-9,4,'#ffbd88');
+  for(const y of [-4,0,4])r(3,y,7,1,'#da7853');
+  g.restore();
+ }
+ for(const front of [false,true])for(const side of [-1,1]){
+  const alpha=visibility(front,side);
+  if(alpha>0){g.save();g.globalAlpha*=alpha;leg(front,side);g.restore()}
+ }
+ g.save();g.translate(-length+10*bite,spine(-1)+4*chest+2*bite);
+ g.scale(.80,.80);face(0,0,!trap||clock<.21||bite>.6,-Math.PI/2+1.12*chest+.16*bite);g.restore();
+ if(bite>.75&&clock<trapBite+.23){
+  for(const sign of [-1,1])shape([-17,sign*10,-14,sign*16,-10,sign*13,-7,sign*20],null,gold,3);
+ }
  g.restore();
 }
 function lapPose(s){
@@ -5242,7 +5307,7 @@ function drawDigging(s){
 function momentArt(s){
  const {life:l,cat:c,p}=s,t=l.time,m=l.phase;
  const x=c.x,y=c.y;
- if(m==='wormRoll')return wormPose(s);
+ if(m==='wormRoll'||m==='wormTrap')return wormPose(s);
  if(m==='underSofa')return underCouch(t);
  if(m==='watchFeet'||m==='scratch'){
   if(m==='scratch')scratchPose(t);
@@ -6025,7 +6090,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.30.2　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.31.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -6999,6 +7064,10 @@ function momentCaption(msg){
  if(s.chore==='mop')return '柄を動かして、白い足跡を拭こう。\nあと '+s.kitchen.prints.length+' か所';
  if(s.chore==='vacuum')return '柄を動かして、ヘッドで砂を吸おう。\nあと'+h.sand.length+'粒';
  if(showClue(s))return 'ソファに爪の跡。\n……でも、現場は見ていない。';
+ if(m==='wormTrap'){
+  const t=s.life.time;
+  return t<.27?'そっ……':t<trapKick?'がしっ！':t<trapBite?'ケリケリケリッ！':t<trapRelease?'ガブッ！':'下僕「痛っ……」';
+ }
  if(m==='wormRoll')return s.life.time<.7?'ころん。':'ごろん……ごろん……。';
  if(m==='toScratchBowl')return s.life.bowlVisit?'てくてく……。':'バリバリボウルへ、まっしぐら。';
  if(m==='bowlScratch')return s.life.time>=3.5||scratchStroke(s.life.time)<0?'ふぅ。':'バリッ、バリッ、バリッ！';
@@ -7854,7 +7923,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.30.2',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.31.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -8517,6 +8586,11 @@ function registerChecks(){
  add('worm-roll','いもむしごろごろ','おなかを上にして、くねくね。いつの間にか少し移動しています。',v=>{
   v.cat={x:209,y:232};v.p={x:278,y:282};roomPhase(v.life,'wormRoll');
  },'','wormRoll');
+ add('worm-trap','おなかは罠','仰向けのおなかに手を出した瞬間から。',v=>{
+  v.cat={x:209,y:232};v.p={x:278,y:282};roomPhase(v.life,'wormRoll');
+  prepareUntil(v,()=>v.life.time>=1.9);
+  catchBelly(v,{x:v.cat.x,y:v.cat.y-20});
+ },'','wormTrap');
  add('lap','膝の上で眠る','立ち上がるときの選択は「はい」から。',v=>{v.cat={x:v.p.x+83,y:v.p.y-5};roomPhase(v.life,'sitDown')},'lapTest','lap');
  add('top-lap','最高位の下僕と膝乗り','立ち上がるときの選択は「いいえ」から。',null,'topLap','lap');
  add('belly','へそ天で再会','留守から戻ると、おなかを見せてぐっすり。',null,'rollOver','belly');
@@ -8668,7 +8742,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.30.2</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.31.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -8680,12 +8754,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.30.2'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.31.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.30.2</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.31.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -8860,7 +8934,7 @@ function steer(){
  move(s,s.p.x+stick.x,s.p.y+stick.y);
 }
 stage.onpointerdown=e=>{
- if(s.thrill)return;
+ if(s.thrill||s.life.phase==='wormTrap')return;
  if(press||popup.open||s.flow)return;e.preventDefault();
  if(s.match){stage.setPointerCapture(e.pointerId);handDown(e.pointerId);return}
  if(s.scene==='room'&&inLap(s)){askToRise(coord(e));return}
@@ -8868,6 +8942,9 @@ stage.onpointerdown=e=>{
  const now=e.timeStamp??last;
  tapDeadline(now);
  press={id:e.pointerId,scene:s.scene,...coord(e)};
+ if(catchBelly(s,press)){
+  pendingTap=tapSeries=press=null;save();hud();return;
+ }
  if(s.scene==='kitchen'){kitchenPress(press);return}
  if(s.chore){toolInput(coord(e));return}
  if(s.scene==='room'&&!s.intro){
@@ -8898,6 +8975,7 @@ stage.onpointermove=e=>{
  if(s.scene==='kitchen'){kitchenPress(pt);return}
  if(s.chore){toolInput(pt);return}
  if(press.catTap){
+  if(catchBelly(s,pt)){pendingTap=tapSeries=null;releasePointer();save();hud();return}
   if(!keepCatContact(pt)){releasePointer();return}
   const moved=dist(press.fur,pt);press.fur=pt;
   if(dist(pt,press)>=11)press.dragged=true;
@@ -9024,6 +9102,15 @@ let roomCue='';
 function roomSounds(s){
  const {phase:m,time:t}=s.life;
  reactionSounds(m,t);
+ if(m==='wormTrap'){
+  const beat=t>=trapBite?7:t>=trapKick?Math.min(6,1+Math.floor((t-trapKick)/.2)):t>=.3?0:-1;
+  if(beat>=0&&roomCue!==m+beat){
+   roomCue=m+beat;
+   touchSound(beat===7?'nip':beat?'paws':'touch',.08);
+   if(settings.vibe)navigator.vibrate?.(beat===7?55:16);
+  }
+  return;
+ }
  const chatter=m==='chatter'||m==='watchSky';
  const hit=m==='roomNip'||m==='ankle';
  const k=chatter?Math.floor(t*6):hit?(t>=.32?1:0):m==='protest'?Math.floor(t*2):0;
@@ -9170,5 +9257,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.30.2',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.31.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
