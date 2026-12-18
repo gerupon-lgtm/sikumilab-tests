@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.26.0"><link rel="manifest" href="./manifest.webmanifest?v=0.26.0">
+<link rel="icon" href="./icon.svg?v=0.26.1"><link rel="manifest" href="./manifest.webmanifest?v=0.26.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.26.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.26.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -4621,13 +4621,17 @@ function scoopView(s){
  }
  block(104,304,152,8,'#9ee2c6');
  bubble(h.bits?'固まった砂をすくう':'砂を左右にならす',180,31);
- if(press?.tool){
-  const {x,y}=press.tool;
-  g.save();g.translate(x,y);g.rotate(-.41);
-  block(-5,14,11,83,shirt.blue);block(-22,-15,44,41,'#d25b49');
-  for(let i=-12;i<16;i+=8)r(i,-10,3,27,'#ffb573');
-  g.restore();
- }
+ const {x,y}=press?.tool??scoopHeads.get(h)??scoopRest;
+ g.save();g.translate(x,y);g.rotate(scoopAngle);
+ block(-6,14,13,scoopLength,shirt.blue);
+ r(-3,24,3,50,'#9cd3ed');
+ block(-22,-15,44,41,'#d25b49');
+ for(let i=-12;i<16;i+=8)r(i,-10,3,27,'#ffb573');
+ g.translate(0,scoopLength);
+ block(-11,-21,23,44,press?.grip?'#ffb449':gold);
+ r(-7,-17,5,33,'#fff2bc');
+ for(let i=-9;i<=9;i+=9)r(1,i,7,3,'#d18336');
+ g.restore();
 }
 function floorTool(head,mop){
  const {x,y}=head;
@@ -5573,7 +5577,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.26.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.26.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -6488,7 +6492,7 @@ function extraTrial(id){
 }
 function momentCaption(msg){
  const m=s.life.phase,h=s.house;
- if(s.chore==='scoop')return h.bits?'固まった砂をタップ。残り '+[1,2,4].filter(i=>h.bits&i).length+' か所':'砂の上を横になぞって、平らにならそう。';
+ if(s.chore==='scoop')return h.bits?'黄色い柄を動かしてすくおう。\n残り '+[1,2,4].filter(i=>h.bits&i).length+' か所':'黄色い柄を左右に動かして、\n砂を平らにならそう。';
  if(s.chore==='mop')return '柄を動かして、白い足跡を拭こう。\nあと '+s.kitchen.prints.length+' か所';
  if(s.chore==='vacuum')return '柄を動かして、ヘッドで砂を吸おう。\nあと'+h.sand.length+'粒';
  if(showClue(s))return 'ソファに爪の跡。\n……でも、現場は見ていない。';
@@ -6581,8 +6585,32 @@ function guideTool(pt,head){
  }
  return {x:clamp(pt.x+press.grip.x,25,337),y:clamp(pt.y+press.grip.y,108,348)};
 }
+// Keep the resting scoop out of the save and the album replay.
+const scoopHeads=new WeakMap(),scoopRest={x:57,y:222};
+const scoopAngle=-.41,scoopLength=88;
+const scoopHandle=head=>({x:head.x-Math.sin(scoopAngle)*scoopLength,y:head.y+Math.cos(scoopAngle)*scoopLength});
+function guideScoop(pt){
+ const head=scoopHeads.get(s.house)??scoopRest;
+ if(!press.tool){
+  const grip=scoopHandle(head);
+  // Grab anywhere on the yellow handle without jumping to its centre.
+  if(dist(pt,grip)<=29){
+   press.grip={x:head.x-pt.x,y:head.y-pt.y};
+   press.tool=head;
+   return null;
+  }
+ }
+ if(!press.grip)return pt;
+ const next={x:clamp(pt.x+press.grip.x,48,295),y:clamp(pt.y+press.grip.y,82,244)};
+ scoopHeads.set(s.house,next);
+ return next;
+}
 function toolInput(pt){
  if(!press||!s.chore)return;
+ if(s.chore==='scoop'){
+  pt=guideScoop(pt);
+  if(!pt)return;
+ }
  const mop=s.chore==='mop';
  if(mop||s.chore==='vacuum')pt=guideTool(pt,s.house.head);
  const count=mop?s.kitchen.prints.length:s.house.sand.length,mask=s.house.bits,sum=s.house.raked;
@@ -7206,7 +7234,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.26.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.26.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 function syncMusic(){
@@ -7781,6 +7809,7 @@ function registerChecks(){
  group='家の操作';
  add('stick','床を長押しして移動','床を長押し。丸が出たら指を滑らせます。離すと停止。短く押すと目的地まで移動。',null);
  group='トイレ・掃除';
+ add('scoop','柄を持ってトイレ掃除','黄色い柄を持ち、赤い先端で３か所の砂をすくいます。そのまま左右にならせます。砂を直接タップしても大丈夫です。',v=>prepareUntil(v,()=>v.chore==='scoop'),'trayClean');
  add('tray-dash','砂をかけて猛ダッシュ','お尻を少し上げて、勢いよく砂を飛ばします。',checkTray,'trayMess','dashOut');
  add('tray-clean','こぼさずに猛ダッシュ','腰を落として、そっと砂をかけます。',checkTray,'trayClean','dashOut');
  add('tray-low','腰を落として、盛大に','じっと一点を見つめたあと、砂が床まで飛びます。',v=>checkTray(v,false),'trayMess','dashOut');
@@ -7960,7 +7989,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.26.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.26.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -7972,12 +8001,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.26.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.26.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.26.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.26.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -8210,6 +8239,12 @@ function releasePointer(){
 stage.onpointerup=e=>{
  if(s.match){handUp(e.pointerId);return}
  if(press?.id!==e.pointerId)return;
+ // Some touchscreens deliver the last part of a quick sweep only on release.
+ if(s.chore==='scoop'&&press.grip&&e.clientX!=null&&e.clientY!=null){
+  const pt=coord(e);
+  if(dist(pt,press)>1&&dist(press.tool,{x:pt.x+press.grip.x,y:pt.y+press.grip.y})>1)toolInput(pt);
+  if(!press)return;
+ }
  const end=releasePointer();
  if(end.floorAt!==undefined&&!end.stick&&s.scene==='room'&&!s.flow&&!s.chore&&!inLap(s)&&!popup.open)move(s,end.x,end.y);
  if(!end.catTap||s.scene!=='room'||s.flow||popup.open)return;
@@ -8440,5 +8475,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.26.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.26.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
