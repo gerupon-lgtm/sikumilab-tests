@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.35.0"><link rel="manifest" href="./manifest.webmanifest?v=0.35.0">
+<link rel="icon" href="./icon.svg?v=0.35.1"><link rel="manifest" href="./manifest.webmanifest?v=0.35.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.35.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.35.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -5911,8 +5911,8 @@ function flourBag(x,y,angle){
  block(-23,-48,46,51,'#fff7de');block(-24,-50,48,9,'#ec6261');r(-20,-6,40,6,'#eb7357');
  printLabel('小麦粉',0,-22,12,teal,38);g.restore();
 }
-function stove(k){
- const n=k.run,mix=k.phase==='mix',t=k.t,night=k.night||n;
+function stove(k,afterMidnight=false){
+ const n=k.run,mix=k.phase==='mix',t=k.t,night=k.night||n||afterMidnight;
  r(0,0,360,360,'#e89d60');
  for(let i=0;i<8;i++){
   const y=204+21*i;
@@ -6226,6 +6226,20 @@ function looseLid(t,elapsed){
  oval(0,0,17,6,ink);oval(0,-2,15,5,'#a6c7cd');oval(-2,-4,10,2,cream);oval(0,-8,5,4,ink);
  g.restore();
 }
+// Walk off the landing spot before handing the cat back to the floor scene.
+// Another lap instead starts on the left end of the counter.
+function raceExitPose(k){
+ const n=k.run,t=n.t,again=n.lap<n.laps;
+ const goal=again?{x:18,y:100,right:true}:kitchenCatPose(k);
+ const u=smooth(t,6.82,again?8.39:8.18);
+ const startY=n.jump==='dodge'?292:254;
+ if(u===1)return {...goal,frame:0,z:again ? .73 : .82};
+ const hop=again?86:n.jump==='dodge'?0:34;
+ const x=171+(goal.x-171)*u,y=startY+(goal.y-startY)*u-hop*Math.sin(Math.PI*u);
+ const right=goal.x>171;
+ const frame=u===0?0:hop?10:8+Math.floor(t*10)%4;
+ return {x,y,right,frame,z:.78+((again ? .73 : .82)-.78)*u};
+}
 function drawRace(k,thrill){
  const n=k.run,t=n.t;
  if(thrill||n.lap===n.laps)looseLid(t,thrill?.t||0);
@@ -6241,8 +6255,13 @@ function drawRace(k,thrill){
    for(let j=0;j<6;j++)powder(97+(j*15-15)*f,96-50*Math.sin(f*Math.PI)+j*3,.38*(1-f));
   }
  };
+ if(n.lap===1&&t<.76){
+  const u=smooth(t,.06,.76);
+  raceCat(200-171*u,274-174*u-78*Math.sin(Math.PI*u),u?10:0,.82-.09*u);
+  return;
+ }
  if(t<4.3){
-  const x=t<1.8?18+t*131:t<3.4?253+20*(t-1.8):
+  const x=t<1.8?(n.lap===1?29+224*(t-.76)/1.04:18+t*131):t<3.4?253+20*(t-1.8):
    t<3.85?285-348*(t-3.4):128+33*smooth(t,3.85,4.3);
   raceCat(x,100+3*Math.sin(t*21),8+Math.floor(t*10)%4,.73,t<3.4);return;
  }
@@ -6250,6 +6269,10 @@ function drawRace(k,thrill){
  const x=171+(dodged?117*smooth(t,5.35,6.2):0);
  shadow(x,306,77,10);block(x-68,267,60,38,'#3f486c');block(x-21,254,81,51,shirt.blue);r(x+6,256,8,46,cream);block(x+47,254,42,44,'#753f34');block(x+44,247,40,40,'#ffbc84');r(x+50,255,4,10,ink);
  if(thrill&&thrill.t>=thrillImpact){thrillerPose(thrill.t,192,292,.78,false,{...raceRest(k),scale:.82},k.dirt);return}
+ if(!thrill&&t>6.82){
+  const p=raceExitPose(k);
+  shadow(p.x,p.y,39,6);raceCat(p.x,p.y,p.frame,p.z,p.right);return;
+ }
  raceCat(161+10*u,101+(dodged?191:153)*u-56*Math.sin(Math.PI*u),u>0&&u<1?10:0,.78);
 }
 function flourPrint(p,i,z=.5){
@@ -6257,7 +6280,7 @@ function flourPrint(p,i,z=.5){
  pad(p.x+1,p.y+1,z+.06,'#ba754a',angle);pad(p.x,p.y,z,'#fffaf3',angle);
 }
 function kitchenCatPose(k){
- const t=k.t,floor=k.phase==='floor'||k.phase==='fall';
+ const t=k.night&&k.phase==='fall'?0:k.t,floor=k.phase==='floor'||k.phase==='fall';
  if(k.outside)return {x:296,y:204};
   let x=debris(k)?72:200,y=274,moving=false,right=false;
   if(floor){
@@ -6277,7 +6300,7 @@ function kitchenCatPose(k){
 function drawKitchen(s){
  const k=s.kitchen,t=k.t;
  if(!['room','sweep'].includes(k.mode))return bathView(s);
- stove(k);drawDebris(k);
+ stove(k,s.clock<4*3600);drawDebris(k);
  if(k.run)return drawRace(k);
  if(k.phase==='fall'&&(!k.night||t<2.45)){
   if(t<.68){
@@ -6448,7 +6471,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.35.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.35.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -8337,7 +8360,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.35.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.35.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -9237,7 +9260,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.35.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.35.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -9249,13 +9272,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.35.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.35.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.35.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.35.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄'):'')+
@@ -9330,8 +9353,12 @@ function checkAction(id){
  if(id==='checks')checkMenu();
  else if(id==='check-clear'){checkQuery=checkGroup='';checkScroll=0;checkMenu()}
  else if(id==='check-retry'&&currentCheck){
-  if(currentCheck.id==='night')runCheck(currentCheck);
-  else startTrial(JSON.parse(trial),cardTrial,currentCheck);
+  const v=JSON.parse(trial);
+  if(currentCheck.id==='night'){
+   v.kitchen.run.track=racePreview||(Math.random()<.5?'A':'B');
+   v.kitchen.run.delay=previewDelay??raceTiming();
+  }
+  startTrial(v,cardTrial,currentCheck);
  }
  else if(id==='check-next'&&currentCheck&&nextCheck())runCheck(nextCheck());
  else if(id==='check-exit')endTrial();
@@ -9787,5 +9814,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.35.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.35.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
