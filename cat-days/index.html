@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.33.0"><link rel="manifest" href="./manifest.webmanifest?v=0.33.0">
+<link rel="icon" href="./icon.svg?v=0.33.1"><link rel="manifest" href="./manifest.webmanifest?v=0.33.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.33.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.33.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -4547,9 +4547,10 @@ function drawScent(s){
  const recoil=hit?smooth(t,scentHit,1.26)-smooth(t,1.48,2.2):0;
  const shove=k==='push'?react*34:swat?recoil*55:0;
  const near=right?273:159;
+ const hook=k==='claw'?smooth(t,.64,1.04)-smooth(t,1.58,2.02):0;
  g.save();g.translate(right?-88*lean:0,0);
- const x=(nose?216-(k==='chomp'?0:13):near)-side*((right?241:245)*(1-lean)+shove+12*recoil);
- const y=(nose?145:239)+22*(1-lean)+5*recoil+2*Math.sin(17*t)*lean;
+ const x=(nose?216-(k==='chomp'?0:13):near)-side*((right?241:245)*(1-lean)+shove+12*recoil+23*hook);
+ const y=(nose?145:239)-15*hook+22*(1-lean)+5*recoil+2*Math.sin(17*t)*lean;
  const turn=k==='turn'?react:0,bite=k==='chomp'?react:0;
  const snuffle=k==='sniffBack'?react*(1+.32*Math.sin(t*24)):0;
  shadow(222,307,108,13);
@@ -4576,10 +4577,23 @@ function drawScent(s){
   const u=px+(active?-side*shove:0)+37*reach+29*tuck;
   const v=py+42*tuck-94*reach*(nose?1:0)-12*reach;
   limb(px+(px<200?29:-29),209,u,v,22);
-  toesUp(u,v,3.55-.82*tuck);
-  if(active&&k==='claw'&&react>.2){
-   for(const d of [-1,0,1])shape([u-side*17,v+d*12-5,u-side*(18+13*react),v+d*12,u-side*16,v+d*12+3],cream,ink,2);
-  }
+  if(active&&hook){
+   // Turn the toes and their claws together toward the nose, in either view.
+   const angle=Math.atan2(x-u,v-y)*hook;
+   g.save();g.translate(u,v);g.rotate(angle);
+   const size=3.55-.48*hook;
+   g.scale(size,size);
+   toesUp(0,0);
+   const extend=react*(1-smooth(t,1.39,1.57));
+   if(extend>0){
+    for(const d of [-1,0,1]){
+     const root=4*d,tip=root-.85*d,base=d?-6:-7;
+     const end=base-(d?4:5.8)*extend;
+     shape([root-1.25,base,root-.7,end+1,tip,end,root+1.25,base],cream,ink,.65);
+    }
+   }
+   g.restore();
+  }else toesUp(u,v,3.55-.82*tuck);
  }
  if(bite>.65)shape([x-9,y-7,x-2,y-6,x-6,y+1],cream,ink,2);
  if(hit&&t>=scentHit&&t<1.45){
@@ -6282,7 +6296,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.33.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.33.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -8147,7 +8161,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.33.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.33.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -8722,7 +8736,7 @@ function registerChecks(){
  add('thriller-nap','猫スリラー・昼寝','眠っていた猫に触れた瞬間から。',v=>{
   napCheck(v);v.life.time=4;tryThrill(v,'nap',Math.random,true);
  },'','thriller');
- add('thriller-step','猫スリラー・別曲「Smooth Steps」','昼寝の場面で新しい曲を試します。音とBGMをオンにしてください。',v=>{
+ add('thriller-step','Smooth Steps・96 BPM','昼寝の場面で新しい曲を試します。音とBGMをオンにしてください。',v=>{
   napCheck(v);v.life.time=4;tryThrill(v,'nap',Math.random,true);
  },'','thriller');
  add('thriller-toy','猫スリラー・じゃらし','着地した猫に羽が当たった瞬間から。',v=>{
@@ -8980,7 +8994,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.33.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.33.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -8992,12 +9006,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.33.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.33.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.33.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.33.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -9512,5 +9526,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.33.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.33.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
