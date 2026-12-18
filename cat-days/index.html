@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.31.0"><link rel="manifest" href="./manifest.webmanifest?v=0.31.0">
+<link rel="icon" href="./icon.svg?v=0.31.1"><link rel="manifest" href="./manifest.webmanifest?v=0.31.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.31.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.31.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -783,7 +783,7 @@ function wormTravel(t){
  };
  return 5*step(1.38)+4*step(3.12)+6*step(5.04);
 }
-const trapKick=.54,trapBite=1.82,trapRelease=2.32,trapEnd=2.98;
+const trapGrab=.33,trapKick=.54,trapBite=1.82,trapRelease=2.32,trapEnd=2.98;
 function catchBelly(s,pt){
  const l=s.life;
  if(l.phase!=='wormRoll'||s.scene!=='room'||s.action||s.chore)return false;
@@ -804,7 +804,7 @@ function momentTick(s,dt){
  };
  const out=()=>{l.goal={x:c.x<180?286:78,y:207};l.right=l.goal.x>c.x;to('playTag')};
  if(m==='wormTrap'){
-  if(t>=.32&&t-dt<.32)note(s,diaryLines.touch.grab);
+  if(t>=trapGrab&&t-dt<trapGrab)note(s,diaryLines.touch.grab);
   if(t>=trapKick&&t-dt<trapKick)note(s,diaryLines.touch.handKick);
   if(t>=trapBite&&t-dt<trapBite)note(s,diaryLines.touch.bite);
   if(t>=trapEnd){witness(s,'wormTrap');restCat(s,3)}
@@ -3235,10 +3235,10 @@ function dish(x,y,s,food,extra=0){
 function human(s){
  const {p,look,target,life:l}=s;
  const facing=s.cat.x<p.x?-1:1;
- const reaching=!!touchNotes[l.phase];
+ const reaching=!!touchNotes[l.phase]||l.phase==='wormTrap';
  const rounding=l.phase==='circle'&&l.time>detour.run;
  const passing=rounding&&(p.x-180)*(l.right?1:-1)<detour.span;
- const dir=reaching?(l.right?-1:1):passing?(l.right?1:-1):l.phase==='circle'||l.phase==='breakAway'?facing:
+ const dir=l.phase==='wormTrap'?facing:reaching?(l.right?-1:1):passing?(l.right?1:-1):l.phase==='circle'||l.phase==='breakAway'?facing:
   target&&Math.abs(target.x-p.x)>1?Math.sign(target.x-p.x):showClue(s)?-1:look?facing:-facing;
  const stride=target||rounding?Math.round(2.5*Math.sin(s.catTime*19)):0;
  shadow(p.x,p.y,17,5);g.save();g.translate(Math.round(p.x),Math.round(p.y)-Math.abs(stride));g.scale(dir,1);
@@ -3463,7 +3463,12 @@ function drawLivingCat(s){
  if(phase==='carry')littleWand(carriedWand(s),d,.42+Math.sin(t*13)*.1);
  if(label)bubble(label,phase==='chatter'?83:c.x,c.y-73+Math.min(up,0));
 }
+function trapClose(s){
+ return s.life.phase==='wormTrap'&&s.life.time>=trapGrab;
+}
 function drawRoom(s){
+ // Live play, saved clips and the camera all cut on the same frame.
+ if(trapClose(s))return drawTrapClose(s);
  const {cat:c,p,meal:m,catTime:t,prior,age}=s;
  roomBase();hallway(s.house);parcel(s.house);
  fixturesArt(s.house);kitchenCorner(s);
@@ -3474,6 +3479,7 @@ function drawRoom(s){
  if(wandOnFloor(s)&&l.phase!=='offer')drawFloorWand(s);
  if(s.intro)floorHint(t);
  if(s.target&&!press?.stick){let a=s.target;r(a.x-5,a.y,12,3,cream);r(a.x,a.y-5,3,12,cream)}
+ if(l.phase==='wormTrap'){human(s);wormPose(s);return}
  if(sitting.includes(l.phase))return lapPose(s);
  if(flehmenTime(s,'tray')>=0){human(s);return}
  const catInFront=p.y<c.y||l.phase==='scratch'&&p.y<183||flehmenTime(s,'groom')>=0;
@@ -4132,6 +4138,7 @@ function drawScene(s){
  g.imageSmoothingEnabled=false;
  if(s.scene==='room'){
   drawRoom(s);
+  if(s.life.phase==='wormTrap')return;
   if(showClue(s))scuffDetail();
   if(s.chore==='scoop'){scoopView(s);drawTraySniff(s)}
   else if(s.chore==='vacuum'||s.chore==='mop')floorTool(s.house.head,s.chore==='mop');
@@ -5021,10 +5028,48 @@ function wormTurn(t){
  const pass=center=>(smooth(t,center-.81,center-.1)+smooth(t,center+.1,center+.81))*.5;
  return 1-2*pass(1.9)+2*pass(3.7)-2*pass(5.6);
 }
+function drawTrapClose(s){
+ const {x,y}=s.cat,clock=s.life.time;
+ // Keep the floor directly under the cat when cutting to the close camera.
+ const kick=clock>=trapKick&&clock<trapKick+1.2?Math.sin((clock-trapKick)*Math.PI*5):0;
+ const bite=smooth(clock,trapBite-.14,trapBite)*(1-smooth(clock,trapRelease,2.5));
+ const scale=3.95+.14*bite;
+ r(0,0,360,360,'#f5ac63');
+ g.save();g.translate(180,174);g.scale(scale,scale);g.translate(-x-2,-y+20);
+ roomBase();
+ g.translate(0,kick*.55);wormPose(s);
+ g.restore();
+ if(clock<trapKick)bubble('がしっ！',180,48);
+ else if(clock<trapBite-.08)bubble('ケリケリッ！',180,48);
+ else if(clock>=trapBite&&clock<trapRelease)bubble('ガブッ！',180,48);
+}
+function trapArm(s,bite){
+ const t=s.life.time,close=trapClose(s);
+ const withdraw=smooth(t,2.46,2.94);
+ const handX=-16-4*bite+106*withdraw,handY=2+64*withdraw;
+ const angle=.27+.23*withdraw;
+ if(close){
+  // Draw the sleeve through the frame edge, even as the hand pulls free.
+  sleeve(handX,handY,angle,1);
+  return;
+ }
+ // Coordinates in the same mirrored space as the gripping paws.
+ const sign=s.life.right?-1:1,facing=s.cat.x<s.p.x?-1:1;
+ const shoulderX=(s.p.x+9*facing-s.cat.x-2)/(.69*sign);
+ const shoulderY=(s.p.y-27-s.cat.y+20)/.69;
+ const reach=smooth(t,0,.23);
+ const cuffX=shoulderX+(handX+32*Math.cos(angle)-shoulderX)*reach;
+ const cuffY=shoulderY+((handY+32*Math.sin(angle))-shoulderY)*reach;
+ limb(shoulderX,shoulderY,cuffX,cuffY,8,shirt.blue);
+ g.save();g.translate(cuffX,cuffY);g.rotate(angle+Math.atan2(shoulderY-handY,shoulderX-handX)*(1-reach));
+ block(-25,-8,28,17,'#ffbd88');oval(-23,0,9,8,'#ffbd88');
+ block(-4,-10,10,21,shirt.blue);r(-2,-8,2,17,shirt.stripe);
+ g.restore();
+}
 function wormPose(s){
  const {time:clock,right,phase}=s.life,{x,y}=s.cat;
  const trap=phase==='wormTrap',t=trap?1.9:clock;
- const grip=trap?smooth(clock,.1,.33)*(1-smooth(clock,trapRelease,2.59)):0;
+ const grip=trap?smooth(clock,.1,trapGrab)*(1-smooth(clock,trapRelease,2.59)):0;
  const bite=trap?smooth(clock,trapBite-.14,trapBite)*(1-smooth(clock,trapRelease,2.5)):0;
  const chest=wormTurn(t+.1),hip=wormTurn(t-.1),tail=wormTurn(t-.35);
  const bend=(chest+hip)/2,curl=Math.abs(bend),breath=Math.sin(t*2.6);
@@ -5052,7 +5097,7 @@ function wormPose(s){
   let py=spine(q)+side*(front?15:22)*w+(front?26:29)*v+side*3*fold;
   const kick=trap&&clock>=trapKick&&clock<trapKick+1.2?
    .5+.5*side*Math.cos((clock-trapKick)*Math.PI*5):0;
-  px+=grip*((front?1+side*3:30-12*kick)-px);
+  px+=grip*((front?2+side*3:34-17*kick)-px);
   py+=grip*((front?side*5:9+side*(17-12*kick))-py);
   const color=catStyle.fur;
   const mx=front?-9:28,my=ay+(py-ay)*.52+side*grip*(front?3:6);
@@ -5096,18 +5141,7 @@ function wormPose(s){
   const n=spine(.22)+14*Math.sin(angle(.22));
   r(9,n-2,3,3,catStyle.belly);r(11,n-1,2,2,catStyle.navel);
  }
- if(trap){
-  const away=1-smooth(clock,0,.23)+smooth(clock,2.48,2.94);
-  g.save();g.globalAlpha*=1-away;
-  g.translate(-16+38*away-4*bite,2+39*away);
-  g.rotate(.27+.56*away);
-  // The cuff crosses the belly, leaving the paws free to close over it.
-  block(27,-8,64,16,shirt.blue);r(31,4,60,3,shirt.shadow);
-  r(31,-7,3,13,shirt.stripe);
-  oval(15,0,16,10,'#ffbd88');limb(14,-6,21,-9,4,'#ffbd88');
-  for(const y of [-4,0,4])r(3,y,7,1,'#da7853');
-  g.restore();
- }
+ if(trap)trapArm(s,bite);
  for(const front of [false,true])for(const side of [-1,1]){
   const alpha=visibility(front,side);
   if(alpha>0){g.save();g.globalAlpha*=alpha;leg(front,side);g.restore()}
@@ -6090,7 +6124,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.31.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.31.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -6381,6 +6415,7 @@ function canTopUp(){
  return s.meal==='done'||s.meal!=='empty'&&!s.target&&dist(s.p,bowl)<73;
 }
 function roomActions(){
+ if(s.life.phase==='wormTrap')return row('<button disabled>手が離せない…</button>');
  const signals='<div class="row signals">'+btn('hey','こら！')+btn('call','おいで')+btn('finger','指をさしだす')+'</div>';
  if(s.chore)return row(gripButton(),btn('putAway',s.chore==='scoop'?'あとで続ける':s.chore==='mop'?'床拭きをやめる':'掃除機をしまう','mint'));
  if(inLap(s))return row(btn('standUp','立ち上がる','mint'),btn('book','手帳を読む'));
@@ -6433,7 +6468,7 @@ function hud(){
  const rank=progress(s.diary);
  const badge=$('badge');
  const frame=room&&s.diary.stamp&&!s.chore?stampFrame(s.diary,rank):null;
- const field=$('playfield'),wide=room&&!s.chore?'yes':'no';
+ const field=$('playfield'),wide=room&&!s.chore&&!trapClose(s)?'yes':'no';
  if(field.dataset&&field.dataset.room!==wide)field.dataset.room=wide;
  const shown=frame?(frame.finished?frame.rank:frame):rank;
  const label=shown.title+' '+shown.filled+'/20';
@@ -6539,7 +6574,7 @@ function hud(){
  const sniff=s.diary.sniff;
  const canHug=s.scene==='pet'&&!s.finger&&!petLocked(s.touch)&&(empty||end);
  const canSniff=canHug&&rank.available>0;
- let panelKey=[gripMode(),s.napTouch?.pet,!!sniff&&sniffDone(sniff),room&&canTopUp(),s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'',s.match?.speed,s.match&&(['intro','end','leave','ready'].includes(s.match.phase)?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
+ let panelKey=[s.life.phase==='wormTrap',gripMode(),s.napTouch?.pet,!!sniff&&sniffDone(sniff),room&&canTopUp(),s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'',s.match?.speed,s.match&&(['intro','end','leave','ready'].includes(s.match.phase)?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
  if(taskLabel&&stage.getAttribute?.('aria-label')!==taskLabel)stage.setAttribute('aria-label',taskLabel);
  if(lastPanel===panelKey)return;lastPanel=panelKey;
  $('panel').setAttribute('data-scene',s.scene);
@@ -7066,7 +7101,7 @@ function momentCaption(msg){
  if(showClue(s))return 'ソファに爪の跡。\n……でも、現場は見ていない。';
  if(m==='wormTrap'){
   const t=s.life.time;
-  return t<.27?'そっ……':t<trapKick?'がしっ！':t<trapBite?'ケリケリケリッ！':t<trapRelease?'ガブッ！':'下僕「痛っ……」';
+  return t<trapGrab?'そっ……':t<trapKick?'がしっ！':t<trapBite?'ケリケリケリッ！':t<trapRelease?'ガブッ！':'下僕「痛っ……」';
  }
  if(m==='wormRoll')return s.life.time<.7?'ころん。':'ごろん……ごろん……。';
  if(m==='toScratchBowl')return s.life.bowlVisit?'てくてく……。':'バリバリボウルへ、まっしぐら。';
@@ -7923,7 +7958,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.31.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.31.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -8586,7 +8621,7 @@ function registerChecks(){
  add('worm-roll','いもむしごろごろ','おなかを上にして、くねくね。いつの間にか少し移動しています。',v=>{
   v.cat={x:209,y:232};v.p={x:278,y:282};roomPhase(v.life,'wormRoll');
  },'','wormRoll');
- add('worm-trap','おなかは罠','仰向けのおなかに手を出した瞬間から。',v=>{
+ add('worm-trap','おなかは罠','前足で手をつかまれると、接写でケリケリ、最後にガブッ。',v=>{
   v.cat={x:209,y:232};v.p={x:278,y:282};roomPhase(v.life,'wormRoll');
   prepareUntil(v,()=>v.life.time>=1.9);
   catchBelly(v,{x:v.cat.x,y:v.cat.y-20});
@@ -8742,7 +8777,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.31.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.31.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -8754,12 +8789,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.31.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.31.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.31.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.31.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -9257,5 +9292,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.31.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.31.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
