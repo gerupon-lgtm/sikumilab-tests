@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.30.0"><link rel="manifest" href="./manifest.webmanifest?v=0.30.0">
+<link rel="icon" href="./icon.svg?v=0.30.1"><link rel="manifest" href="./manifest.webmanifest?v=0.30.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.30.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.30.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -774,6 +774,15 @@ function detourLine(name,l){
  if(l.phase==='circle')return l.time<detour.line?name+'は逃げた！':'';
  if(l.phase==='breakAway')return 'しかし、まわりこまれてしまった！';
 }
+// Three slow gathers. The head reaches first, the hips catch up in short steps.
+const wormEnd=7.2,wormFrames=Math.ceil(wormEnd*10)+2;
+function wormTravel(t){
+ const step=start=>{
+  const f=clamp((t-start)/1.12,0,1);
+  return f*f*(3-2*f);
+ };
+ return 5*step(1.38)+4*step(3.12)+6*step(5.04);
+}
 function momentTick(s,dt){
  const l=s.life,h=s.house,c=s.cat,p=s.p,m=l.phase;
  if(!extraPhases.includes(m))return false;
@@ -784,8 +793,10 @@ function momentTick(s,dt){
  };
  const out=()=>{l.goal={x:c.x<180?286:78,y:207};l.right=l.goal.x>c.x;to('playTag')};
  if(m==='wormRoll'){
-  if(t>=4.35&&t-dt<4.35){note(s,diaryLines.room.wormRoll);witness(s,'wormRoll')}
-  if(t>=4.6)restCat(s,3);
+  const dx=wormTravel(t)-wormTravel(t-dt);
+  c.x=clamp(c.x+(l.right?dx:-dx),43,317);
+  if(t>=wormEnd&&t-dt<wormEnd){note(s,diaryLines.room.wormRoll);witness(s,'wormRoll')}
+  if(t>=wormEnd+.18)restCat(s,3);
  }else if(m==='trackHome'){
   if(go({x:245,y:179},89))restCat(s,3);
  }else if(m==='sitDown'){
@@ -1362,7 +1373,8 @@ function witness(s,id){
  const d=s.diary;
  if(!id||d.album.some(e=>e.id===id))return;
  const end=id==='flehmen'&&s.house.flehmen?flehmenPose(s):pose(s);
- const frames=(id==='flehmen'?d.reel:d.reel.filter(f=>f[0]===end[0])).slice(1-(id==='flehmen'?flehmenMax:frameMax));
+ const maxFrames=id==='wormRoll'?wormFrames:id==='flehmen'?flehmenMax:frameMax;
+ const frames=(id==='flehmen'?d.reel:d.reel.filter(f=>f[0]===end[0])).slice(1-maxFrames);
  if(id==='thriller')frames.length=0;
  frames.push(end);
  d.album.push({id,day:s.day,name:s.name,coatId:s.coatId??defaultCoat,frames});
@@ -1396,7 +1408,7 @@ function watchDiary(s,dt,obscured=false){
  d.sample=(d.sample||0)-dt;
  if(d.sample<=0){
   d.sample=Math.max(0,d.sample+.1);d.reel.push(pose(s));
-  const limit=s.life.phase==='relief'&&s.house.afterSniff?flehmenMax:frameMax;
+  const limit=s.life.phase==='wormRoll'?wormFrames:s.life.phase==='relief'&&s.house.afterSniff?flehmenMax:frameMax;
   if(d.reel.length>limit)d.reel.splice(0,d.reel.length-limit);
  }
  const l=s.life;
@@ -1425,7 +1437,7 @@ function validDiary(s){
  const scoops=v=>Number.isInteger(v)&&num(v,maxScoops);
  if(h.extraFood!==undefined&&(!scoops(h.extraFood)||h.extraFood&&s.meal==='empty'))return false;
  const spots=(v,max=18)=>Array.isArray(v)&&v.length<=max*2&&v.length%2===0&&v.every(n=>num(n,360));
- const frames=arr=>Array.isArray(arr)&&arr.length<=flehmenMax&&arr.every(f=>{
+ const frames=arr=>Array.isArray(arr)&&arr.length<=Math.max(flehmenMax,wormFrames)&&arr.every(f=>{
   if(!Array.isArray(f))return false;
   if(f[0]==='flehmen'){
    const [,kind,t,base,bits,raked]=f;
@@ -4988,42 +5000,86 @@ function toesUp(x,y,k=1){
  for(const d of [-4,0,4])r(d-1,-4-(d===0?1:0),3,3,catStyle.toePad);
  g.restore();
 }
+function wormPose(s){
+ const {time:t,right}=s.life,{x,y}=s.cat;
+ const up=smooth(t,0,.85)*(1-smooth(t,wormEnd-.85,wormEnd));
+ // Rest on one flank before unwinding. The pelvis and tail turn last.
+ const turn=at=>up*(smooth(at,.14,1.1)-2*smooth(at,1.37,2.48)+
+  2*smooth(at,3.02,4.28)-2*smooth(at,4.97,6.03));
+ const chest=turn(t),hip=turn(t-.38),tail=turn(t-.69);
+ const bend=.5*(chest+hip),curl=Math.abs(bend);
+ const stretch=up*(1-curl),breath=Math.sin(t*2.6);
+ const length=32+5*stretch-7*curl;
+ // A curved spine keeps the head, feet and coat on the same moving body.
+ const spine=q=>bend*(22*q*q-8)+(hip-chest)*q*6;
+ shadow(x,y-5,32-5*curl,7);
+ g.save();g.translate(x,y-20+breath+3*bend);
+ g.scale(right?-.69:.69,.69);g.rotate(.16*(hip-chest)-.11*bend);
+ const tx=length+12,ty=spine(.84)-16*tail;
+ limb(length*.6,spine(.6),tx,ty,6);
+ limb(tx,ty,tx+6,ty-17*tail+4*Math.sin(3*t),6,catStyle.stripe);
+ // Extend both hind paws when stretched, then fold them together to one side.
+ for(const side of [-1,1]){
+  const knee=spine(.64)+13*hip+side*(10-5*curl);
+  const ankle=spine(.72)+21*hip+side*(16-9*curl);
+  const foot=length+9*stretch-12*curl+side*4*hip;
+  limb(length*.46,spine(.46),length*.85,knee,8);
+  limb(length*.85,knee,foot,ankle,7);toesUp(foot,ankle,.91);
+ }
+ function contour(span,h,shift,fill,edge){
+  const points=[];
+  for(let i=0;i<48;i++){
+   const a=i*Math.PI/24,q=span*Math.cos(a);
+   points.push(length*q,spine(q)+shift+h*Math.sin(a));
+  }
+  shape(points,fill,edge,2.5);
+ }
+ contour(1,17+breath+curl,0,catStyle.fur,ink);
+ for(const q of [.06,.29,.52]){
+  const y=spine(q)-chest*13*Math.sqrt(1-q*q);
+  limb(length*q,y,length*q-2,spine(q),2,catStyle.stripe);
+ }
+ contour(.79,14-5*curl,6*bend,catStyle.bib,null);
+ const belly=spine(.22)+6*bend;
+ r(6,belly-2,3,3,catStyle.belly);r(8,belly,2,2,catStyle.navel);
+ g.save();g.translate(-length+2+5*curl,spine(-.96)+4*chest);
+ g.scale(.77,.77);face(0,0,true,-Math.PI/2+.93*chest);g.restore();
+ for(const side of [-1,1]){
+  const ax=-length*.48,ay=spine(-.48)+side*7;
+  const px=ax+7+side*4-25*stretch,py=ay+chest*18+side*(9-6*curl+8*stretch);
+  limb(ax,ay,px,py,6);toesUp(px,py,.85);
+ }
+ g.restore();
+}
 function lapPose(s){
- const {p,life:l}=s,t=l.time,m=l.phase,floor=m==='wormRoll';
- const {x,y}=floor?s.cat:p;
- if(floor)shadow(x,y-5,32,7);
- else seatedOwner(x,y,s.devoted??(!!s.diary&&progress(s.diary).level===titles.length));
+ const {p,life:l}=s,t=l.time,m=l.phase,x=p.x,y=p.y;
+ seatedOwner(x,y,s.devoted??(!!s.diary&&progress(s.diary).level===titles.length));
  if(m==='sitDown'||m==='lapHop'){
   const jump=m==='lapHop'?clamp((t-.18)/.55,0,1):0;
   shadow(s.cat.x,s.cat.y,23,4);
   cat(s.cat.x,s.cat.y-24*jump-33*Math.sin(jump*Math.PI),jump?10:m==='lapHop'?19:8+Math.floor(t*9)%4,roomCatScale,l.right);
   return;
  }
- // The shoulders lead each roll. The hips follow a little later, then the tail.
- const curlUp=floor?smooth(t,.05,.74)*(1-smooth(t,3.67,4.38)):0;
- const beat=(t-.6)*4.92+.38*Math.sin(t*4);
- const roll=curlUp*Math.sin(beat),hip=curlUp*Math.sin(beat-.92);
- const belly=m==='bellyUp'||floor,u=floor?curlUp:belly?smooth(t,.42,1.66):0;
+ const belly=m==='bellyUp',u=belly?smooth(t,.42,1.66):0;
  const settle=belly?1:smooth(t,.07,1.03);
  const turn=Math.sin(Math.PI*u),breath=Math.sin(t*2.62);
- g.save();g.translate(x+2,y-20-6*turn+Math.round(breath)+7*roll);g.scale(floor&&l.right?-.69:.69,.69);
- if(floor)g.rotate(.21*hip-.23*roll);
+ g.save();g.translate(x+2,y-20-6*turn+Math.round(breath));g.scale(.69,.69);
  g.rotate((1-settle)*.23-.13*turn);
  // Tail unwinds as the pelvis rolls and all four pads turn towards the viewer.
- const tailX=35+11*u,tailY=7+10*u+15*curlUp*Math.sin(beat-1.63)+Math.round(2*Math.sin(t*2));
+ const tailX=35+11*u,tailY=7+10*u+Math.round(2*Math.sin(t*2));
  limb(24,0,tailX,-3,6);limb(tailX,-3,tailX+3,tailY,6,catStyle.stripe);
  if(u>.02){
   for(const sign of [-1,1]){
-   const knee=sign*(8+11*u)+7*hip,ankle=sign*(10+15*u)+12*hip;
-   limb(13,sign*6,25,knee,8);limb(25,knee,34+sign*6*hip,ankle,7);
-   toesUp(36+sign*6*hip,ankle,.98);
+   const knee=sign*(8+11*u),ankle=sign*(10+15*u);
+   limb(13,sign*6,25,knee,8);limb(25,knee,34,ankle,7);
+   toesUp(36,ankle,.98);
   }
  }
  oval(4,1,33,18+Math.round(breath),catStyle.fur);
  markCat('lap');
  const w=15+Math.round(11*u),h=7+Math.round(10*u+breath);
- oval(5,7-7*u+6*roll,w,h-Math.round(4*Math.abs(roll)),catStyle.bib,catStyle.bib);
- if(u>.6){r(13,6*roll-2,3,3,catStyle.belly);r(15,6*roll-1,2,2,catStyle.navel)}
+ oval(5,7-7*u,w,h,catStyle.bib,catStyle.bib);
+ if(u>.6){r(13,-2,3,3,catStyle.belly);r(15,-1,2,2,catStyle.navel)}
  if(u<1){
   const curl=smooth(u,0,1),tip=tailX+3;
   const bend=18+(tip-18)*curl,by=17+(tailY-17)*curl+3*turn;
@@ -5031,15 +5087,15 @@ function lapPose(s){
  }
  // Roll the ears out towards the left knee, with the chin on the chest side.
  const hx=-26-7*u+Math.sin(settle*Math.PI)*8;
- g.save();g.translate(hx+4*Math.abs(roll),2-9*(1-settle)-3*turn+9*roll);g.rotate(.39*roll);g.scale(.77,.77);
+ g.save();g.translate(hx,2-9*(1-settle)-3*turn);g.scale(.77,.77);
  face(0,0,settle>.69,-.19-(Math.PI/2-.19)*u-.52*Math.sin(settle*Math.PI));g.restore();
  for(const sign of [-1,1]){
-  const a=-6+sign*2-6*Math.abs(roll),b=5+sign*(6+10*u)-5*u+12*roll;
+  const a=-6+sign*2,b=5+sign*(6+10*u)-5*u;
   limb(-16,sign*8,a,b,6);
   if(u<.5)paw(a,b);else toesUp(a,b,.84);
  }
  g.restore();
- if(!floor&&t>(belly?1.8:1.2)&&t%3>.6)printLabel('Z z',x+40,y-51-Math.floor(t%3*3),13,ink);
+ if(t>(belly?1.8:1.2)&&t%3>.6)printLabel('Z z',x+40,y-51-Math.floor(t%3*3),13,ink);
 }
 function sideways(c,l,invited){
  if(!invited&&l.time<.32)return underCouch(0,l.time);
@@ -5183,7 +5239,7 @@ function drawDigging(s){
 function momentArt(s){
  const {life:l,cat:c,p}=s,t=l.time,m=l.phase;
  const x=c.x,y=c.y;
- if(m==='wormRoll')return lapPose(s);
+ if(m==='wormRoll')return wormPose(s);
  if(m==='underSofa')return underCouch(t);
  if(m==='watchFeet'||m==='scratch'){
   if(m==='scratch')scratchPose(t);
@@ -5966,7 +6022,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.30.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.30.1　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -7477,6 +7533,19 @@ function viewEntry(i){
    }
   }
  }
+ if(e.id==='wormRoll'&&e.frames.at(-1)[9]<wormEnd*100){
+  // v0.30.0 captured a stationary roll. Animate a copy at the original spot.
+  const start=e.frames.find(f=>f[0]==='room'&&f[8]==='wormRoll');
+  if(start){
+   const frames=Array.from({length:Math.round(wormEnd*10)+1},(_,i)=>{
+    const frame=start.slice();
+    frame[1]=start[1]-start[9]+i*10;frame[9]=i*10;
+    frame[2]=clamp(start[2]+(start[10]?1:-1)*wormTravel(i/10),43,317);
+    return frame;
+   });
+   e={...e,frames};
+  }
+ }
  if(e.thrill)e={...e,frames:Array(Math.ceil((thrillDuration-thrillStart(e.thrill.kind))*10)).fill(e.frames[0])};
  display('view',heading(endings[e.id])+'<p>'+e.day+'日目の'+esc(e.name)+'　／　初めての目撃</p>'+
   '<canvas id="film" width="360" height="360" aria-label="記録したしぐさの再生"></canvas>'+
@@ -7782,7 +7851,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.30.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.30.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -8442,8 +8511,8 @@ function registerChecks(){
   },'',entry);
  }
  group='膝の上・足元';
- add('worm-roll','いもむしごろごろ','おなかを上にして、ただただ、ごろごろ。',v=>{
-  v.cat={x:180,y:234};v.p={x:278,y:282};roomPhase(v.life,'wormRoll');
+ add('worm-roll','いもむしごろごろ','おなかを上にして、くねくね。いつの間にか少し移動しています。',v=>{
+  v.cat={x:209,y:232};v.p={x:278,y:282};roomPhase(v.life,'wormRoll');
  },'','wormRoll');
  add('lap','膝の上で眠る','立ち上がるときの選択は「はい」から。',v=>{v.cat={x:v.p.x+83,y:v.p.y-5};roomPhase(v.life,'sitDown')},'lapTest','lap');
  add('top-lap','最高位の下僕と膝乗り','立ち上がるときの選択は「いいえ」から。',null,'topLap','lap');
@@ -8596,7 +8665,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.30.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.30.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -8608,12 +8677,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.30.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.30.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.30.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.30.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -9098,5 +9167,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.30.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.30.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
