@@ -1,8 +1,8 @@
 'use strict';
-const version='0.26.1', prefix='sikumilab-cat-days-', current=prefix+version;
+const version='0.27.0', prefix='sikumilab-cat-days-', current=prefix+version;
 const base=self.registration.scope;
 const entry=new URL('index.html?v='+version,base).href;
-const assets=['icon.svg','manifest.webmanifest','music/room.mp3','music/pet.mp3','music/toy.mp3','music/search.mp3','music/dojo.mp3','music/ready.mp3','music/fight.mp3','music/lose.mp3','music/win.mp3'].map(p=>new URL(p+'?v='+version,base).href);
+const assets=['icon.svg','manifest.webmanifest','music/room.mp3','music/pet.mp3','music/toy.mp3','music/search.mp3','music/dojo.mp3','music/ready.mp3','music/fight.mp3','music/lose.mp3','music/win.mp3','music/thriller.mp3'].map(p=>new URL(p+'?v='+version,base).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(current);
  await cache.addAll([entry,...assets].map(url=>new Request(url,{cache:'reload'})));

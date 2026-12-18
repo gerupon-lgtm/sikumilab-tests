@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.26.1"><link rel="manifest" href="./manifest.webmanifest?v=0.26.1">
+<link rel="icon" href="./icon.svg?v=0.27.0"><link rel="manifest" href="./manifest.webmanifest?v=0.27.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.26.1</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.27.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -993,6 +993,7 @@ const jobKind=id=>id.replace(/^\d+/,'');
 const jobDay=id=>parseInt(id,10);
 const faceValue=(d,i)=>d.grades?.[d.jobs[i]]?.value??(i<d.legacy&&jobKind(d.jobs[i])==='food'?2:chores[jobKind(d.jobs[i])][1]);
 const endings={
+ thriller:'猫スリラー',
  napStill:'寝息のおすそわけ',napEar:'耳だけぴくっ',napTail:'しっぽだけご立腹',napPush:'肉球でお断り',napSwat:'寝起きの一発',
  idleClaws:'気まぐれにバリバリ',idleNap:'ぴったりの寝床',
  flehmen:'フレーメン反応',bowlClaws:'トイレのあとにバリバリ',bowlNap:'そのまま、おやすみ',
@@ -1041,7 +1042,7 @@ function upgradeDiary(s){
   const d=s.diary;
   if(d.stamp)d.stamp.index=stampIndex(d);
   for(let i=5;i<=d.album.length&&i<albumSize;i+=5)d.jobs.push(s.day+albumJob(i));
-  if(d.album.length===albumSize)d.jobs.push(s.day+'collection');
+  if(d.album.length>=albumSize-1)d.jobs.push(s.day+'collection');
  }
  s.house={...furnishings(),...s.house};
 }
@@ -1359,17 +1360,19 @@ function witness(s,id){
  if(!id||d.album.some(e=>e.id===id))return;
  const end=id==='flehmen'&&s.house.flehmen?flehmenPose(s):pose(s);
  const frames=(id==='flehmen'?d.reel:d.reel.filter(f=>f[0]===end[0])).slice(1-(id==='flehmen'?flehmenMax:frameMax));
+ if(id==='thriller')frames.length=0;
  frames.push(end);
  d.album.push({id,day:s.day,name:s.name,coatId:s.coatId??defaultCoat,frames});
+ if(id==='thriller'&&s.thrill)d.album.at(-1).thrill={...s.thrill,t:0};
  // Album entries are unique and ordered. Keep the first unannounced
  // entry as the cursor, so a second discovery cannot overwrite it.
  const count=d.album.length;
- if(count===albumSize)complete(s,'collection');
+ if(count===albumSize&&!d.jobs.some(x=>jobKind(x)==='collection'))complete(s,'collection');
  else if(count%5===0)complete(s,albumJob(count));
  d.discovery??={id,t:0};
 }
 function canAnnounce(s){
- return !s.flow&&!s.match&&!s.house?.flehmen&&!(s.scene==='room'&&s.diary.stamp)&&!(s.scene==='kitchen'&&(s.kitchen.mode!=='room'||s.kitchen.run));
+ return !s.thrill&&!s.flow&&!s.match&&!s.house?.flehmen&&!(s.scene==='room'&&s.diary.stamp)&&!(s.scene==='kitchen'&&(s.kitchen.mode!=='room'||s.kitchen.run));
 }
 function watchDiary(s,dt,obscured=false){
  const d=s.diary;
@@ -1487,7 +1490,7 @@ function validDiary(s){
  if(d.reconsider!==undefined&&!num(d.reconsider))return false;
  if(d.sample!==undefined&&!num(d.sample,.11))return false;
  if(!frames(d.reel)||!Array.isArray(d.album)||d.album.length>albumSize||
-  !d.album.every(e=>e&&validCoat(e.coatId)&&typeof e.id==='string'&&Object.hasOwn(endings,e.id)&&Number.isInteger(e.day)&&e.day>=1&&e.day<=s.day&&
+  !d.album.every(e=>e&&(e.thrill===undefined||e.id==='thriller'&&validThrill(e.thrill)&&e.frames?.[0]?.[0]===(e.thrill.kind==='race'?'kitchen':'room'))&&validCoat(e.coatId)&&typeof e.id==='string'&&Object.hasOwn(endings,e.id)&&Number.isInteger(e.day)&&e.day>=1&&e.day<=s.day&&
    typeof e.name==='string'&&e.name.trim()&&e.name.length<=16&&frames(e.frames)&&e.frames.length)||
   new Set(d.album.map(e=>e.id)).size!==d.album.length)return false;
  return d.discovery===null||!!(d.discovery&&num(d.discovery.t,discoverySeconds)&&d.album.some(e=>e.id===d.discovery.id));
@@ -2510,7 +2513,46 @@ function resume(s,now){
  s.saved=Math.max(now,s.saved);
  if(s.scene==='room'&&['empty','done'].includes(s.meal))settle(s);
 }
+// Each cause gets one draw per game day, shared across saves and re-entries.
+const thrillDuration=7.4;
+function tryThrill(s,kind,roll=Math.random){
+ const h=s.house,a=s.toy,n=s.kitchen?.run;
+ if(s.flow||s.thrill||h.flehmen||h.thrillSeen||s.diary.stamp)return false;
+ if(kind==='nap'&&(s.scene!=='room'||s.life.phase!=='bowlSleep'||s.life.time<3.7||s.chore))return false;
+ if(kind==='toy'&&(s.scene!=='toy'||!a.misses||a.pin||!['watch','wiggle','miss'].includes(a.phase)))return false;
+ if(kind==='race'&&(s.scene!=='kitchen'||!n||n.lap!==n.laps||n.jump!=='dodge'||n.t<6.4))return false;
+ const bit={nap:1,toy:2,race:4}[kind];
+ if(!bit||h.thrillTried&bit)return false;
+ h.thrillTried=(h.thrillTried||0)|bit;
+ if(roll()>=.05)return false;
+ h.thrillSeen=true;s.target=null;
+ s.thrill={kind,t:0};
+ if(kind==='toy')Object.assign(s.thrill,{x:a.origin.x,y:a.origin.y,tx:a.x,ty:a.y,right:a.phase==='miss'?a.right:aimRight(a)});
+ return true;
+}
+function fastFeather(s,p,ms,roll=Math.random,last=p){
+ const a=s.toy;
+ if(!a.misses||ms>100||dist(a,p)<Math.max(24,.78*ms))return false;
+ const right=a.phase==='miss'?a.right:aimRight(a);
+ return sweepHit(last,a,{x:a.origin.x+(right?28:-28),y:a.origin.y-43},20)&&tryThrill(s,'toy',roll);
+}
+function validThrill(a){
+ return a&&Number.isFinite(a.t)&&a.t>=0&&a.t<thrillDuration&&
+  (a.kind==='nap'||a.kind==='race'||a.kind==='toy'&&typeof a.right==='boolean'&&
+   [a.x,a.y,a.tx,a.ty].every(v=>Number.isFinite(v)&&v>=0&&v<=360));
+}
+function tickThrill(s,dt){
+ const a=s.thrill;
+ a.t+=dt;
+ if(a.t>=1.78&&a.t-dt<1.78)witness(s,'thriller');
+ if(a.t<thrillDuration)return;
+ delete s.thrill;
+ if(a.kind==='race'){delete s.kitchen.run;return}
+ if(a.kind==='toy'){s.scene='room';s.toy=toy();s.afterToy=2.5}
+ else {s.cat={x:325,y:283};s.life.right=false;s.life.bowlReadyAt=s.catTime+60;restCat(s,4)}
+}
 function tick(s,dt,obscured=false){
+ if(s.thrill)return tickThrill(s,dt);
  if(s.diary?.flehmenWait)s.diary.flehmenWait=Math.max(0,s.diary.flehmenWait-dt);
  if(tickFlehmen(s,dt))return;
  const prior=s.flow,previous=s.outcome,groom=groomTime(s);
@@ -2572,6 +2614,8 @@ function validPlay(a,num,point){
 }
 function valid(s){
  if(!validCoat(s?.coatId))return false;
+ if(s.thrill!==undefined&&(!validThrill(s.thrill)||s.scene!==({nap:'room',toy:'toy',race:'kitchen'})[s.thrill.kind]||
+   s.thrill.kind==='race'&&!s.kitchen?.run))return false;
  const choice=(v,...opts)=>opts.includes(v),num=(v,max=1e12)=>Number.isFinite(v)&&v>=0&&v<=max;
  const point=p=>p&&num(p.x,360)&&num(p.y,360);
  const a=s?.toy,c=s?.touch,l=s?.life,f=s?.contact;
@@ -2833,6 +2877,7 @@ function catchDish(s,what){
   n.plate='saved';s.kitchen.dishes.push(n.plate);note(s,kitchenLines.saved);complete(s,'plate');
  }else if(['dodge','leap'].includes(what)&&n.t>=4.3&&n.t<6.4&&!n.jump)n.jump=what;
 }
+const thrillRaces=new WeakSet();
 function tickRace(s,dt){
  const k=s.kitchen,n=k.run,t=n.t+=dt;
  // A clean run stays clean. Each extra pass can knock one more utensil
@@ -2840,6 +2885,7 @@ function tickRace(s,dt){
  for(const item of utensils){
   if(n.lap===item.lap&&t>=item.at&&t-dt<item.at&&debris(k))k.fallen|=item.bit;
  }
+ if(thrillRaces.has(n)&&t>=4.3&&!n.jump)catchDish(s,'dodge');
  if(t>=1.8&&n.plate==='shelf')n.plate='fall';
  if(t>=3.55&&n.plate==='fall'){n.plate='broken';k.dishes.push(n.plate);note(s,kitchenLines.broken)}
  if(t>=3.6&&n.vase==='shelf'){n.vase=k.vase='tipped';note(s,kitchenLines.tipped)}
@@ -2849,6 +2895,7 @@ function tickRace(s,dt){
  if(t>=6.4&&t-dt<6.4){
   n.jump||='leap';note(s,kitchenLines[n.jump]);
  }
+ if(t>=6.4&&t-dt<6.4&&debris(k)&&tryThrill(s,'race',thrillRaces.has(n)?()=>0:Math.random))return;
  if(t<8.4)return;
  if(n.lap<n.laps){
   n.lap++;n.t=0;n.jump='';n.plate=k.dishes.length<2?'shelf':'empty';note(s,kitchenLines.encore);
@@ -3333,7 +3380,8 @@ function drawRoom(s){
  const catInFront=p.y<c.y||l.phase==='scratch'&&p.y<183||flehmenTime(s,'groom')>=0;
  if(catInFront)human(s);
  if(l.phase!=='rest'){
-  drawLivingCat(s);
+  if(s.thrill&&s.thrill.t>=1.78)thrillerPose(s.thrill.t,c.x-17,c.y+7,roomCatScale,true);
+  else drawLivingCat(s);
   if(!catInFront)human(s);
   if(touchNotes[l.phase])roomHand(s);
   if(l.phase==='offer')drawFloorWand(s);
@@ -3797,7 +3845,160 @@ function drawLens(s){
  g.restore();
 }
 function draw(s){return withCatStyle(s.coatId,()=>drawScene(s))}
+function drawThriller(a,s){
+ const t=a.t;
+ if(a.kind==='nap'){drawRoom({...s,thrill:a});return}
+ if(a.kind==='race'){
+  const k=s.kitchen;
+  stove(k);drawDebris(k);drawRace({...k,run:{t:6.4,jump:'dodge'}},a);
+  return;
+ }
+ g.drawImage(home,0,0,360,360);
+ const away=smooth(t,.14,.62);
+ const wand={...toy(),phase:'miss',x:a.tx+(180-a.tx)*away,y:a.ty+(226-a.ty)*away};
+ const b=shaft(wand);
+ wandBase(wand,t,b);plume(b);
+ thrillerPose(t,a.x+(a.right?-35:35),a.y,.96,a.right);
+
+}
+// The neck and hips move on separate beats. Mirror the entire skeleton,
+// including the atlas face, around the hips for the opposite exit.
+function thrillerPose(seconds,baseX,baseY,size,right){
+ const style=catStyle,cat=coatSheet(style),id=Object.keys(catCoats).find(key=>catCoats[key]===style);
+ const {sin,cos,PI:pi}=Math
+ const ink='#271c32',fur=style.fur,dark=style.atlasStripe,cream=style.bib,gold='#ffe056'
+
+ const sat=x=>Math.min(1,Math.max(0,x)),ease=x=>sat(x)**2*(3-2*sat(x)),lerp=(a,b,x)=>a+(b-a)*x
+ function oval(x,y,w,h,c,b=null,l=2){
+  g.beginPath();g.ellipse(x,y,w,h,0,0,2*pi);g.fillStyle=c;g.fill()
+  if(b){g.strokeStyle=b;g.lineWidth=l;g.stroke()}
+ }
+ function stroke(pts,c,w){
+  g.beginPath();g.moveTo(...pts[0]);for(const p of pts.slice(1))g.lineTo(...p);g.strokeStyle=c;g.lineWidth=w;g.stroke()
+ }
+ function limb(pts,w,c){stroke(pts,ink,w+3);stroke(pts,c,w)}
+ function paw(x,y,angle=0){
+  g.save();g.translate(x,y);g.rotate(angle)
+  oval(0,0,7,4.6,style.socks,ink,1.7)
+  for(const i of [-3,0])stroke([[i,2],[i,3.5]],style.atlasToes,1.2)
+  g.restore()
+ }
+ function face(x,y,a,blink,shock){
+  g.save();g.translate(Math.round(x),Math.round(y));g.rotate(a)
+  g.beginPath();g.moveTo(-31,-28);g.lineTo(25,-28);g.lineTo(27,7);g.lineTo(18,15);g.lineTo(8,21);g.lineTo(-25,21);g.closePath();g.clip()
+  g.drawImage(cat,blink?5*152+20:20,54,58,50,-29,-27,58,50)
+  if(shock>.4&&!blink){
+   oval(-3,12,1.8,2.3,ink)
+  }
+  g.restore()
+ }
+ function pose(t,keys){
+  let i=0;while(i<keys.length-2&&t>keys[i+1][0])i++
+  const a=keys[i],b=keys[i+1],u=sat((t-a[0])/(b[0]-a[0]))
+  return a.slice(1).map((v,k)=>lerp(v,b[k+1],u))
+ }
+ function curve(points,width,color){
+  g.beginPath();g.moveTo(...points[0]);g.bezierCurveTo(...points[1],...points[2],...points[3])
+  g.strokeStyle=color;g.lineWidth=width;g.stroke()
+ }
+ function render(frame){
+  const clock=frame/30,t=(clock-1.08)/1.16
+  g.imageSmoothingEnabled=false;g.lineCap='round';g.lineJoin='round'
+
+  const lift=ease((t-.77)/.71),arch=ease((t-1.07)/.85),up=ease((t-2.02)/.68)
+  const awake=ease((t-.6)/.16),twitch=sin(sat((t-.69)/.21)*pi)
+  const [travel]=pose(t,[[0,0],[1.18,0],[1.62,5],[1.96,9],[2.22,17],[2.43,32],[2.68,61],[2.97,105],[3.3,160],[3.9,249],[4.6,362],[5.12,468]])
+  let phase=Math.max(0,travel-7)/56,beat=phase*2,step=ease((travel-6)/24),sway=sin(phase*2*pi)*step,hop=step*(1-cos(beat*2*pi))*3
+  let [hy,sx,sy,nx,ny]=pose(t,[
+  [-1,18,-56,18,-81,32],[.6,18,-56,18,-81,32],[.8,20,-56,19,-81,37],[.94,23,-57,21,-83,32],
+  [1.08,39,-59,32,-86,37],[1.24,53,-59,40,-86,41],[1.45,55,-57,44,-85,41],[1.74,56,-54,50,-83,43],
+  [1.98,54,-50,55,-81,44],[2.14,50,-47,64,-77,49],[2.28,47,-43,79,-73,59],[2.46,45,-37,94,-67,70],[2.7,51,-31,107,-62,85],[2.99,56,-24,113,-58,91],[3.35,54,-21,112,-56,92],[4.7,55,-22,111,-55,89]])
+  let breath=sin(clock*3.5)*(1-lift)
+  let hip=[0,-hy-hop];let sh=[sx+2*sway,-sy-hop+2.4*sway-breath]
+  const head=[nx+2*sway,-ny-up*6-hop+2*sway-1.6*breath-twitch*2]
+
+  g.save();g.translate(baseX+(right?1:-1)*travel*size*1.45,baseY+19*ease((t-2)/1.65));g.scale(right?-size:size,size)
+  oval(-22+9*up,0,67-36*up,7,'#15203369')
+  let tailLift=ease((t-.8)/.45),tw=sin(clock*3.8)
+  let tailPts=[[10,hip[1]],[49,hip[1]+5+tw*3],[32+27*up,-7-12*up],[66-34*tailLift+tw*5+10*up,-9-tailLift*6+3*tw-7*up]]
+  curve(tailPts,16+5*arch,ink);curve(tailPts,13+5*arch,fur)
+  if(dark!==fur)for(let i of [.42,.65,.89,.96]){
+   let [x,y]=[0,1].map(k=>tailPts.reduce((a,p,j)=>a+[1,3,3,1][j]*p[k]*i**j*(1-i)**(3-j),0))
+   oval(x,y,6+2*arch,4+1.4*arch,dark)
+  }
+  function hind(j){
+   let u=(phase+(j>0?.5:0))%1
+   let stance=u<.5?68*(u-.25):lerp(17,-17,ease((u-.5)*2))
+   let raised=u<.5?0:sin(pi*(u-.5)*2)
+   let x=lerp(10+j*6,6+j*10+stance*step,lift)
+   let y=-5-step*raised*18
+   let knee=[lerp(-13,-9+stance*.3*step,lift)+j*10,hip[1]+10-raised*step*5]
+   let ankle=[x+9,y-15+5*(1-lift)],col=j<0?style.shade:fur
+   limb([knee,ankle,[x,y]],12,col)
+   limb([[j*6,hip[1]],knee],24,col)
+   paw(x-2,y,-raised*step*.56)
+  }
+  function fore(j){
+   const far=j<0
+   let float=ease((t-(far?2.18:1.94))/(far?.38:.35))
+   let [px]=pose(t,[[0,far?-96:-76],[.8,far?-96:-76],[1.18,far?-101:-74],[1.76,far?-96:-72],[2.1,far?-91:-63],[2.5,far?-72:-43]])
+   const shoulder=[sh[0]+(far?-10:9),sh[1]+4]
+   const swing=sin(phase*2*pi-1.1)*step
+   const end=[lerp(px,shoulder[0]-(far?24:14)+j*swing*6,float),lerp(-5,shoulder[1]+51+3*j*swing,float)]
+   const elbow=[lerp(shoulder[0],end[0],.46)+6,lerp(shoulder[1],end[1],.53)-3]
+   const wrist=[end[0]+3,end[1]-5],c=far?style.shade:fur
+   limb([shoulder,elbow,wrist],13,c)
+   if(dark!==fur)for(const q of [.36,.59]){
+    const x=lerp(elbow[0],wrist[0],q),y=lerp(elbow[1],wrist[1],q)
+    stroke([[x-5,y-2],[x+3,y+1]],dark,3)
+   }
+   paw(end[0]-2,end[1],float*(-.5+j*.13))
+  }
+  hind(-1);fore(-1)
+  // Arched spine. Interpolate the dorsal and ventral outlines separately.
+  const H=hip[1],S=sh[1],X=sh[0],ridge=13+arch*16+up*3
+  g.save();g.beginPath()
+  g.moveTo(20,H+5)
+  g.bezierCurveTo(33,H-23-arch*4,X+20,S-ridge-13*arch,X-4,S-ridge)
+  g.bezierCurveTo(X-23,S-ridge+3,X-28,S-9,X-25,S+3)
+  g.bezierCurveTo(X-15,S+31,X+8,S+13,-13,H+15)
+  g.bezierCurveTo(-2,H+23,19,H+22,20,H+5)
+  g.fillStyle=fur;g.fill();g.strokeStyle=ink;g.lineWidth=2.5;g.stroke();g.clip()
+  curve([[X-27,S+6],[X-2,S+23],[X+6,S+15],[-7,H+18]],id==='tuxedo'?29:18,cream)
+  if(dark!==fur)for(let q of [.14,.33,.51,.71,.9]){
+   const x=X+(17-X)*q,y=lerp(S-ridge,H-17,q)-sin(pi*q)*11
+   g.fillStyle=dark;g.beginPath();g.moveTo(x-6,y-11);g.lineTo(x+7,y-10);g.lineTo(x-6-up*9,y+19);g.closePath();g.fill()
+  }
+  g.restore()
+  const col=fur
+  g.save()
+  g.translate(3,H+5);g.rotate(-.39*lift)
+  oval(0,0,19,14+lift*6,col)
+  for(let y of [-8,-1,6])stroke([[7,y],[16,y+2]],dark,3)
+  g.restore()
+  hind(1)
+  oval(2,H+5,17,14,fur)
+  for(let y of [-4,2,8])stroke([[8,H+y],[16,H+y+2]],dark,2.5)
+  fore(1)
+  // Neck dips forward from the shoulder instead of extending in line with the spine.
+  const neck=[[X+4,S-6],[X-10,S-14-arch*9],[head[0]+11,head[1]-17*arch],head]
+  g.save();g.beginPath();g.rect(X-62,S-54,60,54);g.clip();curve(neck,34,ink);g.restore();curve(neck,32,fur)
+  if(dark!==fur)for(let j of [0,1]){
+   const ax=X-7-j*8,ay=S-14-arch*6+j*2
+   stroke([[ax-4,ay-2],[ax-2,ay+5]],dark,3)
+  }
+  const [hx,hy2]=head
+  g.save();g.translate(hx+6,hy2+8);g.rotate(-.32*arch)
+  limb([[-17,1],[0,5],[12,1]],4,'#cc2035');oval(-3,7,4,4,gold,ink,1.5)
+  g.restore()
+  face(hx,hy2,-.038-.145*arch+.052*sway,clock<.61||clock>.82&&clock<1.04,awake)
+  g.restore()
+ }
+
+ g.save();render(seconds*30);g.restore();
+}
 function drawScene(s){
+ if(s.thrill)return drawThriller(s.thrill,s);
  g.imageSmoothingEnabled=false;
  if(s.scene==='room'){
   drawRoom(s);
@@ -5368,8 +5569,17 @@ function drawDebris(k){
   utensil(q,x,y,q.angle*u+4*Math.PI*u);
  }
 }
-function drawRace(k){
+function looseLid(t,elapsed){
+ const u=clamp((elapsed-.76),0,1),bounce=Math.max(0,elapsed-1.76);
+ g.save();
+ g.translate(158-96*u-16*smooth(bounce,0,.65),109+181*u*u-11*Math.abs(Math.sin(14*bounce))*Math.exp(-4*bounce));
+ g.rotate((t>3.76?.27*Math.sin((t-3.76+elapsed)*16)*(1-smooth(t,6.4,6.9)):0)*(1-u)+Math.PI*2*u);
+ oval(0,0,17,6,ink);oval(0,-2,15,5,'#a6c7cd');oval(-2,-4,10,2,cream);oval(0,-8,5,4,ink);
+ g.restore();
+}
+function drawRace(k,thrill){
  const n=k.run,t=n.t;
+ if(thrill||n.lap===n.laps)looseLid(t,thrill?.t||0);
  if(n.plate==='fall'){
   const p=fallingDish(n);g.save();g.translate(p.x,p.y);g.rotate(t*5);oval(0,0,24,9,cream);g.restore();
  }
@@ -5390,6 +5600,7 @@ function drawRace(k){
  const u=clamp((t-5.7)/.7,0,1),dodged=n.jump==='dodge';
  const x=171+(dodged?117*smooth(t,5.35,6.2):0);
  shadow(x,306,77,10);block(x-68,267,60,38,'#3f486c');block(x-21,254,81,51,shirt.blue);r(x+6,256,8,46,cream);block(x+47,254,42,44,'#753f34');block(x+44,247,40,40,'#ffbc84');r(x+50,255,4,10,ink);
+ if(thrill){thrillerPose(thrill.t,192,292,.78,false);return}
  raceCat(161+10*u,101+(dodged?191:153)*u-56*Math.sin(Math.PI*u),u>0&&u<1?10:0,.78);
 }
 function flourPrint(p,i,z=.5){
@@ -5463,6 +5674,7 @@ function stopShortSounds(){
  shortSounds.clear();
 }
 function stopBuzz(){
+ stopThriller();
  currentStamp=null;handSource=null;pauseHand(s.match);
  stopShortSounds();
  stopScore();stopCrunch();
@@ -5470,6 +5682,7 @@ function stopBuzz(){
  if(settings.vibe&&(s.scene==='pet'||s.scene==='toy'||s.scene==='match'))navigator.vibrate?.(0);
 }
 function display(k,html){
+ stopThriller();
  clearMedia(k);
  viewing=null;
  music.stop();
@@ -5480,6 +5693,7 @@ function display(k,html){
  popup.scrollTop=0;last=0;
 }
 function close(){
+ stopThriller();
  journalView=null;
  clearMedia();
  viewing=null;menu='';popup.close();last=0;lastPanel='';until=0;
@@ -5577,7 +5791,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.26.1　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.27.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -5604,7 +5818,7 @@ function help(){
   '<h3>台所へ</h3><p>ベッドと机の間の小さなコンロをタップ。ホットケーキを焼いたら、猫の前足に注目。拭くときは汚れの上で指を動かします。途中で部屋に戻っても続きから遊べます。</p>'+
   '<h3>猫が押すスタンプ</h3><p>左下の肉球でカードを確認。20個で次のカードへ。あふれた印も残ります。違うお世話を２つすると「なでる」から猫吸いを試せます。手帳の「あるある図鑑」で初めて見た動きを再生できます。</p>'+
   '<h3>日記を見返す</h3><p>手帳を開いて、日付や種類の見出しを押すと本文が読めます。「日別」で同じ種類の記録を見比べたり、「種類別」で昨日だけに絞ったりできます。</p>'+
-  '<h3>今の一枚を残す</h3><p>「撮影」で場面を止め、文字を添えて保存。録画できる端末では、開始後に「■ 停止」を押すと動画を見返せます。図鑑の動画には音が入りません。</p>'+
+  '<h3>今の一枚を残す</h3><p>「撮影」で場面を止め、文字を添えて保存。録画できる端末では、開始後に「■ 停止」を押すと動画を見返せます。図鑑の「猫スリラー」は専用曲付きです。図鑑から書き出した動画は無音です。</p>'+
   '<h3>そのあとの様子も見てみる</h3><p>自分が動いたとき、猫はどうした？　ゆっくり眺めて、気になることがあれば別の接し方も試せます。</p>'+
   (s.day===1?'<h3>もうひとつの朝へ</h3><p>食べ終わったら「翌日へ」。食事を見送るときは部屋の「設定」から。今朝と比べて気づいたことを、あとで手帳と見比べてみよう。</p>':
   '<h3>明日も一緒に</h3><p>「振り返る」で昨日との違いを思い出してみよう。食事が済んだら、そのまま次の朝にも進めます。</p>')+
@@ -5692,6 +5906,7 @@ function startTrial(state,showCard=false,check=null){
   state.coatId=menu==='checkInfo'?previewId():normal?.coatId??s.coatId??defaultCoat;
  }
  if(check?.id.startsWith('flehmen-'))flehmenTrials.set(state,check.id.slice(8));
+ if(check?.id==='thriller-race')thrillRaces.add(state.kitchen.run);
  if(check?.id==='nose')flehmenTrials.set(state,'');
  cardTrial=showCard;
  if(!trial){if(!fromTitle)save();normal=s}
@@ -5739,7 +5954,7 @@ function activate(id,style=''){
  if(menu==='flehmenRates'&&id==='flehmenReset'){
   delete settings.flehmen;return flehmenSettings(true);
  }
- if(s.flow&&!popup.open&&id!=='masterAudio'&&!(id==='camera'&&recording))return;
+ if((s.flow||s.thrill)&&!popup.open&&id!=='masterAudio'&&!(id==='camera'&&recording))return;
  if(!popup.open&&id==='food'&&s.action==='food')return;
  if(id==='masterAudio'||id==='sound'||id==='sceneAudio'){
   toggleMaster();
@@ -5990,9 +6205,9 @@ function hud(){
    '気分を害したのでスタンプなし。'+(frame.rank.zeros===10?'\n特別称号「無償の愛」':grade?.appeal==='open'?'\nカードから異議あり！':'');
  }
  const reaction=s.house?.flehmen;
- const message=reaction?flehmenCaption(reaction):
+ const message=s.thrill?'……':reaction?flehmenCaption(reaction):
   s.flow?flowCaption(s.flow):performance.now()<until?banner:msg;
- const mode=s.flow?.kind||'';
+ const mode=s.flow?.kind||s.thrill?.kind||'';
  const night=mode==='dusk'||mode==='dawn';
  const light=night?(mode==='dusk'?1-smooth(s.flow.t,.1,2.4):smooth(s.flow.t,2.6,4.2)):1;
  $('panel').inert=!!mode;$('topControls').inert=!!mode;
@@ -6936,6 +7151,7 @@ function viewEntry(i){
    }
   }
  }
+ if(e.thrill)e={...e,frames:Array(Math.round(thrillDuration*10)).fill(e.frames[0])};
  display('view',heading(endings[e.id])+'<p>'+e.day+'日目の'+esc(e.name)+'　／　初めての目撃</p>'+
   '<canvas id="film" width="360" height="360" aria-label="記録したしぐさの再生"></canvas>'+
   '<progress id="elapsed" max="'+e.frames.length+'" value="0"></progress>'+
@@ -6946,12 +7162,16 @@ function viewEntry(i){
 function playEntry(now){
  const v=viewing;
  if(!v||menu!=='view'||!popup.open)return;
- if(document.hidden){v.at=0;return}
+ if(document.hidden){v.at=0;stopThriller();return}
  if(v.at)v.elapsed+=Math.min(150,now-v.at);
  v.at=now;
  const i=Math.min(v.e.frames.length-1,Math.floor(v.elapsed/100));
  if(recording?.replay&&v.elapsed>=v.e.frames.length*100)finishClip();
- if(i===v.index)return;
+ if(v.e.thrill){
+  syncThriller(v);
+  if(v.rendered&&v.elapsed>=thrillDuration*1000)return;
+  v.rendered=v.elapsed>=thrillDuration*1000;
+ }else if(i===v.index)return;
  v.index=i;
  const f=v.e.frames[i],copy=frameState(f,v.e.day);
  copy.coatId=v.e.coatId??defaultCoat;
@@ -6961,7 +7181,8 @@ function paintAlbumFrame(v,f,copy,i){
  const main=g;
  try{
   g=$('film').getContext('2d');g.imageSmoothingEnabled=false;
-  if(f[0]==='flehmen')draw(copy);
+  if(v.e.thrill)drawThriller({...v.e.thrill,t:v.elapsed/1000},copy);
+  else if(f[0]==='flehmen')draw(copy);
   else if(f[0]==='room'){
    drawRoom(copy);
    if(v.e.id==='clue'&&i===v.e.frames.length-1&&copy.house.scuffs)scuffDetail();
@@ -7234,10 +7455,31 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.26.1',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.27.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
+// The album and live scene share one non-looping cue. A late fetch
+// must never start a second copy or leak into the next screen.
+let thrillCue=null;
+function stopThriller(){
+ thrillCue?.source?.stop();thrillCue=null;
+}
+function syncThriller(owner){
+ const time=()=>owner.elapsed===undefined?owner.t:owner.elapsed/1000;
+ if(!settings.sound||settings.bgm===false||document.hidden||!audio?.decodeAudioData||time()>=thrillDuration)return stopThriller();
+ if(thrillCue?.owner===owner)return;
+ stopThriller();music.stop();
+ const cue=thrillCue={owner};
+ music.voice('thriller').then(buffer=>{
+  if(thrillCue!==cue||time()>=buffer.duration)return;
+  const src=cue.source=audio.createBufferSource(),gain=audio.createGain();
+  gain.gain.value=.66;src.buffer=buffer;src.connect(gain);gain.connect(gameOutput());
+  src.start(0,time());
+ }).catch(()=>{});
+}
 function syncMusic(){
+ if(s.thrill&&!popup.open)return syncThriller(s.thrill);
+ stopThriller();
  if(!settings.sound||settings.bgm===false||document.hidden||popup.open||!audio){
   music.stop();return;
  }
@@ -7760,6 +8002,17 @@ function registerChecks(){
  function add(id,name,hint,setup,base='',entry=''){
   checks.push({id,name,hint,group,entry,base,setup});
  }
+ group='猫スリラー';
+ add('thriller-nap','猫スリラー・昼寝','眠っていた猫に触れた瞬間から。',v=>{
+  napCheck(v);v.life.time=4;tryThrill(v,'nap',()=>0);
+ },'','thriller');
+ add('thriller-toy','猫スリラー・じゃらし','着地した猫に羽が当たった瞬間から。',v=>{
+  checkToy(v,'miss');prepareUntil(v,()=>v.toy.phase==='miss');
+  moveGrip(v,245,274);tryThrill(v,'toy',()=>0);
+ },'awake','thriller');
+ add('thriller-race','猫スリラー・運動会','棚の上を駆け抜けて、着地した後に……。',v=>{
+  kitchenCheck(v,'night');prepareUntil(v,()=>v.kitchen.run.t>=3.25);
+ },'','thriller');
  group='毛づくろい';
  add('groom','なでた後の毛づくろい','手を引いた場所で、前足をぺろぺろ。',afterPet,'sated','wash');
  add('wash','部屋でひとりで毛づくろい','なでた後と、猫の大きさや向きを比較。',v=>roomPhase(v.life,'wash'));
@@ -7989,7 +8242,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.26.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.27.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -8001,12 +8254,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.26.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.27.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.26.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.27.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -8140,10 +8393,15 @@ function interact(pt,down){
    const h=shaft(s.toy).h,onGrip=dist(h,pt)<29;
    press.dx=onGrip?h.x-pt.x:0;press.dy=onGrip?h.y-pt.y:0;
    press.dragged=false;
+   press.trail=onGrip?[{x:s.toy.x,y:s.toy.y,at:performance.now()}]:[];
    if(!onGrip&&s.toy.phase==='wait')moveGrip(s,pt.x,pt.y,true);
    until=0;
   }else{
+   const now=performance.now(),trail=press.trail;
    press.dragged=true;moveGrip(s,pt.x+press.dx,pt.y+press.dy);
+   while(trail.length&&now-trail[0].at>100)trail.shift();
+   if(trail.some(p=>fastFeather(s,p,now-p.at,Math.random,trail.at(-1)))){releasePointer();save();return}
+   trail.push({x:s.toy.x,y:s.toy.y,at:now});
   }
  }else if(s.scene==='pet'){
   if(down)primePurr();
@@ -8176,6 +8434,7 @@ function steer(){
  move(s,s.p.x+stick.x,s.p.y+stick.y);
 }
 stage.onpointerdown=e=>{
+ if(s.thrill)return;
  if(press||popup.open||s.flow)return;e.preventDefault();
  if(s.match){stage.setPointerCapture(e.pointerId);handDown(e.pointerId);return}
  if(s.scene==='room'&&inLap(s)){askToRise(coord(e));return}
@@ -8252,7 +8511,7 @@ stage.onpointerup=e=>{
   if(end.dragged)countCatTouch();
   return;
  }
- if(s.life.phase==='bowlSleep'){tapSeries=null;activate('pet');return}
+ if(s.life.phase==='bowlSleep'){tapSeries=null;if(tryThrill(s,'nap')){pendingTap=null;save()}else activate('pet');return}
  if(end.twice){tapSeries=null;activate('pet');return}
  pendingTap={state:s,x:end.x,y:end.y,until:(e.timeStamp??last)+doubleTapMs};
 };
@@ -8284,7 +8543,7 @@ document.addEventListener('keydown',e=>{
   if(menu==='rise'&&e.repeat)e.preventDefault();
   return;
  }
- if(s.flow)return;
+ if(s.flow||s.thrill)return;
  if(s.match&&e.key===' '&&s.match.phase!=='ready'&&s.match.phase!=='end'){
   e.preventDefault();if(!e.repeat)handDown('space');return;
  }
@@ -8316,6 +8575,7 @@ $('file').onchange=async e=>{
  try{if(f.size>saveLimit)throw Error();preview(await f.text())}catch{errorPage('このファイルは読み込めません。')}
 };
 function pause(){
+ stopThriller();
  if(recording)finishClip(false);
  if(viewing)viewing.at=0;
  music.stop();
@@ -8372,7 +8632,7 @@ function loop(now){
  if(popup.open&&menu==='view')playEntry(now);
  if(!popup.open&&!document.hidden){
   steer();
-  if(!s.flow&&s.scene==='room'&&!s.chore&&!inLap(s)&&keys.size){
+  if(!s.thrill&&!s.flow&&s.scene==='room'&&!s.chore&&!inLap(s)&&keys.size){
    const dx=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),dy=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
    move(s,s.p.x+dx*8,s.p.y+dy*8)
   }
@@ -8408,7 +8668,7 @@ function loop(now){
   if(!s.flow&&s.scene==='room')roomSounds(s);
   if(inLap(s)||s.chore)keys.clear();
   if(voice&&!isPurring(s))stopPurr();
-  if(s.flow){keys.clear();press=null;until=0}
+  if(s.flow||s.thrill){keys.clear();press=null;pendingTap=null;until=0}
   stampAudio();
   if(s.scene==='room'&&s.diary.stamp&&!s.chore&&!s.flow){
    const a=s.diary.stamp;
@@ -8423,7 +8683,7 @@ function loop(now){
    }
   }
   syncScore(s.flow);syncCrunch(s);syncMusic();
-  const state=(s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'')+(s.chore||'')+(s.flow?.kind||'')+s.meal+s.scene+s.toy.phase+s.touch.phase+s.life.phase+!!s.intro+s.house.door+s.house.box+s.diary.album.length+s.diary.jobs.length+'|'+(s.diary.discovery?.id||'');
+  const state=(s.thrill?.kind||'')+(s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'')+(s.chore||'')+(s.flow?.kind||'')+s.meal+s.scene+s.toy.phase+s.touch.phase+s.life.phase+!!s.intro+s.house.door+s.house.box+s.diary.album.length+s.diary.jobs.length+'|'+(s.diary.discovery?.id||'');
   if(state!==lastEvent){
    if(s.meal==='call'&&s.scene==='room')sound(710);
    if(s.scene==='room'&&s.life.phase==='grit'&&s.life.time<.15){
@@ -8475,5 +8735,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.26.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.27.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
