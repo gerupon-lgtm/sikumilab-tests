@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.28.3"><link rel="manifest" href="./manifest.webmanifest?v=0.28.3">
+<link rel="icon" href="./icon.svg?v=0.29.0"><link rel="manifest" href="./manifest.webmanifest?v=0.29.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.28.3</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.29.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -1437,7 +1437,7 @@ function validDiary(s){
    if(base[0]==='toy')return base.length===5&&base.slice(1).every(n=>num(n,360));
    return ['room','kitchen'].includes(base[0])&&frames([base]);
   }
-  if(f[0]==='kitchen')return (f.length===11||(f.length===17||f.length===18&&Number.isInteger(f[17])&&num(f[17],7))&&[11,13,15].every(i=>bit(f[i]))&&
+  if(f[0]==='kitchen')return (f.length===11||(f.length===17||f.length===18&&Number.isInteger(f[17])&&num(f[17],15))&&[11,13,15].every(i=>bit(f[i]))&&
    Number.isInteger(f[12])&&num(f[12],3)&&Number.isInteger(f[14])&&num(f[14],f[9])&&spots(f[16]))&&kitchenPhases.includes(f[1])&&f.slice(2,10).every(Number.isSafeInteger)&&num(f[9],2)&&['','saved','tipped'].includes(f[10])&&num(f[2])&&num(f[3],fullCoat)&&num(f[4],fullCoat)&&num(f[5],63)&&num(f[6],5)&&bit(f[7])&&bit(f[8]);
   if(f[0]==='hug')return f.length===3&&num(f[1],500)&&hugs.includes(f[2]);
   if(f[0]==='sniff')return (f.length===4||f.length===6&&Object.hasOwn(napSniffs,f[4])&&bit(f[5]))&&num(f[1],600)&&bit(f[2])&&smells.includes(f[3]);
@@ -2571,6 +2571,7 @@ function tickThrill(s,dt){
  if(a.t<thrillDuration)return;
  delete s.thrill;
  if(a.kind==='race'){
+  s.kitchen.fallen=(s.kitchen.fallen||0)|loose.lid;
   delete s.kitchen.run;
   if(s.kitchen.phase==='fall')kitchenPhase(s.kitchen,'floor');
   return;
@@ -2677,6 +2678,7 @@ const flourSpots=[{x:97,y:248},{x:136,y:277},{x:171,y:291},{x:213,y:308},{x:255,
 const bathSpots=[{x:118,y:257},{x:158,y:211},{x:237,y:202},{x:143,y:154},{x:277,y:136}];
 const bathRadius=36;
 // The cloth touches the coat at its centre. The hand holds its lower right corner.
+const wipeDuration=1.55;
 const towelRest={x:234,y:292},towelGrip={x:52,y:30};
 const fullCoat=(1<<bathSpots.length)-1;
 const kitchenPhases=['idle','mix','reach','paw','fall','floor','safe','tidy'];
@@ -2707,7 +2709,7 @@ function newKitchen(){
  return {phase:'idle',mode:'room',t:0,tool:0,dirt:0,wet:0,floor:0,step:0,closed:false,washed:false};
 }
 // Loose objects stay on the floor across laps. Collection never changes the dish ledger.
-const loose={spoon:1,ladle:2,bag:4};
+const loose={spoon:1,ladle:2,bag:4,lid:8};
 const utensils=[
  {bit:loose.ladle,lap:3,at:.16,hook:18,x:94,y:326,angle:-1.13},
  {bit:loose.spoon,lap:2,at:.32,hook:45,x:45,y:295,angle:1.03}
@@ -2845,7 +2847,7 @@ function mopRoom(s,head,from){
 }
 function scrubKitchen(s,pt,from=pt){
  const k=s.kitchen,m=k.mode;
- if(m==='room'||k.run)return false;
+ if(m==='room'||k.run||k.wiping)return false;
  const mask=m==='sweep'?'floor':m==='dry'?'wet':'dirt';
  const before=k[mask],count=k.extra?.length||0,spots=m==='sweep'?flourSpots:bathSpots;
  k.hand={x:clamp(pt.x,0,360),y:clamp(pt.y,0,360)};
@@ -2855,8 +2857,17 @@ function scrubKitchen(s,pt,from=pt){
  }
  if(m==='sweep'&&count)k.extra=k.extra.filter(p=>!sweepHit(from,pt,p,20));
  if(before===k[mask]&&count===(k.extra?.length||0))return false;
+ if(m==='wipe'){
+  // Keep the paw dirty until the cloth has completed the stroke.
+  k.dirt=before;k.wiping={...pt};k.tool=0;return true;
+ }
  if(m==='rinse')k.wet|=before&~k.dirt;
  if(k[mask]||m==='sweep'&&k.extra?.length)return true;
+ finishScrub(s,m);
+ return true;
+}
+function finishScrub(s,m){
+ const k=s.kitchen;
  note(s,kitchenLines[({sweep:'floor',rinse:'wash',dry:'dry',wipe:'wipe'})[m]]);
  if(m==='dry')k.washed=true;
  if(m==='dry'||m==='wipe')k.outside=true;
@@ -2865,7 +2876,6 @@ function scrubKitchen(s,pt,from=pt){
   k.step=0;k.outside=false;
  }
  finishKitchen(s);
- return true;
 }
 function kitchenFan(s){
  const k=s.kitchen;
@@ -2942,6 +2952,12 @@ function tickKitchen(s,dt){
   return;
  }
  k.tool+=dt;
+ if(k.wiping){
+  if(k.tool>=wipeDuration){
+   delete k.wiping;k.dirt=0;finishScrub(s,'wipe');
+  }
+  return;
+ }
  if(k.fan>0){
   k.fan=Math.max(0,k.fan-dt);
   if(!k.fan&&s.diary.bath.air&&k.mode==='dry'){
@@ -2983,6 +2999,7 @@ function validKitchen(s){
   (k.hand!==undefined&&(!k.hand||!time(k.hand.x)||!time(k.hand.y)||k.hand.x>360||k.hand.y>360)))return false;
  if(s.scene==='kitchen'&&(s.action||s.target||s.flow||s.chore||!['empty','done'].includes(s.meal)))return false;
  const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=360&&p.y>=0&&p.y<=360;
+ if(k.wiping!==undefined&&(k.mode!=='wipe'||!point(k.wiping)||k.tool>=wipeDuration))return false;
  if(['outside','night','collected'].some(key=>k[key]!==undefined&&!bit(k[key]))||
   (k.lane!==undefined&&!num(k.lane,3))||(k.lastPrint!==undefined&&!point(k.lastPrint))||
   ['extra','prints'].some(key=>k[key]!==undefined&&(!Array.isArray(k[key])||k[key].length>18||!k[key].every(point))))return false;
@@ -2995,7 +3012,7 @@ function validKitchen(s){
  if(['idle','safe','tidy','mix','reach'].includes(k.phase)&&(k.floor||k.dirt||k.wet))return false;
  if(k.dishes!==undefined&&(!Array.isArray(k.dishes)||k.dishes.length>2||k.dishes.some(x=>!['saved','broken'].includes(x))))return false;
  if(k.vase!==undefined&&!['saved','tipped'].includes(k.vase))return false;
- if(k.fallen!==undefined&&!num(k.fallen,7))return false;
+ if(k.fallen!==undefined&&!num(k.fallen,15))return false;
  const n=k.run;
  return n===undefined||!!(n&&k.dishes&&k.dishes.length===Math.min(2,n.lap-1+Number(['saved','broken'].includes(n.plate)))&&
   (n.plate==='empty')===(n.lap===3)&&n.vase===(k.vase??'shelf')&&k.mode==='room'&&['reach','fall','safe'].includes(k.phase)&&time(n.t)&&n.t<8.4&&
@@ -4875,7 +4892,8 @@ function scoopView(s){
  block(104,304,152,8,'#9ee2c6');
  bubble(h.bits?'固まった砂をすくう':'砂を左右にならす',180,31);
  const {x,y}=press?.tool??scoopHeads.get(h)??scoopRest;
- g.save();g.translate(x,y);g.rotate(scoopAngle);
+ const grip=scoopHandle({x,y}),scoopLength=Math.hypot(grip.x-x,grip.y-y);
+ g.save();g.translate(x,y);g.rotate(Math.atan2(x-grip.x,grip.y-y));
  block(-6,14,13,scoopLength,shirt.blue);
  r(-3,24,3,50,'#9cd3ed');
  block(-22,-15,44,41,'#d25b49');
@@ -4887,9 +4905,9 @@ function scoopView(s){
  g.restore();
 }
 function floorTool(head,mop){
- const {x,y}=head;
- shape([x,y,x-29,y-96],null,midnight,8);
- shape([x,y,x-29,y-96],null,'#a2a7b8',4);
+ const {x,y}=head,grip=floorHandle(head);
+ shape([x,y,grip.x,grip.y],null,midnight,8);
+ shape([x,y,grip.x,grip.y],null,'#a2a7b8',4);
  if(mop){
   block(x-25,y-11,50,23,'#9ff6df');r(x-19,y-9,3,19,aqua);r(x+16,y-9,3,19,aqua);
   r(x-12,y+5,25,3,'#4ab9ae');
@@ -4897,7 +4915,7 @@ function floorTool(head,mop){
   block(x-22,y-8,44,18,'#bd354c');r(x-17,y-5,33,4,'#ff8d79');r(x-17,y+5,33,2,midnight);
  }
  block(x-9,y-15,16,13,mop?aqua:'#b93340');
- g.save();g.translate(x-29,y-96);g.rotate(-.29);
+ g.save();g.translate(grip.x,grip.y);g.rotate(Math.atan2(grip.x-x,96));
  block(-8,-12,17,30,gold);r(-5,-9,5,20,'#fff2bc');r(-6,10,13,4,'#dd7f36');
  g.restore();
 }
@@ -5474,17 +5492,26 @@ function towel(p,shower){
  if(!p)return;
  const {x,y}=p;
  if(shower){
-  limb(x+18,y-44,x+68,y-18,6,'#a8cdd9');
-  oval(x+14,y-43,19,10,'#65abc9');r(x+4,y-46,16,3,cream);
-  for(let i=-1;i<3;i++){
-   const jet=[x+12+i*7,y-30,x+i*9,y-4];
-   shape(jet,null,'#2d95b9',3);shape(jet,null,'#b8faff',1.5);
+  // Angle the shower brush outwards, keeping the water over the contact.
+  const tilt=clamp((x-180)/48,-1,1);
+  g.save();g.translate(x,y);
+  const dx=handleX(x,53)-x;
+  limb(0,-29,dx,-69+18*Math.abs(tilt),6,'#a8cdd9');
+  for(let i=-2;i<=2;i++){
+   shape([i*6,-22,i*7,-2],null,'#2d95b9',3);
+   shape([i*6,-22,i*7,-2],null,'#b8faff',1.5);
+   r(i*6-2,-25,4,9,'#fff1bd');
   }
+  oval(0,-30,19,10,'#65abc9');r(-9,-34,16,3,cream);
+  g.restore();
  }else{
   g.save();g.translate(Math.round(x),Math.round(y));
   block(-25,-12,52,29,'#4bb9ae');block(-25,-16,52,28,'#91ecdc');
   r(-19,-14,4,24,aqua);r(14,-14,4,24,aqua);r(-12,-13,22,3,'#ecfff7');
-  // A folded corner leads to the hand. The wrist sits under the finger.
+  // Rotate the wrist around the towel without flipping the contact patch.
+  const dx=towelHandle(p).x-x;
+  if(dx<0)g.scale(-1,1);
+  g.rotate(Math.atan2(towelReach(x),Math.abs(dx))-Math.atan2(towelGrip.y,towelGrip.x));
   shape([19,5,26,4,37,8,48,16,39,33,23,21,18,16,19,10,12,6,13,1,17,1,23,4],'#ffbc8e');
   shape([20,10,25,12,29,16],null,'#cf754f');
   g.translate(towelGrip.x,towelGrip.y);g.rotate(.55);
@@ -5514,7 +5541,8 @@ function bathView(s){
   shape([x+25,y-2,x+11,y,x,y-3],null,'#efffff',3);
  }
  g.save();g.translate(195+10*duck,272);g.scale(1,1-.19*duck);
- dustyCat(k,0,0,2,shy||rinse&&likes.water?5:0);g.restore();
+ const clean=k.wiping&&t>=.68;
+ dustyCat(clean?{...k,dirt:0}:k,0,0,2,shy||rinse&&likes.water||k.wiping&&t>.79&&t<1.06?5:0);g.restore();
  if(shy){
   // Folds arch over the ears, leaving the tucked muzzle and paws visible.
   g.save();g.translate(148+10*duck,181-78*(1-duck));g.globalAlpha=clamp(duck*3,0,1);
@@ -5527,12 +5555,18 @@ function bathView(s){
  for(const [i,{x,y}] of bathSpots.entries()){
   if(shy&&(i===1||i===3))continue;
   if(k.wet&1<<i)waterDrop(x,y,t);
-  else if(k.dirt&1<<i)spark(x+14,y-10,5,bronze);
+  else if(!clean&&k.dirt&1<<i)spark(x+14,y-10,5,bronze);
  }
  block(6,294,348,34,'#eaffff');r(11,318,338,7,'#80d1d7');
  for(let j=0;j<7;j++){const x=20+j*46;oval(x,285+4*Math.sin(t+j),10,9,'#bff6ee','white');r(x-4,280,5,3,'white')}
  if(rinse&&t<1.3)bubble(likes.water?'ほわ……':'みゃっ！',112,90);
- towel(k.hand||(!rinse&&!shy?towelRest:null),rinse);
+ if(k.wiping){
+  const p=bathSpots[0],reach=smooth(t,0,.16),away=smooth(t,.76,1.23);
+  const rub=Math.sin(2*Math.PI*3*t)*reach*(1-away);
+  const x=k.wiping.x+(p.x-k.wiping.x)*reach+13*rub-80*away;
+  const y=k.wiping.y+(p.y-k.wiping.y)*reach-4*rub+140*away;
+  towel({x,y},false);
+ }else towel(k.hand||(!rinse&&!shy?towelRest:null),rinse);
 }
 function fallingDish(n){
  const u=clamp((n.t-1.8)/1.75,0,1);
@@ -5548,8 +5582,10 @@ const shardSpots=[
   [91,285,.4,.72],[120,305,1.8,.66],[165,309,2.3,.73],[208,320,.44,1.1],[248,344,-.2,.86]]
 ];
 const bouquet=[[238,226,-.91],[329,270,.73],[306,315,-.65]];
+const lidRest={x:46,y:290};
 function debrisHit(k,p){
  if(!debris(k))return false;
+ if((k.fallen&loose.lid)&&dist(p,lidRest)<21)return true;
  for(let i=0;i<brokenPlates(k);i++){
   if(shardSpots[i].some(([x,y])=>dist({x,y},p)<20))return true;
  }
@@ -5603,9 +5639,19 @@ function tippedVase(age){
  oval(0,0,15,14,aqua);block(-9,-17,18,13,'#46c8bc');block(-11,-21,22,8,'#67ecd2');
  r(-9,-5,5,10,'#a7f4e6');g.restore();
 }
+const pickupTimes=new WeakMap();
 function drawDebris(k){
- if(!debris(k))return;
+ if(!debris(k)){
+  const start=pickupTimes.get(k);
+  if(start===undefined||k.mode!=='room')return;
+  const u=smooth(performance.now()-start,0,490);
+  if(u>=1){pickupTimes.delete(k);return}
+  g.save();g.translate(0,-24*u);g.globalAlpha*=1-u;
+  drawDebris({...k,collected:false});
+  g.restore();return;
+ }
  const n=k.run,count=brokenPlates(k);
+ if(k.fallen&loose.lid)looseLid(6.4,4);
  for(let i=0;i<count;i++){
   const fresh=n?.plate==='broken'&&i===count-1;
   scatterPlate(i,fresh?n.t-3.55:1);
@@ -5624,7 +5670,7 @@ function drawDebris(k){
 function looseLid(t,elapsed){
  const u=clamp((elapsed-thrillImpact+1),0,1),bounce=Math.max(0,elapsed-thrillImpact);
  g.save();
- g.translate(158-96*u-16*smooth(bounce,0,.65),109+181*u*u-11*Math.abs(Math.sin(14*bounce))*Math.exp(-4*bounce));
+ g.translate(lidRest.x+96*(1-u)+16*(1-smooth(bounce,0,.65)),109+(lidRest.y-109)*u*u-11*Math.abs(Math.sin(14*bounce))*Math.exp(-4*bounce));
  g.rotate((t>3.76?.27*Math.sin((t-3.76+elapsed)*16)*(1-smooth(t,6.4,6.9)):0)*(1-u)+Math.PI*2*u);
  oval(0,0,17,6,ink);oval(0,-2,15,5,'#a6c7cd');oval(-2,-4,10,2,cream);oval(0,-8,5,4,ink);
  g.restore();
@@ -5843,7 +5889,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.28.3　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.29.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -5861,7 +5907,7 @@ function purpose(){
 function help(){
  const here=s.match?'ねこぱんち道場。合図のあとで画面か下のボタンを長押し。猫が飛び出して「！」が見えたときに離します。手を出さずに10秒経つと、猫が飽きて立ち去ります。PCはスペースキーでも遊べます。':s.scene==='hug'?'両腕でそっと抱き上げます。下ろすタイミングは自由です。':s.scene==='sniff'?'猫の顔を見て、近づくか選びます。手を引いたら、また後で。顔を寄せると、結果にかかわらず１回使います。':s.scene==='toy'?'画面下の黄色い持ち手をドラッグ。棒の先の羽が動きます。捕まっても、そのまま横に引けます。「片づける」でいつでも部屋に戻れます。':
   s.scene==='pet'?'頭や背中を指でなぞります。手を止めたとき、なで続けたときの反応を見てみよう。いつでも部屋に戻れます。':
-  s.scene==='kitchen'?'台所では料理ができます。袋や猫に触れたり、下のボタンで動けます。床は黄色い柄を動かして拭きます。シャワーは汚れをなぞります。右下の手を動かすと、指の左上にタオルが届きます。前足や水滴を直接なぞっても拭けます。「あとで続ける」でひと休みできます。':
+  s.scene==='kitchen'?'台所では料理ができます。袋や猫に触れたり、下のボタンで動けます。床は黄色い柄を動かして拭きます。シャワーブラシで汚れをなぞります。柄やタオルを持つ手は画面の外側を向きます。落ちた物はまとめて回収し、粉と足跡は「床を拭く」で掃除します。前足や水滴を直接なぞっても拭けます。「あとで続ける」でひと休みできます。':
   s.scene==='food'?'器をタップするか、黄色いボタンでカリカリを入れます。「戻る」なら入れずに部屋へ戻ります。':
   '下中央の赤いお鍋が台所の入口です。左下のベッドで腰をおろせます。水は水色の器、トイレは右下の砂の入った箱。床に砂が残ったら、もう一度トイレをタップ。床をタップすると、青い服のあなたが歩きます。床を少し長押ししてから指をずらしても歩けます。ボウルで眠っているときは猫をタップすると寝姿のままなでたり、猫吸いを試せます。普段は猫を１回タップすると、そのままの画面で反応します。２回続けてタップするか「なでる」を選ぶと接写になります。器や机、猫じゃらしのほか、右上の扉、左の箱にも触れます。箱は２回に分けて開け、中身を出せます。上の名前を押すと呼びかけます。「おいで」「こら！」は短押し、長押し、連打ができます。';
  display('help',heading('どう遊ぶ？')+'<p>'+here+'</p>'+
@@ -6304,7 +6350,7 @@ function kitchenResume(){
  if(s.scene!=='kitchen')return btn('continue','つづきから','sun');
  const k=s.kitchen,when=[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(x=>String(x).padStart(2,'0')).join(':');
  const where=k.run?'大運動会の途中':({sweep:'床を掃除中',wipe:'前足を拭いているところ',dry:'乾かしているところ',rinse:'お風呂の途中',room:'台所にいるところ'})[k.mode];
- return '<p>'+when+'　'+where+'</p>'+btn('continue','つづきから','sun')+(!s.thrill&&busyKitchen(k)?btn('deferKitchen','あとで続ける・部屋へ'):'');
+ return '<p>'+when+'　'+where+'</p>'+btn('continue','つづきから','sun')+(!s.thrill&&!k.wiping&&busyKitchen(k)?btn('deferKitchen','あとで続ける・部屋へ'):'');
 }
 function raceHint(n){
  if(n.plate==='empty'&&n.t<4.3)return 'まだ走るの……？';
@@ -6322,9 +6368,10 @@ function kitchenHint(k){
  if(k.fan>0)return s.diary.bath.air?'ふわわわ……':'風は苦手。タオルの下へ、もぞもぞ。';
  if(k.mode==='sweep')return '柄を動かして、粉と足跡を拭こう。\nあと '+(k.floor.toString(2).replaceAll('0','').length+(k.extra?.length||0))+' か所';
  if(k.mode==='rinse')return !s.diary.bath.water&&k.tool<1.3?'……イヤそうな顔。':'白くなったところをなぞって洗おう。';
- if(k.mode==='dry')return '右下の手を動かして、タオルで水滴を拭こう。';
- if(k.mode==='wipe')return '右下の手を動かして、白い前足を拭こう。';
- if(debris(k))return '床に落ちたものを片づけよう。';
+ if(k.wiping)return k.tool<.85?'きゅっ、きゅっ。':'前足、きれいになった。';
+ if(k.mode==='dry')return '手を動かして、タオルで水滴を拭こう。';
+ if(k.mode==='wipe')return '手を動かして、白い前足を拭こう。';
+ if(debris(k))return '落ちた物をタップしてまとめて回収。'+(kitchenDirty(k)?'\n粉と足跡は「床を拭く」で。':'');
  if(k.phase==='floor'){
   if(!k.dirt&&!k.wet&&!kitchenDirty(k)&&roomDirty(k))return '部屋にも白い足跡が残っている。';
   if(k.closed)return k.outside?'扉の向こうから、トットットッ。':'扉を閉めた。まだ台所にいる。';
@@ -6341,15 +6388,16 @@ function kitchenPanel(k){
  const back=action('back',room?'部屋に戻る':'あとで続ける');
  if(n)return row(action('plate','皿を受ける',n.plate==='fall','sun'),action('vase','花瓶をよける',n.vase==='shelf'),action('bag','袋をしまう',phase==='reach'))+
   row(...['dodge','leap'].map((a,i)=>action(a,i?'受け止める':'かわす',!n.jump&&n.t>=4.3&&n.t<6.4,'mint')))+row(back);
- if(!room)return row(m==='dry'?action('fan','風を当てる',!k.fan,'mint'):action('tool',m==='rinse'?'シャワー':m==='sweep'?'ぞうきん':'タオル',false))+row(back);
+ if(k.wiping)return row(action('tool','前足を拭いています',false));
+ if(!room)return row(m==='dry'?action('fan','風を当てる',!k.fan,'mint'):action('tool',m==='rinse'?'シャワーブラシ':m==='sweep'?'ぞうきん':'タオル',false))+row(back);
  const floor=phase==='floor',paw=phase==='paw';
- return row(debris(k)?action('pick','片づける',true,'sun'):action('cook','料理する',phase==='idle','mint'),action('bag','袋をしまう',phase==='reach'||paw,'mint'),action('door',k.closed?'扉を開ける':'扉を閉める',floor))+
+ return row(debris(k)?action('pick','落とし物を拾う',true,'sun'):action('cook','料理する',phase==='idle','mint'),action('bag','袋をしまう',phase==='reach'||paw,'mint'),action('door',k.closed?'扉を開ける':'扉を閉める',floor))+
   row(action('cat',k.dirt===1&&!k.wet?'前足を拭く':k.wet&&!k.dirt?'乾かす':'お風呂',paw||floor&&(k.dirt||k.wet),'mint'),!kitchenDirty(k)&&roomDirty(k)?action('mop','部屋を拭く',true,'mint'):action('floor','床を拭く',floor&&kitchenDirty(k),'mint'))+row(back);
 }
 function kitchenPanelKey(k){
  if(!k)return '';
  const n=k.run;
- return [k.phase,k.mode,k.closed,k.dirt,k.wet,kitchenDirty(k),roomDirty(k),!!debris(k),!!k.fan,k.fallen,n?.lap,n?.plate,n?.vase,n?.jump,n&&n.t>=4.3&&n.t<6.4].join('/');
+ return [k.phase,k.mode,!!k.wiping,k.closed,k.dirt,k.wet,kitchenDirty(k),roomDirty(k),!!debris(k),!!k.fan,k.fallen,n?.lap,n?.plate,n?.vase,n?.jump,n&&n.t>=4.3&&n.t<6.4].join('/');
 }
 function kitchenAction(id){
  if(id==='kitchen'&&!popup.open){
@@ -6359,13 +6407,14 @@ function kitchenAction(id){
  if(s.scene!=='kitchen'||popup.open)return false;
  if(!id.startsWith('kit-')&&id!=='leave')return false;
  const k=s.kitchen,op=id.slice(4);
+ if(k.wiping)return true;
  press=null;until=0;
  if(op==='back'||id==='leave'){
   if(k.mode!=='room'){k.fan=0;kitchenTool(k,'room')}
   else leaveKitchen(s);
  }else if(op==='bag')putFlourAway(s);
  else if(k.run)catchDish(s,op);
- else if(op==='pick')pickUp(s);
+ else if(op==='pick'&&debris(k)){pickupTimes.set(k,performance.now());pickUp(s);flash(kitchenDirty(k)?'落ちた物を回収した。\n粉と足跡は「床を拭く」で。':'落ちた物を回収した。')}
  else if(op==='mop'&&roomDirty(k)){leaveKitchen(s);beginMop(s)}
  else if(op==='cook')cook(s);
  else if(op==='door')kitchenDoor(s);
@@ -6374,29 +6423,37 @@ function kitchenAction(id){
  else if(op==='fan')kitchenFan(s);
  save();return true;
 }
+function towelReach(x){
+ const dx=handleX(x,towelGrip.x)-x;
+ return Math.sqrt(towelGrip.x**2+towelGrip.y**2-dx**2);
+}
+function towelHandle(p){return {x:handleX(p.x,towelGrip.x),y:p.y+towelReach(p.x)}}
 function guideTowel(pt,k){
- // Choose the grip once, so crossing another drop never shifts the cloth.
+ // Direct strokes and dragging the visible wrist both work.
  if(!press.grip){
   const mask=k.mode==='dry'?k.wet:k.dirt;
   const nearest=at=>Math.min(...bathSpots.map((p,i)=>mask&1<<i?dist(at,p):Infinity));
-  const direct=nearest(pt),held=nearest({x:pt.x-towelGrip.x,y:pt.y-towelGrip.y});
-  const grab={x:pt.x-towelRest.x,y:pt.y-towelRest.y};
-  const onCloth=Math.abs(grab.x)<=27&&Math.abs(grab.y)<=18;
-  const onHand=sweepHit({x:0,y:0},towelGrip,grab,20);
-  if(direct<=bathRadius&&direct<held)press.grip={x:0,y:0};
-  else press.grip=onCloth||onHand?grab:towelGrip;
+  const target=toolX(pt.x,towelGrip.x),held=nearest({x:target,y:pt.y-towelReach(target)});
+  const hand=towelHandle(towelRest),direct=nearest(pt);
+  const onCloth=Math.abs(pt.x-towelRest.x)<=27&&Math.abs(pt.y-towelRest.y)<=18;
+  if(direct<=bathRadius&&direct<held)press.grip={x:0,y:0,direct:true};
+  else if(onCloth)press.grip={x:towelRest.x-pt.x,y:towelRest.y-pt.y,direct:true};
+  else if(sweepHit(towelRest,hand,pt,20))press.grip={x:hand.x-pt.x,y:hand.y-pt.y};
+  else press.grip={x:0,y:0};
  }
- return {x:clamp(pt.x-press.grip.x,25,335),y:clamp(pt.y-press.grip.y,16,344)};
+ const grip=press.grip,px=pt.x+grip.x,x=clamp(grip.direct?px:toolX(px,towelGrip.x),25,335);
+ return {x,y:clamp(pt.y+grip.y-(grip.direct?0:towelReach(x)),16,344)};
 }
 function kitchenPress(pt){
  const k=s.kitchen;
+ if(k.wiping){press=null;return}
  if(k.mode!=='room'){
   const mode=k.mode;
   if(mode==='sweep')pt=guideTool(pt,k.hand||{x:179,y:242});
   if(mode==='dry'||mode==='wipe')pt=guideTowel(pt,k);
   if(scrubKitchen(s,pt,press.tool)){
    touchSound(mode==='rinse'?'nuzzle':'brush',.05);
-   if(k.mode!==mode)press=null;
+   if(k.mode!==mode||k.wiping)press=null;
    save();
   }
   if(press)press.tool=pt;
@@ -6847,32 +6904,41 @@ function momentAction(id){
  }
  return false;
 }
-// Grip coordinates are the inverse of the shaft drawn by floorTool.
-// A new contact does not clean the gap from the previous stroke.
+// A continuous change of angle across the centre keeps the tool head
+// under control. Near the edges leave space for the end of the handle.
+function handleX(x,reach){
+ const offset=clamp((x-180)/40,-1,1)*reach;
+ return x+Math.sign(offset)*Math.min(Math.abs(offset),Math.max(0,(Math.min(x,360-x)-14)*.8));
+}
+function toolX(grip,reach){
+ const x=clamp(grip,0,360),d=Math.abs(x-180);
+ const fromCentre=d<=40+reach?d*40/(40+reach):d-reach;
+ const fromEdge=180-(Math.min(x,360-x)-11.2)*5;
+ return 180+Math.sign(x-180)*Math.max(fromCentre,fromEdge);
+}
+const floorHandle=p=>({x:handleX(p.x,29),y:p.y-96});
 function guideTool(pt,head){
  if(!press.grip){
-  const grip={x:head.x-29,y:head.y-96};
-  press.grip=dist(grip,pt)<18?{x:head.x-pt.x,y:head.y-pt.y}:{x:29,y:96};
+  const grip=floorHandle(head);
+  press.grip=dist(grip,pt)<18?{x:grip.x-pt.x,y:grip.y-pt.y}:{x:0,y:0};
  }
- return {x:clamp(pt.x+press.grip.x,25,337),y:clamp(pt.y+press.grip.y,108,348)};
+ return {x:clamp(toolX(pt.x+press.grip.x,29),25,337),y:clamp(pt.y+press.grip.y+96,108,348)};
 }
-// Keep the resting scoop out of the save and the album replay.
 const scoopHeads=new WeakMap(),scoopRest={x:57,y:222};
-const scoopAngle=-.41,scoopLength=88;
-const scoopHandle=head=>({x:head.x-Math.sin(scoopAngle)*scoopLength,y:head.y+Math.cos(scoopAngle)*scoopLength});
+const scoopHandle=head=>({x:handleX(head.x,35),y:head.y+81});
 function guideScoop(pt){
  const head=scoopHeads.get(s.house)??scoopRest;
  if(!press.tool){
   const grip=scoopHandle(head);
   // Grab anywhere on the yellow handle without jumping to its centre.
   if(dist(pt,grip)<=29){
-   press.grip={x:head.x-pt.x,y:head.y-pt.y};
+   press.grip={x:grip.x-pt.x,y:grip.y-pt.y};
    press.tool=head;
    return null;
   }
  }
  if(!press.grip)return pt;
- const next={x:clamp(pt.x+press.grip.x,48,295),y:clamp(pt.y+press.grip.y,82,244)};
+ const next={x:clamp(toolX(pt.x+press.grip.x,35),48,295),y:clamp(pt.y+press.grip.y-81,82,244)};
  scoopHeads.set(s.house,next);
  return next;
 }
@@ -7512,7 +7578,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.28.3',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.29.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -8060,6 +8126,7 @@ function kitchenCheck(v,id){
  if(id==='flour'){k.t=2.8;return}
  prepareUntil(v,()=>k.phase==='paw');
  if(id==='paw')return;
+ if(id==='wipe'){careForCat(v);return}
  knockFlour(v);prepareUntil(v,()=>k.phase==='floor'&&k.step===5);
  v.diary.discovery=null;
  if(id==='floor'){kitchenTool(k,'sweep');return}
@@ -8127,13 +8194,14 @@ function registerChecks(){
  for(const [id,name,hint,entry] of [
   ['flour','小麦粉の袋がずれる','見守ると粉の山から耳が出ます。やり直して、袋をしまうこともできます。','whiteCat'],
   ['paw','白い前足','前足だけ拭いてみる。しばらく待つと袋が落ちます。'],
+  ['wipe','前足を拭く','白い前足にタオルを当てると、きゅっきゅっと拭いて手を引きます。'],
   ['floor','先に床を拭く','柄を動かし、ぞうきんで粉と足跡を拭く。扉を開けたままだと……。'],
   ['bath','白猫を洗う','前足、胸、背中、額、しっぽの白いところをなぞって洗い、乾かします。'],
   ['dryer','風が苦手な猫','風を当てたあと、タオルで水滴を拭き取ります。'],
   ['white-again','洗ったばかりなのに','扉を閉めないと、また粉の山に。','whiteAgain'],
   ['powder-door','台所の中で扉を閉める','扉を閉めた直後から。猫は台所の中にいます。開けるとまた歩きます。'],
   ['room-prints','部屋まで続く足跡','白い前足で台所から部屋へ。跡をタップして、柄を動かして拭きます。'],
-  ['shards','運動会のあとの片づけ','皿が２枚割れて花瓶も倒れたあと。部屋を往復してから「片づける」を試せます。'],
+  ['shards','運動会のあとの片づけ','皿が２枚割れて花瓶も倒れたあと。部屋を往復してから「落とし物を拾う」を試せます。'],
   ['night','夜中の大運動会','皿、花瓶、粉の袋と下僕のおなか。どれを守る？'],
   ['encore','大運動会・追加公演','守れたのはお皿１枚。花瓶と小麦粉は床に……。２枚目が割れると試算で300円です。']
  ])add(id,name,hint,v=>kitchenCheck(v,id),'',entry);
@@ -8320,7 +8388,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.28.3</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.29.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -8332,12 +8400,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.28.3'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.29.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.28.3</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.29.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -8579,7 +8647,7 @@ stage.onpointerup=e=>{
  // Some touchscreens deliver the last part of a quick sweep only on release.
  if(s.chore==='scoop'&&press.grip&&e.clientX!=null&&e.clientY!=null){
   const pt=coord(e);
-  if(dist(pt,press)>1&&dist(press.tool,{x:pt.x+press.grip.x,y:pt.y+press.grip.y})>1)toolInput(pt);
+  if(dist(pt,press)>1&&dist(scoopHandle(press.tool),{x:pt.x+press.grip.x,y:pt.y+press.grip.y})>1)toolInput(pt);
   if(!press)return;
  }
  const end=releasePointer();
@@ -8813,5 +8881,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.28.3',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.29.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
