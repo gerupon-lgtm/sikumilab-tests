@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.27.0"><link rel="manifest" href="./manifest.webmanifest?v=0.27.0">
+<link rel="icon" href="./icon.svg?v=0.28.0"><link rel="manifest" href="./manifest.webmanifest?v=0.28.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.27.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.28.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -2514,19 +2514,31 @@ function resume(s,now){
  if(s.scene==='room'&&['empty','done'].includes(s.meal))settle(s);
 }
 // Each cause gets one draw per game day, shared across saves and re-entries.
-const thrillDuration=7.4;
-function tryThrill(s,kind,roll=Math.random){
+// The falling lid leads into the same contact frame as a tap or a feather.
+const thrillDuration=7.4,thrillImpact=1.76,thrillPause=.32;
+const thrillStart=kind=>kind==='race'?0:thrillImpact;
+const thrillDefaults={nap:5,toy:5,race:5};
+function thrillRate(kind){
+ const value=typeof settings==='undefined'?undefined:settings.thriller?.[kind];
+ return Number.isInteger(value)&&value>=0&&value<=100?value:thrillDefaults[kind];
+}
+function tryThrill(s,kind,roll=Math.random,preview=false){
  const h=s.house,a=s.toy,n=s.kitchen?.run;
- if(s.flow||s.thrill||h.flehmen||h.thrillSeen||s.diary.stamp)return false;
+ if(s.flow||s.thrill||h.flehmen||s.diary.stamp)return false;
  if(kind==='nap'&&(s.scene!=='room'||s.life.phase!=='bowlSleep'||s.life.time<3.7||s.chore))return false;
  if(kind==='toy'&&(s.scene!=='toy'||!a.misses||a.pin||!['watch','wiggle','miss'].includes(a.phase)))return false;
  if(kind==='race'&&(s.scene!=='kitchen'||!n||n.lap!==n.laps||n.jump!=='dodge'||n.t<6.4))return false;
  const bit={nap:1,toy:2,race:4}[kind];
- if(!bit||h.thrillTried&bit)return false;
- h.thrillTried=(h.thrillTried||0)|bit;
- if(roll()>=.05)return false;
+ if(!bit)return false;
+ const rate=preview?100:thrillRate(kind);
+ if(!rate)return false;
+ if(rate<100){
+  if(h.thrillSeen||h.thrillTried&bit)return false;
+  h.thrillTried=(h.thrillTried||0)|bit;
+  if(roll()*100>=rate)return false;
+ }
  h.thrillSeen=true;s.target=null;
- s.thrill={kind,t:0};
+ s.thrill={kind,t:thrillStart(kind)};
  if(kind==='toy')Object.assign(s.thrill,{x:a.origin.x,y:a.origin.y,tx:a.x,ty:a.y,right:a.phase==='miss'?a.right:aimRight(a)});
  return true;
 }
@@ -2895,7 +2907,7 @@ function tickRace(s,dt){
  if(t>=6.4&&t-dt<6.4){
   n.jump||='leap';note(s,kitchenLines[n.jump]);
  }
- if(t>=6.4&&t-dt<6.4&&debris(k)&&tryThrill(s,'race',thrillRaces.has(n)?()=>0:Math.random))return;
+ if(t>=6.4&&t-dt<6.4&&debris(k)&&tryThrill(s,'race',Math.random,thrillRaces.has(n)))return;
  if(t<8.4)return;
  if(n.lap<n.laps){
   n.lap++;n.t=0;n.jump='';n.plate=k.dishes.length<2?'shelf':'empty';note(s,kitchenLines.encore);
@@ -3380,7 +3392,7 @@ function drawRoom(s){
  const catInFront=p.y<c.y||l.phase==='scratch'&&p.y<183||flehmenTime(s,'groom')>=0;
  if(catInFront)human(s);
  if(l.phase!=='rest'){
-  if(s.thrill&&s.thrill.t>=1.78)thrillerPose(s.thrill.t,c.x-17,c.y+7,roomCatScale,true);
+  if(s.thrill&&s.thrill.t>=thrillImpact)thrillerPose(s.thrill.t,c.x-17,c.y+7,roomCatScale,true);
   else drawLivingCat(s);
   if(!catInFront)human(s);
   if(touchNotes[l.phase])roomHand(s);
@@ -3854,7 +3866,7 @@ function drawThriller(a,s){
   return;
  }
  g.drawImage(home,0,0,360,360);
- const away=smooth(t,.14,.62);
+ const away=smooth(t-thrillImpact,.04,.44);
  const wand={...toy(),phase:'miss',x:a.tx+(180-a.tx)*away,y:a.ty+(226-a.ty)*away};
  const b=shaft(wand);
  wandBase(wand,t,b);plume(b);
@@ -3905,6 +3917,8 @@ function thrillerPose(seconds,baseX,baseY,size,right){
   const clock=frame/30,t=(clock-1.08)/1.16
   g.imageSmoothingEnabled=false;g.lineCap='round';g.lineJoin='round'
 
+  // A small reflex at contact, before the first downbeat.
+  const reflex=sin(pi*sat((clock-thrillImpact)/.21));
   const lift=ease((t-.77)/.71),arch=ease((t-1.07)/.85),up=ease((t-2.02)/.68)
   const awake=ease((t-.6)/.16),twitch=sin(sat((t-.69)/.21)*pi)
   const [travel]=pose(t,[[0,0],[1.18,0],[1.62,5],[1.96,9],[2.22,17],[2.43,32],[2.68,61],[2.97,105],[3.3,160],[3.9,249],[4.6,362],[5.12,468]])
@@ -3914,8 +3928,8 @@ function thrillerPose(seconds,baseX,baseY,size,right){
   [1.08,39,-59,32,-86,37],[1.24,53,-59,40,-86,41],[1.45,55,-57,44,-85,41],[1.74,56,-54,50,-83,43],
   [1.98,54,-50,55,-81,44],[2.14,50,-47,64,-77,49],[2.28,47,-43,79,-73,59],[2.46,45,-37,94,-67,70],[2.7,51,-31,107,-62,85],[2.99,56,-24,113,-58,91],[3.35,54,-21,112,-56,92],[4.7,55,-22,111,-55,89]])
   let breath=sin(clock*3.5)*(1-lift)
-  let hip=[0,-hy-hop];let sh=[sx+2*sway,-sy-hop+2.4*sway-breath]
-  const head=[nx+2*sway,-ny-up*6-hop+2*sway-1.6*breath-twitch*2]
+  let hip=[0,-hy-hop-3*reflex];let sh=[sx+2*sway,-sy-hop+2.4*sway-breath-7*reflex]
+  const head=[nx+2*sway+4*reflex,-ny-11*reflex-up*6-hop+2*sway-1.6*breath-twitch*2]
 
   g.save();g.translate(baseX+(right?1:-1)*travel*size*1.45,baseY+19*ease((t-2)/1.65));g.scale(right?-size:size,size)
   oval(-22+9*up,0,67-36*up,7,'#15203369')
@@ -5570,7 +5584,7 @@ function drawDebris(k){
  }
 }
 function looseLid(t,elapsed){
- const u=clamp((elapsed-.76),0,1),bounce=Math.max(0,elapsed-1.76);
+ const u=clamp((elapsed-thrillImpact+1),0,1),bounce=Math.max(0,elapsed-thrillImpact);
  g.save();
  g.translate(158-96*u-16*smooth(bounce,0,.65),109+181*u*u-11*Math.abs(Math.sin(14*bounce))*Math.exp(-4*bounce));
  g.rotate((t>3.76?.27*Math.sin((t-3.76+elapsed)*16)*(1-smooth(t,6.4,6.9)):0)*(1-u)+Math.PI*2*u);
@@ -5600,7 +5614,7 @@ function drawRace(k,thrill){
  const u=clamp((t-5.7)/.7,0,1),dodged=n.jump==='dodge';
  const x=171+(dodged?117*smooth(t,5.35,6.2):0);
  shadow(x,306,77,10);block(x-68,267,60,38,'#3f486c');block(x-21,254,81,51,shirt.blue);r(x+6,256,8,46,cream);block(x+47,254,42,44,'#753f34');block(x+44,247,40,40,'#ffbc84');r(x+50,255,4,10,ink);
- if(thrill){thrillerPose(thrill.t,192,292,.78,false);return}
+ if(thrill&&thrill.t>=thrillImpact){thrillerPose(thrill.t,192,292,.78,false);return}
  raceCat(161+10*u,101+(dodged?191:153)*u-56*Math.sin(Math.PI*u),u>0&&u<1?10:0,.78);
 }
 function flourPrint(p,i,z=.5){
@@ -5791,7 +5805,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.27.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.28.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -5840,25 +5854,28 @@ function settingsPage(){
  btn('checks','イベント確認','mint')+btn('captions','捜索の擬音 '+(settings.captions===false?'切':'入'))+btn('lab','個別に検証する')+row(btn('sound','音全体 '+(settings.sound?'入':'切')),btn('vibe','振動 '+(settings.vibe?'入':'切')))+
  row(btn('bgm','BGM '+(settings.bgm===false?'切':'入')),btn('effects','効果音・喉の音 '+(settings.effects===false?'切':'入')))+
  '<p><small>喉を鳴らすときは、研究室の「やわらか」23Hzでゴロゴロ。音と振動は別々に切り替えられます。振動は対応端末のみ。</small></p>'+
- btn('flehmenRates','フレーメン反応の出現率')+
+ btn('flehmenRates','フレーメン反応の出現率')+btn('thrillerRates','猫スリラーの出現率')+
  (trial?'<p>個別検証中。通しの記録を保護しています。</p>':
  '<h3>このブラウザの記録</h3><p>'+esc(problem||'自動保存。別の端末へ移る場合は書き出してください。')+'</p>'+
  (started?btn('dump','書き出す'):'')+row(btn('load','読み込む'),btn('backup','退避分を確認'))+
  (blocked?btn('reload','再読み込み'):'') )+btn('back','戻る','mint'))
 }
-function flehmenSettings(reset=false){
- const labels={food:'満腹のときのごはん',finger:'差し出した指',groom:'毛づくろい',tray:'汚れたトイレ'};
- const kinds=Object.keys(flehmenDefaults);
+function rateSettings(key,reset=false){
+ const thriller=key==='thriller';
+ const labels=thriller?{nap:'昼寝中のタップ',toy:'じゃらしの強い接触',race:'運動会の落とし物'}:{food:'満腹のときのごはん',finger:'差し出した指',groom:'毛づくろい',tray:'汚れたトイレ'};
+ const kinds=Object.keys(labels);
  const controls=kinds.map(kind=>{
-  const id='rate-'+kind,rate=flehmenRate(kind);
+  const id='rate-'+kind,rate=thriller?thrillRate(kind):flehmenRate(kind);
   return '<div class="row"><label for="'+id+'">'+labels[kind]+'</label><b style="flex:none" id="'+id+'-value">'+rate+'％</b></div>'+
    '<input type="range" id="'+id+'" min="0" max="100" step="1" value="'+rate+'" aria-valuetext="'+rate+'％" style="accent-color:#ffda83;height:40px;margin:0;padding:0">';
  }).join('');
- display('flehmenRates',heading('フレーメン反応の出現率')+
+ display(key+'Rates',heading(thriller?'猫スリラーの出現率':'フレーメン反応の出現率')+
+  (thriller?'<p>驚くきっかけごとに設定できます。0％でオフ、100％で条件を満たすたびに出ます。</p>'+controls+
+   '<p><small>1〜99％では各条件で１日１回抽選し、どれかが出たらその日はお休みです。100％の場面と「イベント確認」は回数制限なしです。</small></p>':
   '<p>においを嗅いで、口を半開きにする確率です。0％でオフ、100％で毎回です。</p>'+controls+
-  '<p><small>一度出ると、次の60秒間はどの場面でもお休みです。100％の場面と「イベント確認」のフレーメン反応４件は、待たずに出ます。</small></p>'+
+  '<p><small>一度出ると、次の60秒間はどの場面でもお休みです。100％の場面と「イベント確認」のフレーメン反応４件は、待たずに出ます。</small></p>')+
   '<small id="rateStatus" role="status">変更はこの端末に自動保存します。</small>'+
-  row(btn('flehmenReset','初期値に戻す'),btn('back','設定に戻る','mint')));
+  row(btn(key+'Reset','初期値に戻す'),btn('back','設定に戻る','mint')));
  function storeRates(message){
   try{localStorage.setItem(config,JSON.stringify(settings));$('rateStatus').textContent=message}
   catch{$('rateStatus').textContent='保存できないため、今回はこの設定で遊べます。'}
@@ -5867,7 +5884,7 @@ function flehmenSettings(reset=false){
   const input=$('rate-'+kind);
   input.oninput=()=>{
    const rate=Number(input.value);
-   settings.flehmen={...settings.flehmen,[kind]:rate};
+   settings[key]={...settings[key],[kind]:rate};
    $('rate-'+kind+'-value').textContent=rate+'％';
    input.setAttribute('aria-valuetext',rate+'％');
    storeRates('変更を保存しました。');
@@ -5949,10 +5966,11 @@ function activate(id,style=''){
  pendingTap=null;
  if(checkAction(id))return;
  if(id.startsWith('journal-'))return journalAction(id);
- if(id==='flehmenRates')return flehmenSettings();
- if(menu==='flehmenRates'&&id==='back')return settingsPage();
- if(menu==='flehmenRates'&&id==='flehmenReset'){
-  delete settings.flehmen;return flehmenSettings(true);
+ for(const key of ['flehmen','thriller']){
+  if(id===key+'Rates')return rateSettings(key);
+  if(menu!==key+'Rates')continue;
+  if(id==='back')return settingsPage();
+  if(id===key+'Reset'){delete settings[key];return rateSettings(key,true)}
  }
  if((s.flow||s.thrill)&&!popup.open&&id!=='masterAudio'&&!(id==='camera'&&recording))return;
  if(!popup.open&&id==='food'&&s.action==='food')return;
@@ -6205,9 +6223,9 @@ function hud(){
    '気分を害したのでスタンプなし。'+(frame.rank.zeros===10?'\n特別称号「無償の愛」':grade?.appeal==='open'?'\nカードから異議あり！':'');
  }
  const reaction=s.house?.flehmen;
- const message=s.thrill?'……':reaction?flehmenCaption(reaction):
+ const message=s.thrill&&s.thrill.t>=thrillImpact?'……':reaction?flehmenCaption(reaction):
   s.flow?flowCaption(s.flow):performance.now()<until?banner:msg;
- const mode=s.flow?.kind||s.thrill?.kind||'';
+ const mode=s.flow?.kind||(s.thrill?.t>=thrillImpact?s.thrill.kind:'');
  const night=mode==='dusk'||mode==='dawn';
  const light=night?(mode==='dusk'?1-smooth(s.flow.t,.1,2.4):smooth(s.flow.t,2.6,4.2)):1;
  $('panel').inert=!!mode;$('topControls').inert=!!mode;
@@ -6248,7 +6266,7 @@ function kitchenResume(){
  if(s.scene!=='kitchen')return btn('continue','つづきから','sun');
  const k=s.kitchen,when=[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(x=>String(x).padStart(2,'0')).join(':');
  const where=k.run?'大運動会の途中':({sweep:'床を掃除中',wipe:'前足を拭いているところ',dry:'乾かしているところ',rinse:'お風呂の途中',room:'台所にいるところ'})[k.mode];
- return '<p>'+when+'　'+where+'</p>'+btn('continue','つづきから','sun')+(busyKitchen(k)?btn('deferKitchen','あとで続ける・部屋へ'):'');
+ return '<p>'+when+'　'+where+'</p>'+btn('continue','つづきから','sun')+(!s.thrill&&busyKitchen(k)?btn('deferKitchen','あとで続ける・部屋へ'):'');
 }
 function raceHint(n){
  if(n.plate==='empty'&&n.t<4.3)return 'まだ走るの……？';
@@ -7151,7 +7169,7 @@ function viewEntry(i){
    }
   }
  }
- if(e.thrill)e={...e,frames:Array(Math.round(thrillDuration*10)).fill(e.frames[0])};
+ if(e.thrill)e={...e,frames:Array(Math.ceil((thrillDuration-thrillStart(e.thrill.kind))*10)).fill(e.frames[0])};
  display('view',heading(endings[e.id])+'<p>'+e.day+'日目の'+esc(e.name)+'　／　初めての目撃</p>'+
   '<canvas id="film" width="360" height="360" aria-label="記録したしぐさの再生"></canvas>'+
   '<progress id="elapsed" max="'+e.frames.length+'" value="0"></progress>'+
@@ -7168,9 +7186,10 @@ function playEntry(now){
  const i=Math.min(v.e.frames.length-1,Math.floor(v.elapsed/100));
  if(recording?.replay&&v.elapsed>=v.e.frames.length*100)finishClip();
  if(v.e.thrill){
+  v.t=thrillStart(v.e.thrill.kind)+v.elapsed/1000;
   syncThriller(v);
-  if(v.rendered&&v.elapsed>=thrillDuration*1000)return;
-  v.rendered=v.elapsed>=thrillDuration*1000;
+  if(v.rendered&&v.t>=thrillDuration)return;
+  v.rendered=v.t>=thrillDuration;
  }else if(i===v.index)return;
  v.index=i;
  const f=v.e.frames[i],copy=frameState(f,v.e.day);
@@ -7181,7 +7200,7 @@ function paintAlbumFrame(v,f,copy,i){
  const main=g;
  try{
   g=$('film').getContext('2d');g.imageSmoothingEnabled=false;
-  if(v.e.thrill)drawThriller({...v.e.thrill,t:v.elapsed/1000},copy);
+  if(v.e.thrill)drawThriller({...v.e.thrill,t:v.t},copy);
   else if(f[0]==='flehmen')draw(copy);
   else if(f[0]==='room'){
    drawRoom(copy);
@@ -7455,30 +7474,44 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.27.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.28.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
 // must never start a second copy or leak into the next screen.
-let thrillCue=null;
+let thrillCue=null,impactSource=null;
+const heardImpact=new WeakSet();
 function stopThriller(){
  thrillCue?.source?.stop();thrillCue=null;
+ impactSource?.stop();impactSource=null;
 }
 function syncThriller(owner){
- const time=()=>owner.elapsed===undefined?owner.t:owner.elapsed/1000;
- if(!settings.sound||settings.bgm===false||document.hidden||!audio?.decodeAudioData||time()>=thrillDuration)return stopThriller();
+ const at=owner.t-thrillImpact;
+ if(at<0)return;
+ if(!heardImpact.has(owner)){
+  heardImpact.add(owner);
+  music.stop();
+  const kind=owner.e?.thrill?.kind||owner.kind;
+  if(at<.16)impactSource=touchSound({race:'lid',toy:'swat',nap:'touch'}[kind],0,!!owner.e);
+ }
+ if(!settings.sound||settings.bgm===false||document.hidden||!audio?.decodeAudioData||owner.t>=thrillDuration){
+  thrillCue?.source?.stop();thrillCue=null;return;
+ }
+ // Decode in the gap but never start the cue before the reflex is visible.
+ if(at<thrillPause){music.voice('thriller').catch(()=>{});return}
  if(thrillCue?.owner===owner)return;
- stopThriller();music.stop();
+ thrillCue?.source?.stop();
  const cue=thrillCue={owner};
  music.voice('thriller').then(buffer=>{
-  if(thrillCue!==cue||time()>=buffer.duration)return;
+  const offset=owner.t-thrillPause;
+  if(thrillCue!==cue||offset>=buffer.duration)return;
   const src=cue.source=audio.createBufferSource(),gain=audio.createGain();
   gain.gain.value=.66;src.buffer=buffer;src.connect(gain);gain.connect(gameOutput());
-  src.start(0,time());
+  src.start(0,offset);
  }).catch(()=>{});
 }
 function syncMusic(){
- if(s.thrill&&!popup.open)return syncThriller(s.thrill);
+ if(s.thrill?.t>=thrillImpact&&!popup.open)return syncThriller(s.thrill);
  stopThriller();
  if(!settings.sound||settings.bgm===false||document.hidden||popup.open||!audio){
   music.stop();return;
@@ -7756,7 +7789,7 @@ function startPurr(){
 // a private noise seed so sound settings never change the cat's choices.
 const touchBuffers=new Map();
 function touchSamples(id,hz=24000){
- const duration={thump:.24,stamp:.24,touch:.15,fur:.28,nuzzle:.38,nose:.2,sniff:.19,paws:.24,land:.19,nip:.15,softBrush:.26,brush:.26,swat:.13}[id];
+ const duration={lid:.32,thump:.24,stamp:.24,touch:.15,fur:.28,nuzzle:.38,nose:.2,sniff:.19,paws:.24,land:.19,nip:.15,softBrush:.26,brush:.26,swat:.13}[id];
  const data=new Float32Array(Math.ceil(hz*duration));
  const tau=2*Math.PI;
  let seed=71459;
@@ -7784,6 +7817,12 @@ function touchSamples(id,hz=24000){
   });
  }
  switch(id){
+ case 'lid':
+  soft(0,.032,.48,460,8100);
+  for(const [hz,amp] of [[625,.19],[1087,.13],[1713,.092],[2980,.05]]){
+   tap(0,hz,amp,.31);tap(.113,hz,amp*.36,.16);
+  }
+  break;
  case 'thump':
   tap(0,135,.28,.2);tap(.014,248,.13,.15);soft(0,.047,.39,410,5500);soft(.023,.11,.14,170,1700);break;
  case 'stamp':tap(0,321,.17,.18);tap(.018,645,.085,.21);soft(0,.045,.12,500,2400);break;
@@ -7807,14 +7846,14 @@ function touchSamples(id,hz=24000){
  case 'swat':soft(0,.06,.228,460,3250);tap(.009,259,.092,.11);break;
  }
  // Keep strokes gentle, with a clearer onset for taps and the nose greeting.
- const gain={thump:1.6,stamp:1.55,touch:1.97,fur:2,nuzzle:1.46,nose:1.89,sniff:2.1,paws:2.2,land:1.58,nip:1.25,softBrush:.83,brush:2,swat:1.08}[id];
+ const gain={lid:1.25,thump:1.6,stamp:1.55,touch:1.97,fur:2,nuzzle:1.46,nose:1.89,sniff:2.1,paws:2.2,land:1.58,nip:1.25,softBrush:.83,brush:2,swat:1.08}[id];
  for(let i=0;i<data.length;i++)data[i]*=gain;
  return data;
 }
 let lastTouchState=null;
 const touchTimes=new Map();
-function touchSound(id,cooldown=.12){
- if(!effectsEnabled()||!audio||document.hidden||popup.open||audio.state==='suspended')return;
+function touchSound(id,cooldown=.12,replay=false){
+ if(!effectsEnabled()||!audio||document.hidden||(popup.open&&!replay)||audio.state==='suspended')return;
  if(lastTouchState!==s){touchTimes.clear();lastTouchState=s}
  const dt=s.catTime-(touchTimes.get(id)??-Infinity);
  if(dt>=0&&dt<cooldown)return;
@@ -7825,7 +7864,8 @@ function touchSound(id,cooldown=.12){
   }
   const src=audio.createBufferSource();src.buffer=touchBuffers.get(id);
   src.connect(gameOutput());playShort(src,audio.currentTime,src.buffer.duration);
-  touchTimes.set(id,s.catTime);
+  if(!replay)touchTimes.set(id,s.catTime);
+  return src;
  }catch{}
 }
 // Trigger only at the physical contact, never on pressing the command button.
@@ -8004,11 +8044,11 @@ function registerChecks(){
  }
  group='猫スリラー';
  add('thriller-nap','猫スリラー・昼寝','眠っていた猫に触れた瞬間から。',v=>{
-  napCheck(v);v.life.time=4;tryThrill(v,'nap',()=>0);
+  napCheck(v);v.life.time=4;tryThrill(v,'nap',Math.random,true);
  },'','thriller');
  add('thriller-toy','猫スリラー・じゃらし','着地した猫に羽が当たった瞬間から。',v=>{
   checkToy(v,'miss');prepareUntil(v,()=>v.toy.phase==='miss');
-  moveGrip(v,245,274);tryThrill(v,'toy',()=>0);
+  moveGrip(v,245,274);tryThrill(v,'toy',Math.random,true);
  },'awake','thriller');
  add('thriller-race','猫スリラー・運動会','棚の上を駆け抜けて、着地した後に……。',v=>{
   kitchenCheck(v,'night');prepareUntil(v,()=>v.kitchen.run.t>=3.25);
@@ -8242,7 +8282,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.27.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.28.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -8254,12 +8294,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.27.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.28.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.27.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.28.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -8460,7 +8500,7 @@ stage.onpointerdown=e=>{
  if(s.scene==='room'&&(repeat||catHit(press))){
   press.catTap=true;press.twice=!!again;
   press.fur={x:press.x,y:press.y};press.since=s.catTime;
-  if(!repeat)touchSound('touch',.24);
+  if(!repeat&&s.life.phase!=='bowlSleep')touchSound('touch',.24);
   return;
  }
  interact(press,true)
@@ -8511,7 +8551,7 @@ stage.onpointerup=e=>{
   if(end.dragged)countCatTouch();
   return;
  }
- if(s.life.phase==='bowlSleep'){tapSeries=null;if(tryThrill(s,'nap')){pendingTap=null;save()}else activate('pet');return}
+ if(s.life.phase==='bowlSleep'){tapSeries=null;if(tryThrill(s,'nap')){pendingTap=null;save()}else {touchSound('touch',.24);activate('pet')}return}
  if(end.twice){tapSeries=null;activate('pet');return}
  pendingTap={state:s,x:end.x,y:end.y,until:(e.timeStamp??last)+doubleTapMs};
 };
@@ -8628,7 +8668,7 @@ function roomSounds(s){
  }catch{}
 }
 function loop(now){
- let dt=last?Math.min((now-last)/1000,s.flow?1.5:.5):0;last=now;
+ let dt=last?Math.min((now-last)/1000,s.thrill?.t<thrillImpact+thrillPause ? .06 : s.flow?1.5:.5):0;last=now;
  if(popup.open&&menu==='view')playEntry(now);
  if(!popup.open&&!document.hidden){
   steer();
@@ -8735,5 +8775,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.27.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.28.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
