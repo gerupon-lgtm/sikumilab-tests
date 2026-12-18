@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.35.1"><link rel="manifest" href="./manifest.webmanifest?v=0.35.1">
+<link rel="icon" href="./icon.svg?v=0.36.0"><link rel="manifest" href="./manifest.webmanifest?v=0.36.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -33,7 +33,7 @@ b{color:#ffda83}small,footer{font-size:12px;color:#c5c5da}
 #topControls>div{min-width:0}
 #name,#time{display:block;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #time{font-variant-numeric:tabular-nums;line-height:16px}
-button,input,select{font:inherit;color:inherit;min-width:0;touch-action:manipulation}
+button,input,select{font:inherit;font-family:"Hiragino Sans","Noto Sans CJK JP","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;color:inherit;min-width:0;touch-action:manipulation}
 button{background:#363659;border:1px solid #9393ae;box-shadow:inset 0 -3px #17142b;border-radius:8px;min-height:45px;padding:6px 9px;cursor:pointer}
 button:disabled{opacity:.46;cursor:default;box-shadow:none}
 button:enabled:active{transform:translateY(2px);box-shadow:none}
@@ -83,7 +83,9 @@ canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-a
 #panel{height:var(--panel);min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,var(--key));gap:var(--gap);padding:0 7px var(--gap)}
 .row>*{flex:1}.row button{padding:5px 1px;font-size:clamp(13px,4vw,16px)}
 #panel>.row{min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch}
-#panel button{min-height:0;line-height:1.25;text-wrap:balance;line-break:strict;overflow-wrap:anywhere}
+#panel button{display:flex;align-items:center;justify-content:center;text-align:center;min-height:0;line-height:1.25;text-wrap:balance;line-break:strict;overflow-wrap:anywhere}
+#panel[data-scene=kitchen] .row:has([data-act="kit-cook"]){grid-template-columns:1.85fr 1fr 1fr}
+#panel[data-scene=kitchen] button{padding:0 1px;font-size:clamp(12px,3.65vw,16px)}
 #panel>.row:only-child{grid-row:2}
 #panel[data-scene=kitchen]>.row:last-child{grid-row:3}
 #panel>.signals{grid-row:3}
@@ -271,7 +273,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.35.1</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.36.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -2908,10 +2910,11 @@ function leaveKitchen(s){
  if(k.phase==='tidy'&&k.washed)roomPhase(s.life,'afterPetWash');
  settle(s);
 }
+const bake={flip:2.35,off:3.95,plate:5.05,butter:5.15,serve:6.64,done:8.16};
 function cook(s){
  const k=s.kitchen;
  if(k.phase!=='idle'||k.run)return;
- kitchenPhase(k,'mix');note(s,kitchenLines.mix);
+ kitchenPhase(k,'mix');
 }
 function putFlourAway(s){
  const k=s.kitchen;
@@ -3126,7 +3129,9 @@ function tickKitchen(s,dt){
  }
  if(k.mode!=='room'||k.closed&&k.phase==='floor')return;
  k.t+=dt;
- if(k.phase==='mix'&&k.t>=2.4)kitchenPhase(k,'reach');
+ if(k.phase==='mix'&&k.t>=bake.done){
+  note(s,kitchenLines.mix);kitchenPhase(k,'reach');
+ }
  else if(k.phase==='reach'&&k.t>=4.8){
   kitchenPhase(k,'paw');k.dirt=1;note(s,kitchenLines.paw);
  }else if(k.phase==='paw'&&k.t>=3.2)knockFlour(s);
@@ -5911,8 +5916,82 @@ function flourBag(x,y,angle){
  block(-23,-48,46,51,'#fff7de');block(-24,-50,48,9,'#ec6261');r(-20,-6,40,6,'#eb7357');
  printLabel('小麦粉',0,-22,12,teal,38);g.restore();
 }
+// All timing uses the saved kitchen clock. No cookware remains on the race route.
+function pancakeScene(k){
+ const t=k.phase==='idle'?0:k.t;
+ if(k.phase!=='idle'&&k.phase!=='mix')return;
+ const hot=t>0&&t<bake.off;
+ const lift=smooth(t,bake.off,bake.off+.38);
+ const away=smooth(t,bake.off+.34,bake.plate);
+ const serve=smooth(t,bake.serve,bake.serve+.72);
+ const flip=smooth(t,bake.flip,bake.flip+.87);
+ const toss=Math.sin(Math.PI*flip);
+ if(away<1){
+  g.save();g.translate(0,15*away);g.globalAlpha=1-away;
+  block(122,118,100,16,'#435163');r(129,123,10,4,hot?red:'#29263a');r(147,123,10,4,cream);
+  if(hot)for(let i=0;i<5;i++)oval(140+16*i,117,5,4+Math.sin(19*t+i),'#60dcfd','#3877b7');
+  g.restore();
+ }
+ if(t<bake.plate){
+  g.save();g.translate(172+250*away,108-20*lift-4*toss);
+  g.rotate(.09*toss+.14*away);
+  block(35,-4,47,10,'#44334a');r(49,-2,29,3,'#ae7150');
+  oval(0,3,44,15,'#514859');oval(0,-2,44,14,'#9690a0');oval(0,-2,41,12,ink);
+  g.restore();
+ }
+ // Slide the blue-rimmed dish under the cake as the pan lifts away.
+ if(lift>0&&serve<1){
+  const x=172-244*(1-smooth(t,bake.off+.16,bake.plate))+250*serve;
+  oval(x,116,49,15,'#7aa4bd');oval(x,112,50,15,'#fff9df');oval(x,112,42,11,'#c3ebec','#3989a8');
+ }
+ if(t>.28&&serve<1){
+  const spread=smooth(t,.28,1.24),slide=smooth(t,bake.off+.31,bake.plate);
+  const x=172+250*serve-13*Math.sin(Math.PI*slide);
+  const y=105-4*spread-53*toss-20*lift-11*Math.sin(Math.PI*slide)+26*slide;
+  // Support the cake while the pan moves out and the dish slides in.
+  if(t>bake.off-.35&&t<bake.plate+.38){
+   const reach=smooth(t,bake.off-.35,bake.off)-smooth(t,bake.plate,bake.plate+.38);
+   g.save();g.translate(x-254*(1-reach),y+6);g.rotate(.16);
+   block(-102,-4,93,8,'#965031');r(-92,-2,44,2,'#f6b065');
+   oval(-3,0,29,5,'#b9ced8');g.restore();
+  }
+  const browned=flip>.5;
+  g.save();g.translate(x,y);g.scale(.16+.84*spread,(.3+.7*spread)*Math.max(.1,Math.abs(Math.cos(Math.PI*flip))));
+  oval(0,3,34,12,browned?'#b55d29':'#ffdc91','#854025');
+  oval(0,0,34,12,browned?'#ffcf70':'#fff2bf','#af592c');
+  if(browned){
+   oval(0,-1,30,10,'#e59338','#e59338');
+   oval(-2,-2,25,7,'#f6ad44','#f6ad44');
+   r(-20,-4,6,2,'#ffda83');r(9,3,4,2,'#dc792d');
+  }else{
+   for(let i=0;i<10;i++){
+    const age=t-1.05-i*.112;
+    if(age>0)oval((i*17)%45-22,(i*5)%11-5,age<.19?3:2,age<.19?2:1,cream,'#d2994a');
+   }
+  }
+  if(t>=bake.butter){
+   const f=smooth(t,bake.butter,bake.butter+.38);
+   g.save();g.translate(10*(1-f),-5-106*(1-f));g.rotate(-.2);
+   block(-9,-6,18,12,'#ffc936','#9e571b');r(-7,-5,14,6,'#fff5a6');r(-6,-5,10,2,'#fffdf1');g.restore();
+   if(t>bake.butter+.38&&t<bake.serve){spark(29,-17,4,cream);spark(-26,-12,3,gold)}
+  }
+  g.restore();
+ }
+ // The spout and batter stream meet at the same point.
+ if(t<1.55){
+  const f=smooth(t,0,.28)-smooth(t,1.15,1.55);
+  g.save();g.translate(172,51-93*(1-f));
+  if(t>.28&&t<1.15)r(-3,0,6,53,'#fff0b7');
+  g.rotate(f*.72);
+  oval(-48,-10,12,13,'#87bfc6');oval(-48,-10,7,8,'#456880');
+  block(-44,-28,38,40,'#caeff0');r(-41,-16,32,24,'#ffe6a4');
+  block(-46,-30,42,7,'#fff9e9');r(-11,-25,5,25,'#fff0b7');r(-7,-4,9,6,'#fff0b7');
+  for(let j=0;j<3;j++)r(-38,-13+6*j,9,2,'#ad6543');
+  g.restore();
+ }
+}
 function stove(k,afterMidnight=false){
- const n=k.run,mix=k.phase==='mix',t=k.t,night=k.night||n||afterMidnight;
+ const n=k.run,t=k.t,night=k.night||n||afterMidnight;
  r(0,0,360,360,'#e89d60');
  for(let i=0;i<8;i++){
   const y=204+21*i;
@@ -5950,17 +6029,6 @@ function stove(k,afterMidnight=false){
   r(x+7,171,55,23,'#f6ad60');r(x+9,172,51,3,'#ffcf83');
  }
  block(-8,122,243,23,'#cd794c');r(0,125,232,7,cream);
- block(130,119,91,14,'#435163');r(137,124,10,4,mix?red:'#29263a');r(155,124,10,4,cream);
- if(mix)for(let i=0;i<4;i++)oval(150+14*i,117,5,4,'#60dcfd','#3877b7');
- block(186,106,46,9,ink);oval(172,111,34,13,'#53485b');oval(172,108,31,9,ink);
- const cooling=!night&&k.phase==='reach'&&t<1.7;
- if(mix||cooling){
-  oval(172,mix?105-24*Math.sin(Math.PI*t/2.4):105,24,7,'#ffcb69','#b76539');
-  if(!mix)block(166,98,12,8,cream,'#d28636');
-  g.save();if(cooling)g.globalAlpha=1-smooth(t,.5,1.7);
-  for(let i=0;i<3;i++)r(160+i*10+3*Math.cos(i+t*3),88-((t*15+i*13)%23),3,8,'#fff9e8d9');
-  g.restore();
- }
  // Narrow pantry door at the right.
  block(254,13,98,197,'#9a5036');block(261,21,84,187,k.closed?'#e59652':'#493b57');
  if(k.closed){block(266,27,74,82,'#6ba6ac');block(269,135,11,13,gold)}
@@ -5987,6 +6055,7 @@ function stove(k,afterMidnight=false){
    if(k.dirt)powder(x,y,.39);
   }
  }
+ pancakeScene(k);
 }
 function powder(x,y,size=1){
  g.save();g.translate(Math.round(x),Math.round(y));g.scale(size,size);
@@ -6471,7 +6540,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.35.1　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.36.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -6495,7 +6564,7 @@ function help(){
  display('help',heading('どう遊ぶ？')+'<p>'+here+'</p>'+
   '<h3>猫のしぐさを見て、ひとつ試す</h3><p>どこへ行く？　何を見ている？　気になったら、下のボタンからお世話や声かけを選べます。そっと見守るのも自由です。</p>'+
   '<h3>ごはんを足す</h3><p>食事中は「器のそばへ」で戻ると「ごはん追加」が出ます。食べ終わったあとも、器をタップするか「ごはん追加」で器の中を見られます。「器に足す」で追加。お世話の肉球は１日１回です。</p>'+
-  '<h3>台所へ</h3><p>ベッドと机の間の小さなコンロをタップ。ホットケーキを焼いたら、猫の前足に注目。拭くときは汚れの上で指を動かします。途中で部屋に戻っても続きから遊べます。</p>'+
+  '<h3>台所へ</h3><p>ベッドと机の間の小さなコンロをタップ。「ホットケーキを焼く」かフライパンをタップ。焼き上がったら、小麦粉の袋と猫の前足に注目。拭くときは汚れの上で指を動かします。途中で部屋に戻っても続きから遊べます。</p>'+
   '<h3>猫が押すスタンプ</h3><p>左下の肉球でカードを確認。20個で次のカードへ。あふれた印も残ります。「なでる」→「匂いをかぐ」で肉球か鼻先をタップ。猫吸いが０回でも試せます。しつこくすると猫パンチも。違うお世話を２つすると「なでる」から猫吸いを試せます。手帳の「あるある図鑑」で初めて見た動きを再生できます。</p>'+
   '<h3>日記を見返す</h3><p>手帳を開いて、日付や種類の見出しを押すと本文が読めます。「日別」で同じ種類の記録を見比べたり、「種類別」で昨日だけに絞ったりできます。</p>'+
   '<h3>今の一枚を残す</h3><p>「撮影」で場面を止め、文字を添えて保存。録画できる端末では、開始後に「■ 停止」を押すと動画を見返せます。図鑑の「猫スリラー」は専用曲付きです。図鑑から書き出した動画は無音です。</p>'+
@@ -6995,7 +7064,16 @@ function kitchenHint(k){
   if(!k.dirt)return '下僕「もうそこには行かないでね……」';
   return '下僕「うちの子、こんなに白かった？」';
  }
- return ({idle:'いい匂いがしそうな台所。',mix:'じゅわっ、ふつふつ……',reach:k.t<1.8?'ホットケーキが焼けた。':'カサッ……。',paw:'……すぽっ。',fall:'ぼふっ！',safe:'下僕「危ない、危ない。」',tidy:k.washed?'ふわふわ。さっそく毛づくろい。':'猫も床も、きれいになった。'})[k.phase];
+ if(k.phase==='mix'){
+  const t=k.t;
+  if(t<1.36)return 'ホットケーキの生地を、とろ〜り。';
+  if(t<bake.flip)return 'ふつふつ……。';
+  if(t<bake.off)return 'くるっ！　いい焼き色。';
+  if(t<bake.butter)return '火を消して、フライパンを片付けよう。';
+  if(t<bake.serve)return 'バターをのせて、できあがり！';
+  return '下僕「よし、焼けた！」';
+ }
+ return ({idle:'ホットケーキを焼こう。',reach:k.t<1.8?'あっ、小麦粉の袋が開いたまま。':'カサッ……。',paw:'……すぽっ。',fall:'ぼふっ！',safe:'下僕「危ない、危ない。」',tidy:k.washed?'ふわふわ。さっそく毛づくろい。':'猫も床も、きれいになった。'})[k.phase];
 }
 function kitchenPanel(k){
  const action=(id,label,enabled=true,style='')=>'<button data-act="kit-'+id+'" class="'+style+'"'+(enabled?'':' disabled')+'>'+label+'</button>';
@@ -7006,7 +7084,7 @@ function kitchenPanel(k){
  if(k.wiping)return row(action('tool','前足を拭いています',false));
  if(!room)return row(m==='dry'?action('fan','風を当てる',!k.fan,'mint'):action('tool',m==='rinse'?'シャワーブラシ':m==='sweep'?'ぞうきん':'タオル',false))+row(gripButton(),back);
  const floor=phase==='floor',paw=phase==='paw';
- return row(debris(k)?action('pick',pickupHints.has(k)?'目印を消す':'目印',true,'sun'):action('cook','料理する',phase==='idle','mint'),action('bag','袋をしまう',phase==='reach'||paw,'mint'),action('door',k.closed?'扉を開ける':'扉を閉める',floor))+
+ return row(debris(k)?action('pick',pickupHints.has(k)?'目印を消す':'目印',true,'sun'):action('cook',phase==='idle'?'ホットケーキを焼く':phase==='mix'?'調理中':'調理済み',phase==='idle','mint'),action('bag','袋をしまう',phase==='reach'||paw,'mint'),action('door',k.closed?'扉を開ける':'扉を閉める',floor))+
   row(action('cat',k.dirt===1&&!k.wet?'前足を拭く':k.wet&&!k.dirt?'乾かす':'お風呂',paw||floor&&(k.dirt||k.wet),'mint'),!kitchenDirty(k)&&roomDirty(k)?action('mop','部屋を拭く',true,'mint'):action('floor','床を拭く',floor&&kitchenDirty(k),'mint'))+row(back);
 }
 function kitchenPanelKey(k){
@@ -7109,7 +7187,7 @@ function kitchenPress(pt){
  if(k.run?.plate==='fall'&&dist(pt,fallingDish(k.run))<45)activate('kit-plate');
  else if(k.run&&pt.x>250&&pt.y<145)activate('kit-vase');
  else if(pt.x<148&&pt.y<190&&['paw','reach'].includes(k.phase))activate('kit-bag');
- else if(k.phase==='idle'&&pt.y<206)activate('kit-cook');
+ else if(k.phase==='idle'&&pt.x>=119&&pt.x<=257&&pt.y>=78&&pt.y<=144)activate('kit-cook');
  // White tracks are painted on top of the debris and remain a separate job.
  else if(!k.run&&k.phase==='floor'&&(flourSpots.some((p,i)=>(k.floor&1<<i)&&dist(pt,p)<(i?radius:21))||k.extra?.some(p=>dist(pt,p)<radius)))activate('kit-floor');
  else if(pickup)press.drop=pickup.bit;
@@ -8360,7 +8438,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.35.1',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.36.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -9260,7 +9338,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.35.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.36.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -9272,16 +9350,16 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.35.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.36.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.35.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.36.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
-  btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄'):'')+
+  btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
  (web?'<input readonly id="checkUrl" aria-label="このイベントのリンク" value="'+esc(checkUrl(c))+'">'+btn('copy-'+c.id,'リンクをコピー')+'<small role="status" id="copyReport"></small>':'')+
@@ -9350,11 +9428,16 @@ function checkAction(id){
  if(recording){flash('録画を停止してから切り替えてください。');return true}
  unlockScore();
  if(menu==='checks')checkScroll=$('checkList').scrollTop;
+ if(id==='check-bake'){
+  const v=checkState();v.coatId=previewId();v.clock=3600;
+  enterKitchen(v);startTrial(v,false,checks.find(c=>c.id==='night'));
+  return true;
+ }
  if(id==='checks')checkMenu();
  else if(id==='check-clear'){checkQuery=checkGroup='';checkScroll=0;checkMenu()}
  else if(id==='check-retry'&&currentCheck){
   const v=JSON.parse(trial);
-  if(currentCheck.id==='night'){
+  if(currentCheck.id==='night'&&v.kitchen.run){
    v.kitchen.run.track=racePreview||(Math.random()<.5?'A':'B');
    v.kitchen.run.delay=previewDelay??raceTiming();
   }
@@ -9726,7 +9809,14 @@ function loop(now){
     save();
    }
   }
-  if(kitchenBefore==='mix'&&s.kitchen.phase==='reach'&&!trial)tryNight(s,Date.now());
+  if(kitchenBefore==='mix'&&s.kitchen.phase==='reach'){
+   if(!trial)tryNight(s,Date.now());
+   else if(currentCheck?.id==='night'){
+    beginRace(s.kitchen,1);
+    if(racePreview)s.kitchen.run.track=racePreview;
+    s.kitchen.run.delay=previewDelay??raceTiming();
+   }
+  }
   if(kitchenBefore&&kitchenBefore!==s.kitchen.phase){
    save();
    if(s.kitchen.phase==='fall')touchSound('land');
@@ -9814,5 +9904,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.35.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.36.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
