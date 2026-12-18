@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.32.0"><link rel="manifest" href="./manifest.webmanifest?v=0.32.0">
+<link rel="icon" href="./icon.svg?v=0.33.0"><link rel="manifest" href="./manifest.webmanifest?v=0.33.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -271,7 +271,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.32.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.33.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -1022,7 +1022,13 @@ function rankName(d,lv){
 const jobKind=id=>id.replace(/^\d+/,'');
 const jobDay=id=>parseInt(id,10);
 const faceValue=(d,i)=>d.grades?.[d.jobs[i]]?.value??(i<d.legacy&&jobKind(d.jobs[i])==='food'?2:chores[jobKind(d.jobs[i])][1]);
+const scentEntries={
+ pads:'肉球の香り',tuck:'嗅ぐ寸前にすっ',push:'肉球で鼻ぺちゃ',claw:'鼻に爪、ちくっ',
+ sniffBack:'お互いにすんすん',turn:'鼻先でぷいっ',chomp:'鼻にガブッ！',slap:'嗅ぎすぎ注意'
+};
+const scentId=k=>'scent-'+k;
 const endings={
+ ...Object.fromEntries(Object.entries(scentEntries).map(([k,name])=>[scentId(k),name])),
  wormTrap:'おなかは罠',wormRoll:'いもむしごろごろ',thriller:'猫スリラー',
  napStill:'寝息のおすそわけ',napEar:'耳だけぴくっ',napTail:'しっぽだけご立腹',napPush:'肉球でお断り',napSwat:'寝起きの一発',
  idleClaws:'気まぐれにバリバリ',idleNap:'ぴったりの寝床',
@@ -1375,6 +1381,7 @@ function replayFlehmen(f,day){
  return v;
 }
 function frameState(frame,day){
+ if(frame[0]==='scent')return {scent:{part:frame[1],result:frame[2],t:frame[3]/100},catTime:frame[4]/100};
  if(frame[0]==='flehmen')return replayFlehmen(frame,day);
  if(frame[0]==='kitchen')return {kitchen:replayKitchen(frame)};
  if(frame[0]==='hug')return {diary:{hug:{t:frame[1]/100,result:frame[2]}}};
@@ -1388,9 +1395,17 @@ function frameState(frame,day){
 function witness(s,id){
  const d=s.diary;
  if(!id||d.album.some(e=>e.id===id))return;
- const end=id==='flehmen'&&s.house.flehmen?flehmenPose(s):pose(s);
+ let end=id==='flehmen'&&s.house.flehmen?flehmenPose(s):pose(s);
  const maxFrames=id==='wormRoll'?wormFrames:id==='flehmen'?flehmenMax:frameMax;
  const frames=(id==='flehmen'?d.reel:d.reel.filter(f=>f[0]===end[0])).slice(1-maxFrames);
+ if(id.startsWith('scent-')&&s.scent){
+  // Rebuild this short deterministic take, without a previous attempt or idle frames.
+  const {part,result,t}=s.scent;
+  frames.length=0;
+  const sample=ms=>['scent',part,result,ms,Math.max(0,Math.round((s.catTime-t)*100)+ms)];
+  for(let i=0;i<scentEnd*100;i+=10)frames.push(sample(i));
+  end=sample(scentEnd*100);
+ }
  if(id==='thriller')frames.length=0;
  frames.push(end);
  d.album.push({id,day:s.day,name:s.name,coatId:s.coatId??defaultCoat,frames});
@@ -1470,6 +1485,7 @@ function validDiary(s){
   }
   if(f[0]==='kitchen')return (f.length===11||(f.length===17||(f.length===18||f.length===19&&Number.isInteger(f[18])&&num(f[18],(1<<26)-1))&&Number.isInteger(f[17])&&num(f[17],15))&&[11,13,15].every(i=>bit(f[i]))&&
    Number.isInteger(f[12])&&num(f[12],3)&&Number.isInteger(f[14])&&num(f[14],f[9])&&spots(f[16]))&&kitchenPhases.includes(f[1])&&f.slice(2,10).every(Number.isSafeInteger)&&num(f[9],2)&&['','saved','tipped'].includes(f[10])&&num(f[2])&&num(f[3],fullCoat)&&num(f[4],fullCoat)&&num(f[5],63)&&num(f[6],5)&&bit(f[7])&&bit(f[8]);
+  if(f[0]==='scent')return f.length===5&&validScentResult(f[1],f[2])&&Number.isInteger(f[3])&&num(f[3],265)&&num(f[4],1e14);
   if(f[0]==='hug')return f.length===3&&num(f[1],500)&&hugs.includes(f[2]);
   if(f[0]==='sniff')return (f.length===4||f.length===6&&Object.hasOwn(napSniffs,f[4])&&bit(f[5]))&&num(f[1],600)&&bit(f[2])&&smells.includes(f[3]);
   if(f[0]==='nose')return f.length===3&&num(f[1],360)&&['open','quiet','cross',''].includes(f[2]);
@@ -1589,6 +1605,11 @@ function tickScent(v,dt){
   v.diary.scentJoy=(v.diary.scentJoy||0)+1;
   note(v,scentResponses[a.result][2]);
  }
+ if(before<scentEnd&&a.t===scentEnd)witness(v,scentId(a.result));
+}
+function validScentResult(part,k){
+ return typeof part==='string'&&Object.hasOwn(scentSpots,part)&&
+  (k==='slap'||(part==='nose'?['chomp','sniffBack','turn']:['claw','push','tuck','pads']).includes(k));
 }
 function validScent(v){
  const a=v.scent,j=v.diary?.scentJoy;
@@ -1599,8 +1620,7 @@ function validScent(v){
  if(a===undefined)return true;
  if(!a||v.scene!=='pet'||v.napTouch||v.finger||petLocked(v.touch))return false;
  if(a.part==='')return a.result===''&&a.t===0;
- return Object.hasOwn(scentSpots,a.part)&&typeof a.part==='string'&&Number.isFinite(a.t)&&a.t>=0&&a.t<=scentEnd&&
-  (a.result==='slap'||(a.part==='nose'?['chomp','sniffBack','turn']:['claw','push','tuck','pads']).includes(a.result));
+ return validScentResult(a.part,a.result)&&Number.isFinite(a.t)&&a.t>=0&&a.t<=scentEnd;
 }
 
 'use strict';
@@ -4854,7 +4874,7 @@ function drawNapClose(s){
  }
  g.save();g.translate(180,250);g.scale(4.12,4.12);g.translate(-scratchBowl.x,-scratchBowl.y);
  cardboardBowl();
- bowlPose({phase:'bowlSleep',time:2+elapsed,right},{kind,t,belly,peek,wake});
+ bowlPose({phase:'bowlSleep',time:2+elapsed,right},{kind,t,belly,peek,wake,lift});
  g.restore();
  g.save();
  if(right){g.translate(360,0);g.scale(-1,1)}
@@ -4871,8 +4891,18 @@ function drawNapClose(s){
    }
   }
   if(lift){
-   const x=166+(Math.min(220,noseX+2)-166)*lift,y=208+(Math.max(128,noseY-5)-208)*lift;
-   limb(166+6*lift,208-16*lift,x,y,14);toesUp(x,y,1.94);
+   // Move the near paw from its actual resting point in bowlPose.
+   const x=175+(Math.min(219,noseX-3)-175)*lift+14*Math.sin(Math.PI*lift);
+   const y=234+(Math.max(132,noseY)-234)*lift;
+   const elbowX=183+19*lift,elbowY=221-46*lift;
+   shape([181,201,elbowX,elbowY,x,y],null,ink,32);
+   shape([181,201,elbowX,elbowY,x,y],null,catStyle.fur,25);
+   // The shoulder sits under the chin. Keep the face in front of the joint.
+   g.save();g.translate(180,250-4.12*4);g.scale(4.12*.56,4.12*.56);
+   face(-19,-28+Math.sin((2+elapsed)*2.8),!wake,.31);
+   g.restore();
+   if(lift<.16){g.save();g.translate(x,y);g.scale(2.3,2.3);paw(0,0);g.restore()}
+   else toesUp(x,y,1.94);
    if(kind==='swat'&&t>=1.08&&t<1.31)spark(x+13,y-11,12);
   }
  }else if(p.active&&t<1.4){
@@ -4913,6 +4943,7 @@ function bowlPose(l,response){
  paw(hip-2,-7);
  oval(-12,-25+4*tuck,15,14,catStyle.bib);
  for(const d of [-1,1]){
+  if(d===1&&response?.lift>0)continue;
   const p=(beat+(d===1?1:0))%2;
   const pull=active?Math.sin((p-.5)*Math.PI):0;
   const x=-23+d*11+13*pull+10*tuck;
@@ -6251,7 +6282,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.32.0　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.33.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -6301,6 +6332,7 @@ function settingsPage(){
  row(btn('bgm','BGM '+(settings.bgm===false?'切':'入')),btn('effects','効果音・喉の音 '+(settings.effects===false?'切':'入')))+
  '<p><small>喉を鳴らすときは、研究室の「やわらか」23Hzでゴロゴロ。音と振動は別々に切り替えられます。振動は対応端末のみ。</small></p>'+
  btn('flehmenRates','フレーメン反応の出現率')+btn('thrillerRates','猫スリラーの出現率')+
+ btn('catStep','猫スリラーの曲　'+(settings.catStep?'Smooth Steps':'従来曲')+'　⇄')+
  (trial?'<p>個別検証中。通しの記録を保護しています。</p>':
  '<h3>このブラウザの記録</h3><p>'+esc(problem||'自動保存。別の端末へ移る場合は書き出してください。')+'</p>'+
  (started?btn('dump','書き出す'):'')+row(btn('load','読み込む'),btn('backup','退避分を確認'))+
@@ -6454,6 +6486,11 @@ function activate(id,style=''){
   const state=fresh(s.name);state.p={...side};beginPet(state,id);return startTrial(state);
  }
  if(outcomes.includes(id)){const state=fresh(s.name,id);beginFlow(state,'dawn');return startTrial(state)}
+ if(id==='catStep'){
+  settings.catStep=!settings.catStep;
+  try{localStorage.setItem(config,JSON.stringify(settings))}catch{}
+  return settingsPage();
+ }
  if(['bgm','effects'].includes(id)){
   settings[id]=settings[id]===false;
   try{localStorage.setItem(config,JSON.stringify(settings))}catch{}
@@ -7828,7 +7865,7 @@ function paintAlbumFrame(v,f,copy,i){
   else if(f[0]==='kitchen')drawKitchen(copy);
   else{
    g.drawImage(home,0,0,360,360);
-   if(copy.diary?.sniff?.nap)drawNapClose(copy);else if(f[0]==='nose')drawGreeting(copy);else if(f[0]==='hug')drawHug(copy);else drawSniff(copy);
+   if(f[0]==='scent')drawScent(copy);else if(copy.diary?.sniff?.nap)drawNapClose(copy);else if(f[0]==='nose')drawGreeting(copy);else if(f[0]==='hug')drawHug(copy);else drawSniff(copy);
   }
   $('elapsed').value=i+1;
  }finally{g=main}
@@ -8110,7 +8147,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.32.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.33.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -8134,12 +8171,14 @@ function syncThriller(owner){
   thrillCue?.source?.stop();thrillCue=null;return;
  }
  // Decode in the gap but never start the cue before the reflex is visible.
- if(at<thrillPause){music.voice('thriller').catch(()=>{});return}
+ const preview=typeof currentCheck!=='undefined'&&currentCheck?.id==='thriller-step';
+ const track=preview||settings.catStep?'Smooth-Steps':'thriller';
+ if(at<thrillPause){music.voice(track).catch(()=>{});return}
  if(thrillCue?.owner===owner)return;
  thrillCue?.source?.stop();
  const cue=thrillCue={owner};
- music.voice('thriller').then(buffer=>{
-  const offset=owner.t-thrillPause;
+ music.voice(track).then(buffer=>{
+  const offset=owner.t-thrillPause-(track==="Smooth-Steps"?thrillImpact:0);
   if(thrillCue!==cue||offset>=buffer.duration)return;
   const src=cue.source=audio.createBufferSource(),gain=audio.createGain();
   gain.gain.value=.66;src.buffer=buffer;src.connect(gain);gain.connect(gameOutput());
@@ -8683,6 +8722,9 @@ function registerChecks(){
  add('thriller-nap','猫スリラー・昼寝','眠っていた猫に触れた瞬間から。',v=>{
   napCheck(v);v.life.time=4;tryThrill(v,'nap',Math.random,true);
  },'','thriller');
+ add('thriller-step','猫スリラー・別曲「Smooth Steps」','昼寝の場面で新しい曲を試します。音とBGMをオンにしてください。',v=>{
+  napCheck(v);v.life.time=4;tryThrill(v,'nap',Math.random,true);
+ },'','thriller');
  add('thriller-toy','猫スリラー・じゃらし','着地した猫に羽が当たった瞬間から。',v=>{
   checkToy(v,'miss');prepareUntil(v,()=>v.toy.phase==='miss');
   moveGrip(v,245,274);tryThrill(v,'toy',Math.random,true);
@@ -8834,10 +8876,13 @@ function registerChecks(){
  },'hugRound','around');
  group='猫吸い';
  add('scent','猫吸い入門編','「匂いをかぐ」を選んで、肉球か鼻先にタップ。猫吸い０回から試せます。',v=>beginPet(v,'quiet'));
- for(const [part,id,title] of [['left','claw','肉球に鼻を寄せたら爪が…'],['nose','chomp','鼻先にガブッ']]){
-  add('scent-'+id,title,'下僕の鼻に注目。続けて嗅ぐと、猫パンチも。',v=>{
-   beginPet(v,'quiet');startScent(v);tryScent(v,part,0);
-  });
+ for(const [part,id,roll] of [['left','claw',0],['nose','chomp',0],['right','push',.4],['left','pads',.8],
+  ['left','tuck',.6],['nose','sniffBack',.8],['nose','turn',.95],['right','slap',0]]){
+  add(scentId(id),scentEntries[id],'下僕の鼻に注目。反応が終わると図鑑に登録されます。',v=>{
+   beginPet(v,'quiet');startScent(v);
+   if(id==='slap'){v.scentCount=1;v.scentUntil=v.catTime+10}
+   tryScent(v,part,roll);
+  },'',scentId(id));
  }
  for(const [id,base] of [['bliss','smellBliss'],['zen','smellZen'],['escape','smellEscape']]){
   add(id,dailyTrials[base],'お世話２つを終えて、顔を寄せたところから。',v=>{
@@ -8935,7 +8980,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.32.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.33.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -8947,12 +8992,12 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.32.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.33.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.32.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.33.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  coatSelector()+btn('jump-'+c.id,'確認を始める','sun')+(c.base?btn('manual-'+c.id,'個別検証の条件から試す'):'')+
  '<p><small>確認中の記録は終了時に消えます。</small></p>'+
@@ -9369,6 +9414,7 @@ function loop(now){
   while(dt>0){const step=Math.min(dt,.04);tick(s,step,!!press?.catTap);dt-=step}
   if(s.scent){
    const {t,result}=s.scent;
+   if(beforeScent<scentEnd&&t===scentEnd)save();
    if(beforeScent<.58&&t>=.58)touchSound('sniff');
    if(beforeScent<scentHit&&t>=scentHit){
     touchSound(({slap:'swat',claw:'nip',chomp:'nip',push:'thump',sniffBack:'sniff'})[result]||'fur');
@@ -9466,5 +9512,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.32.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.33.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
