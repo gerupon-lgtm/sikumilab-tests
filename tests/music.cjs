@@ -116,4 +116,4 @@ async function dojo(){
  console.log('Idle exit stops the match track, skips result cues and restarts from the intro OK');
  console.log('dojo start, pause, replay and mute OK');
 }
-(async()=>{await offline('cat-days',9);await offline('neko-punch',5);await dojo()})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{await offline('cat-days',13);await offline('neko-punch',5);await dojo()})().catch(e=>{console.error(e);process.exitCode=1});
