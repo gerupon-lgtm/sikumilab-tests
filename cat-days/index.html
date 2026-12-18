@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.36.1"><link rel="manifest" href="./manifest.webmanifest?v=0.36.1">
+<link rel="icon" href="./icon.svg?v=0.36.2"><link rel="manifest" href="./manifest.webmanifest?v=0.36.2">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -273,7 +273,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.36.1</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.36.2</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -6552,7 +6552,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.36.1　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.36.2　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -8450,7 +8450,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.36.1',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.36.2',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -8461,14 +8461,14 @@ function stopThriller(){
  thrillCue?.source?.stop();thrillCue=null;
  impactSource?.stop();impactSource=null;
 }
-function syncThriller(owner){
+function syncThriller(owner,when=audio?.currentTime??0){
  const at=owner.t-thrillImpact;
  if(at<0)return;
  if(!heardImpact.has(owner)){
   heardImpact.add(owner);
   music.stop();
   const kind=owner.e?.thrill?.kind||owner.kind;
-  if(at<.16)impactSource=touchSound({race:'lid',toy:'swat',nap:'touch'}[kind],0,!!owner.e);
+  if(at<.16)impactSource=touchSound({race:'lid',toy:'swat',nap:'touch'}[kind],0,!!owner.e,when);
  }
  if(!settings.sound||settings.bgm===false||document.hidden||!audio?.decodeAudioData||owner.t>=thrillMusicEnd){
   thrillCue?.source?.stop();thrillCue=null;return;
@@ -8494,10 +8494,10 @@ const raceTiming=()=>[0,1,2].includes(settings.raceTiming)?settings.raceTiming:1
 const raceTime=n=>(n.lap-1)*8.4+n.t;
 const raceStarts=new WeakSet();
 let raceCue=null;
-function stopRaceMusic(){
+function stopRaceMusic(when=0){
  const cue=raceCue;
  raceCue=null;
- for(const source of cue?.sources||[])source.stop();
+ for(const source of cue?.sources||[])source.stop(when);
 }
 function syncRaceMusic(n){
  const enabled=settings.sound&&settings.bgm!==false&&!document.hidden&&!popup.open&&audio?.decodeAudioData;
@@ -8545,8 +8545,12 @@ function syncRaceMusic(n){
  return true;
 }
 function syncMusic(){
- if(s.thrill?.t>=thrillImpact)stopRaceMusic();
- if(s.thrill?.t>=thrillImpact&&!popup.open)return syncThriller(s.thrill);
+ if(s.thrill?.t>=thrillImpact){
+  // Cut every lap segment on the same audio clock tick as the impact.
+  const when=audio?.currentTime??0;
+  stopRaceMusic(when);
+  if(!popup.open)return syncThriller(s.thrill,when);
+ }
  stopThriller();
  if(syncRaceMusic(s.scene==='kitchen'?s.kitchen?.run:null))return;
  if(!settings.sound||settings.bgm===false||document.hidden||popup.open||!audio){
@@ -8861,9 +8865,14 @@ function touchSamples(id,hz=24000){
  }
  switch(id){
  case 'lid':
-  soft(0,.032,.48,460,8100);
-  for(const [hz,amp] of [[625,.19],[1087,.13],[1713,.092],[2980,.05]]){
-   tap(0,hz,amp,.31);tap(.113,hz,amp*.36,.16);
+  // Thin steel rim, floor thud and the smaller rebound at pi/14.
+  for(const [at,level] of [[0,1],[.027,.49],[Math.PI/14,.55],[.257,.23]]){
+   soft(at,.016,.84*level,650,9400);
+   tap(at,153,.29*level,.068);
+   for(const [f,a,decay] of [[379,.18,15],[586,.22,13],[937,.18,16],[1381,.15,19],[2052,.13,24],[2896,.095,23],[4137,.08,37],[6120,.065,52]]){
+    add(at,.308,(t,u)=>level*a*Math.exp(-decay*t)*
+     (Math.sin(tau*f*t)+.48*Math.sin(tau*(f*1.013+5)*t)));
+   }
   }
   break;
  case 'thump':
@@ -8889,13 +8898,13 @@ function touchSamples(id,hz=24000){
  case 'swat':soft(0,.06,.228,460,3250);tap(.009,259,.092,.11);break;
  }
  // Keep strokes gentle, with a clearer onset for taps and the nose greeting.
- const gain={lid:1.25,thump:1.6,stamp:1.55,touch:1.97,fur:2,nuzzle:1.46,nose:1.89,sniff:2.1,paws:2.2,land:1.58,nip:1.25,softBrush:.83,brush:2,swat:1.08}[id];
+ const gain={lid:.786,thump:1.6,stamp:1.55,touch:1.97,fur:2,nuzzle:1.46,nose:1.89,sniff:2.1,paws:2.2,land:1.58,nip:1.25,softBrush:.83,brush:2,swat:1.08}[id];
  for(let i=0;i<data.length;i++)data[i]*=gain;
  return data;
 }
 let lastTouchState=null;
 const touchTimes=new Map();
-function touchSound(id,cooldown=.12,replay=false){
+function touchSound(id,cooldown=.12,replay=false,when){
  if(!effectsEnabled()||!audio||document.hidden||(popup.open&&!replay)||audio.state==='suspended')return;
  if(lastTouchState!==s){touchTimes.clear();lastTouchState=s}
  const dt=s.catTime-(touchTimes.get(id)??-Infinity);
@@ -8906,7 +8915,7 @@ function touchSound(id,cooldown=.12,replay=false){
    buffer.copyToChannel(samples,0);touchBuffers.set(id,buffer);
   }
   const src=audio.createBufferSource();src.buffer=touchBuffers.get(id);
-  src.connect(gameOutput());playShort(src,audio.currentTime,src.buffer.duration);
+  src.connect(gameOutput());playShort(src,when??audio.currentTime,src.buffer.duration);
   if(!replay)touchTimes.set(id,s.catTime);
   return src;
  }catch{}
@@ -9350,7 +9359,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.36.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.36.2</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -9362,13 +9371,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.36.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.36.2'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.36.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.36.2</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -9916,5 +9925,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.36.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.36.2',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
