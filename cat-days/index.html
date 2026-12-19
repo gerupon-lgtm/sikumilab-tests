@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.53.0"><link rel="manifest" href="./manifest.webmanifest?v=0.53.0">
+<link rel="icon" href="./icon.svg?v=0.54.0"><link rel="manifest" href="./manifest.webmanifest?v=0.54.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -97,6 +97,20 @@ canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-a
 .quizChoices button:nth-child(3) b{background:#ffafa0}
 .quizResult{align-content:center;text-align:center;background:#302b4c;border-radius:8px;font-size:14px}
 .quizResult strong{font-size:17px;color:#ffda83}
+.quizWin{gap:2px;line-height:1.24}.quizWin small{color:#a3f2dc;font-size:13px}
+.guideScroll{overflow:auto;min-height:0;overscroll-behavior:contain;font-size:14px;line-height:1.6;padding:1px 4px 12px}
+.guideScore{padding:10px 14px;border-radius:10px;background:#144949;border:1px solid #7adbc8;color:#fff3d3;text-align:center}
+.guideScore b{display:block;color:#a3f2dc;letter-spacing:.1em}
+.guideScore strong{font-size:26px;color:#ffe190;margin-left:6px}
+.guideScore progress{display:block;width:100%;height:10px;accent-color:#ffdb7b;margin:5px 0}
+.guideScroll dl,.guideScroll ol{padding:3px 10px;background:#1c1b31;border-radius:8px;margin:6px 0}
+.guideScroll dl div,.guideScroll li{display:flex;gap:10px;padding:8px 0}
+.guideScroll dl div+div,.guideScroll li+li{border-top:1px dashed #534f69}
+.guideScroll dt,.guideScroll li span{color:#9ae5d4;flex:none}
+.guideScroll dd{margin:0;text-align:right;flex:1}
+.guideScroll li span{width:4em;text-align:right}
+.guideScroll small{color:#c8c5db}.guideScroll .guideTrial{color:#ffdb7b}
+#popup .notebook .guideScroll h3{font-size:16px;color:#ffe190;margin:14px 0 3px}
 @media(orientation:portrait) and (max-height:640px){
  .quizChoices,.quizResult{grid-row:span 2}
  .quizChoices{grid-template-rows:1fr;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -352,7 +366,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.53.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.54.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -1230,18 +1244,18 @@ function yesterdayDamage(s){
  }
  return '';
 }
-function topicAnswer(s,topic,roll){
- if(topic==='yesterday')return yesterdayDamage(s);
- // The same cat keeps its favourite from day to day.
- if(topic==='taste')return s.hearty?'paste':s.nature==='patient'?'dry':'fish';
- const preference={
+const quizPreferences={
   where:{playful:'bag',sensitive:'carton',patient:'basket'},
   jump:{playful:'feather',sensitive:'mouse',patient:'ball'},
   want:{playful:'play',sensitive:'door',patient:'meal'},
   meows:{playful:'three',sensitive:'one',patient:'two'}
  };
+function topicAnswer(s,topic,roll){
+ if(topic==='yesterday')return yesterdayDamage(s);
+ // The same cat keeps its favourite from day to day.
+ if(topic==='taste')return s.hearty?'paste':s.nature==='patient'?'dry':'fish';
  const ids=Object.keys(quizTopics[topic][2]);
- const weights=ids.map(id=>(preference[topic][s.nature]===id?6:2)+
+ const weights=ids.map(id=>(quizPreferences[topic][s.nature]===id?6:2)+
   (id==='meal'?foodInterest(s):id==='one'&&s.sleepy?6:0));
  let ticket=roll*weights.reduce((sum,n)=>sum+n,0);
  return ids.find((_,i)=>(ticket-=weights[i])<0)??ids[2];
@@ -1287,6 +1301,35 @@ function topicTick(s,dt){
  }
  return q.show>=({where:3.65,jump:2.65,want:3.25,meows:1+quizCalls(q)*.93,taste:3.45,yesterday:4.45})[q.topic];
 }
+// IDs are local to one household. The original resident in older saves is cat 1.
+// A quiz pins its subject before the player chooses, independently of names and coats.
+function residentId(s){return s.catId??1}
+function insight(s,id=residentId(s)){return s.catGuides?.[id]?.correct??0}
+const insightTitles=[
+ [1,'気のせい'],[5,'猫の観察者'],[10,'話が通じる下僕'],[30,'猫心の理解者'],
+ [50,'専門家'],[100,'の専属通訳'],[222,'前世は猫'],[999,'猫より猫に詳しい下僕']
+];
+function insightTitle(name,level){
+ const [at,label]=level;
+ return (at===50||at===100?name:'')+label;
+}
+function validGuides(s){
+ if(s.catId!==undefined&&(!Number.isSafeInteger(s.catId)||s.catId<1))return false;
+ const entries=s.catGuides;
+ if(entries===undefined)return true;
+ return !!entries&&typeof entries==='object'&&!Array.isArray(entries)&&
+  Object.entries(entries).every(([key,v])=>Number.isSafeInteger(+key)&&+key>0&&String(+key)===key&&
+   v&&Number.isSafeInteger(v.correct)&&v.correct>=1&&['playful','patient','sensitive'].includes(v.nature)&&
+   typeof v.hearty==='boolean');
+}
+function finishPrediction(s,q){
+ q.phase='result';q.t=0;
+ if(q.options[q.pick]!==q.answer)return;
+ q.catId??=residentId(s);
+ const correct=insight(s,q.catId)+1;
+ s.catGuides??={};
+ s.catGuides[q.catId]={correct,nature:s.nature,hearty:!!s.hearty};
+}
 function startQuiz(s,forced='',random=Math.random,topic=''){
  if(topic&&(!Object.hasOwn(quizTopics,topic)||!quizEligible(s,topic)))return false;
  ensureNature(s);
@@ -1299,7 +1342,7 @@ function startQuiz(s,forced='',random=Math.random,topic=''){
   [options[i],options[j]]=[options[j],options[i]];
  }
  const answer=forced||(topic?topicAnswer(s,topic,random()):quizAnswer(s,options,random()));
- s.quiz={phase:'ask',options,answer,pick:-1,t:0};
+ s.quiz={phase:'ask',catId:residentId(s),options,answer,pick:-1,t:0};
  if(topic)s.quiz.topic=topic;
  return true;
 }
@@ -1318,9 +1361,11 @@ function offerQuiz(s,random=Math.random){
  if(topic==='yesterday')h.recalled=true;
  return true;
 }
-function pickQuiz(s,i){
+function pickQuiz(s,i,random=Math.random){
  const q=s.quiz;
  if(q?.phase!=='ask'||!Number.isInteger(i)||i<0||i>2)return false;
+ // Save this draw with the answer. A reload cannot reroll a cuddle.
+ if(q.options[i]===q.answer&&random()<.10)q.cuddle=true;
  q.pick=i;q.phase='reveal';q.t=0;return true;
 }
 function tickQuiz(s,dt){
@@ -1335,13 +1380,25 @@ function tickQuiz(s,dt){
    if(!topicTick(s,dt))return;
    if(q.topic!=='yesterday')restCat(s,3);
   }else storyTick(s,dt);
-  if(s.life.phase==='rest'){q.phase='result';q.t=0}
- }else if(q.phase==='result'&&q.t>=2.8)delete s.quiz;
+  if(s.life.phase==='rest')finishPrediction(s,q);
+ }else if(q.phase==='result'&&q.t>=2.8){
+  if(!q.cuddle){delete s.quiz;return}
+  q.phase='affection';q.t=0;
+  s.life.right=sideFor(s.p,s.cat);
+  roomPhase(s.life,'toNuzzle');
+ }else if(q.phase==='affection'){
+  tickTap(s,dt);
+  if(s.life.phase==='rest')delete s.quiz;
+ }
 }
 function validQuiz(s){
+ if(!validGuides(s))return false;
  const at=s.house?.quizAt;
  if(at!==undefined&&(!Number.isFinite(at)||at<0))return false;
  const q=s.quiz;if(q===undefined)return true;
+ if(q?.catId!==undefined&&q.catId!==residentId(s))return false;
+ if(q?.cuddle!==undefined&&(q.cuddle!==true||q.phase==='ask'||q.options?.[q.pick]!==q.answer))return false;
+ if(q?.phase==='affection'&&(!q.cuddle||!insight(s)))return false;
  if(q?.topic!==undefined){
   if(typeof q.topic!=='string'||!Object.hasOwn(quizTopics,q.topic)||
      q.topic==='yesterday'&&q.answer!==yesterdayDamage(s)||
@@ -1349,11 +1406,12 @@ function validQuiz(s){
  }
  return !!q&&s.scene==='room'&&!!s.house&&!s.flow&&!s.relocation&&!s.thrill&&!s.chore&&
   !s.target&&!s.action&&!s.intro&&['empty','done'].includes(s.meal)&&
-  ['ask','reveal','act','result'].includes(q.phase)&&Number.isFinite(q.t)&&q.t>=0&&q.t<30&&
+  ['ask','reveal','act','result','affection'].includes(q.phase)&&Number.isFinite(q.t)&&q.t>=0&&q.t<30&&
   Array.isArray(q.options)&&q.options.length===3&&new Set(q.options).size===3&&
   q.options.every(id=>typeof id==='string'&&(q.topic?Object.hasOwn(quizTopics[q.topic][2],id):Object.hasOwn(quizMoves,id)&&storyFits(s,id)))&&
   q.options.includes(q.answer)&&Number.isInteger(q.pick)&&(q.phase==='ask'?q.pick===-1:q.pick>=0&&q.pick<3)&&
-  s.life?.phase===(q.phase==='act'&&!q.topic?q.answer:'rest');
+  (q.phase==='affection'?['toNuzzle','headRub'].includes(s.life?.phase):
+   s.life?.phase===(q.phase==='act'&&!q.topic?q.answer:'rest'));
 }
 
 // One-room activities use the existing cat clock and walking routes.
@@ -3265,6 +3323,7 @@ function adoptKitten(name,id,gender){
  ensureNature(v);
  v.hearty=Math.random()<1/3;
  v.coatId=kittens[id].coat;
+ v.catId=1;
  v.adoption={id,gender,stage:'kitten'};
  v.residence='studio';
  return v;
@@ -6874,6 +6933,14 @@ function storyCat(s){
 function drawQuiz(s){
  const q=s.quiz;
  if(q.phase==='act')return;
+ if(q.phase==='affection'){
+  if(s.life.phase==='headRub'){
+   const t=s.life.time;
+   g.save();g.globalAlpha=smooth(t,.15,.4)*(1-smooth(t,1.74,2.12));
+   heart(s.cat.x-10,s.cat.y-64-t*9);g.restore();
+  }
+  return;
+ }
  const won=q.options[q.pick]===q.answer;
  const title=q.phase==='ask'?s.name+'クイズ':q.phase==='reveal'?'せいかいは！':won?'大正解！':'ざんねん！';
  const y=s.cat.y<152?276:20;
@@ -8805,7 +8872,7 @@ function help(){
   s.scene==='food'?'器をタップするか、黄色いボタンでカリカリを入れます。「戻る」なら入れずに部屋へ戻ります。':
   '下中央の赤いお鍋が台所の入口です。左下のベッドで腰をおろせます。水は水色の器、トイレは右下の砂の入った箱。床に砂が残ったら「掃除機」かトイレをタップ。床をタップすると、青い服のあなたが歩きます。床を少し長押ししてから指をずらしても歩けます。ボウルで眠っているときは猫をタップすると寝姿のままなでたり、猫吸いを試せます。普段は猫を１回タップすると、そのままの画面で反応します。２回続けてタップするか「なでる」を選ぶと接写になります。器や机、猫じゃらしのほか、右上の扉、左の箱にも触れます。箱は２回に分けて開け、中身を出せます。上の名前を押すと呼びかけます。「おいで」「こら！」は短押し、長押し、連打ができます。';
  display('help',heading('どう遊ぶ？')+btn('lesson','はじめての遊び方を見る','sun')+'<p>'+here+'</p>'+
-  '<h3>'+esc(s.name)+'クイズ</h3><p>部屋でのんびりしていると、突然の三択。次の行動、隠れ場所、飛びつく物、お願い、鳴く回数、好きな食べ物を当てよう。昨日何かを壊した日は思い出の問題も。消音でも吹き出しで鳴いた回数が分かります。</p>'+
+  '<h3>'+esc(s.name)+'クイズ</h3><p>部屋でのんびりしていると、突然の三択。次の行動、隠れ場所、飛びつく物、お願い、鳴く回数、好きな食べ物を当てよう。昨日何かを壊した日は思い出の問題も。消音でも吹き出しで鳴いた回数が分かります。正解すると愛猫理解度が１上がり、たまに甘えに来ます。手帳の「取扱説明書」で発見と称号を確認できます。</p>'+
   '<h3>バウンドキャッチボール</h3><p>食事の前後に「なでる」→「ボール遊び」。'+ballHelp+'</p>'+
   '<h3>ねこぱんち道場</h3><p>足首にちょいっ。猫に勝負を挑まれたら「勝負を受ける」を選べます。ごはんを出す前や食べ終わったあとなら「なでる」→「ねこぱんち」からも遊べます。</p>'+
   '<h3>猫のしぐさを見て、ひとつ試す</h3><p>どこへ行く？　何を見ている？　気になったら、下のボタンからお世話や声かけを選べます。そっと見守るのも自由です。</p>'+
@@ -9072,6 +9139,7 @@ function activate(id,style=''){
   if(['book','card','album','error','restore'].includes(menu))return close();
   close();break;
  case 'book':return book();
+ case 'catGuide':return catGuide();
  case 'skip':break;
  case 'replay':{const state=firstMorning(s.name);beginFlow(state,'dawn');return startTrial(state)}
  case 'purpose':return purpose();
@@ -9347,6 +9415,8 @@ function quizCaption(s){
  const q=s.quiz;
  if(q.phase==='ask')return s.name+(q.topic?quizTopics[q.topic][1]:'はこのあと、何をするでしょうか？');
  if(q.phase==='reveal')return 'せいかいは……！';
+ if(q.phase==='affection')return s.life.phase==='toNuzzle'?s.name+'がこちらにやってきた。':
+  q.answer==='sofa-tease'?'下僕「……許す。」':'下僕「……分かってたよ。」';
  if(q.topic){
   if(q.phase==='act')return q.topic==='yesterday'?'昨日の様子を思い出してみよう。':
    q.topic==='meows'?(quizCall(q)?quizCall(q)+'回目　にゃあ！':'耳をすませて……'):s.name+'の動きに注目……';
@@ -9362,6 +9432,14 @@ function quizPanel(s){
  if(q.phase==='ask')return '<div class="quizChoices">'+q.options.map((id,i)=>
   btn('quiz-'+i,'<b>'+['Ａ','Ｂ','Ｃ'][i]+'</b><span>'+quizLabel(q,id)+'</span>')).join('')+'</div>';
  const result=q.phase==='result';
+ if(q.phase==='affection')return '<div class="quizResult"><strong>'+esc(s.name)+'の甘えタイム</strong><span>当ててくれて、うれしかったのかな。</span></div>';
+ if(result&&chosen===q.answer&&q.catId&&insight(s)){
+  const n=insight(s),rank=insightTitles.find(([at])=>at===n);
+  const entry=guideEntries(s).find(([at])=>at===n);
+  const news=rank?'新称号　'+esc(insightTitle(s.name,rank)):entry?'取扱説明書に「'+entry[1]+'」を追加':'手帳で取扱説明書を見る';
+  return '<div class="quizResult quizWin"><span>正解！　'+quizLabel(q,q.answer)+'</span>'+
+   '<strong>愛猫理解度 ＋1　累計 '+n+'</strong><small>'+news+'</small></div>';
+ }
  return '<div class="quizResult"><span>下僕の予想　'+quizLabel(q,chosen)+'</span><strong>'+
   (result?(chosen===q.answer?'正解！　':'残念！　')+quizLabel(q,q.answer):'見届けよう！')+'</strong></div>';
 }
@@ -9538,7 +9616,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'</div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.53.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.54.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -10027,7 +10105,7 @@ function book(byKind=false,filter=''){
   '<div class="bookCount" role="status">日記　'+(filter?'該当 ':'全 ')+total+' 件</div>'+
   '<div id="journalList" tabindex="0" aria-label="日記の記録">'+(!filter?carrierNotes(s):'')+journalList()+
   (s.day>=2?btn('replay','記録を残して、最初から試す','link'):'')+'</div>'+
-  row(btn('album','あるある図鑑','mint'),btn('card','スタンプカード'))+'</section>';
+  row(btn('album','あるある図鑑','mint'),btn('card','スタンプカード'),btn('catGuide','取扱説明書','sun'))+'</section>';
  const restore=menu==='book'?(byKind?'journal-topics':'journal-daily'):'';
  display('book',html);
  $('journalFilter').onchange=e=>{book(byKind,e.target.value);$('journalFilter').focus?.({preventScroll:true})};
@@ -10050,6 +10128,45 @@ function journalAction(id){
  const summary=next.querySelector('summary');
  if(!summary)next.tabIndex=-1;
  (summary||next).focus({preventScroll:true});
+}
+
+// Keep these hints in sync with the actual choice weights and favourite food.
+function guideEntries(v){
+ const profile=v.catGuides?.[residentId(v)];
+ const nature=profile?.nature||v.nature||'patient';
+ const favourite=topic=>quizTopics[topic][2][quizPreferences[topic][nature]];
+ return [
+  [1,'性格',{playful:'好奇心旺盛。動くものが気になる。',patient:'おっとり。ゆっくり付き合って。',sensitive:'慎重派。そっと近づいて。'}[nature]],
+  [3,'好物',quizTopics.taste[2][topicAnswer(profile||v,'taste',0)]],
+  [5,'好きなおもちゃ',favourite('jump')],
+  [8,'隠れ場所',favourite('where')+'がお気に入り。'],
+  [12,'鳴き方',favourite('meows')+'鳴くことが多い。眠いときは短め。'],
+  [15,'苦手なこと',{sensitive:'長いなでなで。短めに切り上げよう。',patient:'キャリーに誘うとき、指にはつられにくい。',playful:'じっと待つだけではキャリーに入りにくい。'}[nature]],
+  [20,'甘えたいとき','自分から近づいて、手のひらにおでこをすりすり。クイズに正解したあとも、たまに。']
+ ];
+}
+function catGuide(){
+ const n=insight(s),entries=guideEntries(s);
+ const title=insightTitles.filter(([at])=>n>=at).pop();
+ const next=insightTitles.find(([at])=>n<at);
+ const unlocked=entries.filter(([at])=>n>=at).length;
+ const ranks=insightTitles.map(level=>{
+  const [at]=level;
+  return '<li><span>'+at+'回</span>'+(n>=at?esc(insightTitle(s.name,level)):'？？？')+'</li>';
+ }).join('');
+ const facts=entries.map(([at,key,value])=>'<div><dt>'+key+'</dt><dd>'+
+  (n>=at?esc(value):'<small>？？？　あと'+(at-n)+'問</small>')+'</dd></div>').join('');
+ display('catGuide','<section class="notebook catGuide"><div class="bookTitle">'+heading('うちの子取扱説明書')+
+  btn('book','手帳へ')+'</div><div class="guideScroll" tabindex="0">'+
+  '<div class="guideScore"><b>'+esc(s.name)+'</b><span>愛猫理解度 <strong>'+n+'</strong></span>'+
+  '<div>'+(title?esc(insightTitle(s.name,title)):'最初の称号まであと１問')+'</div>'+
+  '<progress value="'+n+'" max="'+(next?.[0]||n)+'" aria-label="次の称号までの正解数"></progress>'+
+  '<small>'+(next?'次の称号まであと'+(next[0]-n)+'問':'すべての称号を獲得！')+'</small></div>'+
+  '<p>クイズに正解するたびに理解度が１上がります。お世話スタンプとは別の記録です。</p>'+
+  (trial?'<p class="guideTrial">イベント確認中の記録は本編に残りません。</p>':'')+
+  '<h3>分かったこと　'+unlocked+' / '+entries.length+'</h3><dl>'+facts+'</dl>'+
+  '<small>※ 本書の内容は、'+esc(s.name)+'の気分により予告なく変更される場合があります。</small>'+
+  '<h3>これまでの称号</h3><ol>'+ranks+'</ol></div></section>');
 }
 
 // Only copy canvases. No screen, camera or microphone permissions.
@@ -11290,7 +11407,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.53.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.54.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -12234,6 +12351,13 @@ function registerChecks(){
    startQuiz(v,'',Math.random,topic);
   });
  }
+ add('quiz-cuddle','正解後の甘え・すりすり','爪とぎを当てた直後から。30回目の正解で称号を獲得し、必ず甘えに来ます。手帳の取扱説明書も確認できます。',v=>{
+  v.nature=s.nature||'playful';v.hearty=!!s.hearty;v.residence='studio';
+  v.catGuides={1:{correct:29,nature:v.nature,hearty:v.hearty}};
+  startQuiz(v,'sofa-tease');
+  pickQuiz(v,v.quiz.options.indexOf('sofa-tease'),()=>0);
+  prepareUntil(v,()=>v.quiz.phase==='result');
+ });
  group='バウンドキャッチボール';
  for(const [kind,title,hint] of [
   ['play','通常の対戦','「ボールを投げる」で開始。返球が左の輪に入ったらタップ。'],
@@ -12328,7 +12452,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.53.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.54.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -12340,13 +12464,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.53.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.54.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.53.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.54.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -12850,7 +12974,7 @@ function loop(now){
    const dx=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),dy=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
    move(s,s.p.x+dx*8,s.p.y+dy*8)
   }
-  const previousQuiz=s.quiz?.phase,previousCall=s.quiz&&quizCall(s.quiz);
+  const previousLife=s.life.phase,previousQuiz=s.quiz?.phase,previousCall=s.quiz&&quizCall(s.quiz);
   const previousOffer=dojoOffer(s);
   const beforeScent=s.scent?.t;
   const beforeNap=s.diary.sniff?.tried?s.diary.sniff.t:-1;
@@ -12863,6 +12987,7 @@ function loop(now){
   const previousFinger=s.finger,priorStamp=s.diary.stamp,priorTime=priorStamp?.t||0,priorHug=s.diary.hug?.t||0;
   while(dt>0){const step=Math.min(dt,.04);tick(s,step,!!press?.catTap);dt-=step}
   if(s.quiz&&quizCall(s.quiz)>previousCall)touchSound('meow');
+  if(s.quiz?.phase==='affection'&&s.life.phase==='headRub'&&previousLife!=='headRub')touchSound('nuzzle',1);
   if(previousQuiz!==s.quiz?.phase){
    if(s.quiz?.phase==='result')sound(s.quiz.options[s.quiz.pick]===s.quiz.answer?990:410);
    save();
@@ -12988,5 +13113,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.53.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.54.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
