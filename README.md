@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | [もなかのゴロゴロ研究室](https://gerupon-lgtm.github.io/sikumilab-tests/purr-touch/) | なでる操作、音の質感、Androidの振動を比較する | [説明と検証手順](purr-touch/README.md) |
 | [ねこぱんち道場](https://gerupon-lgtm.github.io/sikumilab-tests/?v=0.10.0#neko-punch) | 開始画面で5秒待つと効果音だけのデモ。試合中に10秒間手を出さないと猫が立ち去る。本番の対戦曲は「一撃必敗」。早すぎるグー、フェイント、回避、幸福度と満足度を試す | [説明と検証手順](neko-punch/README.md) |
-| [下僕の日常　猫と暮らす日々](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.61.0) | 初めての遊び方、猫からの４通りの勝負の誘い、６種類の住まいと引っ越し、転勤、キャリーへの誘い方、場面別のBGM、窓辺の猫とひとり遊び、食事と追加のごはん、掃除前と用を足した後を含むフレーメン反応と出現率設定、猫じゃらしの引っ張り合い、鼻チョン、ゴロゴロ、扉と箱、抱っこ、猫吸い、台所とお風呂、夜中の大運動会、20マスの押印、掃除と膝乗り、ソファの爪とぎと爪痕、道場、撮影、日別・種類別の日記、あるある図鑑の登録通知と収集数 | [試し方](cat-days/README.md) ／ [イベント確認を開く](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.61.0#events) |
+| [下僕の日常　猫と暮らす日々](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.62.0) | 初めての遊び方、猫からの４通りの勝負の誘い、６種類の住まいと引っ越し、転勤、キャリーへの誘い方、場面別のBGM、窓辺の猫とひとり遊び、食事と追加のごはん、掃除前と用を足した後を含むフレーメン反応と出現率設定、猫じゃらしの引っ張り合い、鼻チョン、ゴロゴロ、扉と箱、抱っこ、猫吸い、台所とお風呂、夜中の大運動会、20マスの押印、掃除と膝乗り、ソファの爪とぎと爪痕、道場、撮影、日別・種類別の日記、あるある図鑑の登録通知と収集数 | [試し方](cat-days/README.md) ／ [イベント確認を開く](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.62.0#events) |
 
 ## 構成
 
