@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.60.5"><link rel="manifest" href="./manifest.webmanifest?v=0.60.5">
+<link rel="icon" href="./icon.svg?v=0.60.6"><link rel="manifest" href="./manifest.webmanifest?v=0.60.6">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -205,6 +205,18 @@ input,select{padding:8px;border-radius:6px;border:1px solid #938dab;background:#
 .inline input{width:52%;text-align:center}
 button.link{border:0;box-shadow:none;background:none;color:#97e6d8;text-decoration:underline;text-underline-offset:4px;font-size:14px;margin:0}
 #popup .split{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#popup .howTo{text-align:left;overflow-wrap:anywhere}
+#popup .howTo h2{margin:0 0 12px;text-align:center}
+#popup .howTo h3{font-size:16px;margin:16px 0 8px;color:#ffdb88}
+#popup .nowHelp{border-left:3px solid #7fdcca;border-radius:5px;background:#193d43;padding:10px 13px;margin-bottom:8px}
+#popup .nowHelp h3{margin:0}
+#popup .howTo p{font-size:15px;line-height:1.65;margin:8px 0 0;white-space:pre-line}
+#popup .howTo details{margin:5px 0;border:1px solid #514d71;border-radius:9px;background:#1b1a30}
+#popup .howTo details[open]{border-color:#7fdcca;padding-bottom:12px}
+#popup .howTo summary{padding:12px 10px;min-height:46px;line-height:1.45;font-weight:bold}
+#popup .howTo details[open] summary{color:#ffdb88;background:#34314e;border-radius:9px 9px 0 0}
+#popup .howTo details p{padding:0 12px}
+#popup .howTo summary:focus-visible{outline:2px solid #ffdb88}
 #popup .thread{border-left:3px solid #7fdcca;padding-left:12px}
 #popup .thread p{font-size:14px}
 #panel .welcome{display:flex;align-items:center;text-align:center;justify-content:center;flex-direction:column;background:#2c2a49;border-radius:9px;gap:3px;padding:3px;line-height:1.25}
@@ -400,7 +412,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.60.5</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.60.6</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -9365,42 +9377,13 @@ function sceneSoundButton(){
 function purpose(){
  fromGuide=menu;
  display('purpose',heading('テストの目的と、見てほしいところ')+
- '<p>猫のしぐさを見て、自分から接し方を変えたくなるかを試します。<b>今は食事中の接し方だけが、翌朝の動きに残ります。</b></p>'+
+ '<p>猫のしぐさを見て、自分から接し方を変えたくなるかを試します。<b>食事中の接し方が、翌朝のしぐさにどう表れるかに注目してください。</b></p>'+
  '<div class="thread"><h3>手を止めたとき</h3><p>「今度は何をするんだろう」と、もう少し眺めていたくなった。</p><h3>１日目　「何か言いたいのかな？」</h3><p>猫がどこを見て、どう動いたか。それをきっかけに、やってみたいことが浮かんだ。</p>'+
  '<h3>お世話のあと　「あ、変わった」</h3><p>自分が動いたり、待ったりしたときの猫の反応に気づき、次の行動を自分で選べた。</p>'+
  '<h3>２日目　「昨日のこと、覚えてる？」</h3><p>手帳を開く前に、昨日の自分の行動と今朝の猫の様子が結びついた。</p></div>'+
  '<p><b>ここまで感じられたら、試作の狙いは達成です。</b>１通りで十分。伝わらなかったところは、ゲームの改善点です。</p>'+
  '<h3>猫じゃらしで遊んだら</h3><p>捕まったあと、思わず引っ張り返した？　そのあとの反応に「さっきまであんなに夢中だったのに」と笑えたら、狙いどおりです。</p>'+
  btn('guideBack','戻る','mint'))
-}
-function help(){
- const here=s.quiz?'三択を選んで猫の動きを見届けよう。昨日の問題では思い出が流れます。':s.match?.ball?ballHelp:s.match?'ねこぱんち道場。合図のあとで画面か下のボタンを長押し。猫が飛び出して「！」が見えたときに離します。手を出さずに10秒経つと、猫が飽きて立ち去ります。PCはスペースキーでも遊べます。':s.scene==='hug'?'両腕でそっと抱き上げます。下ろすタイミングは自由です。':s.scene==='sniff'?'猫の顔を見て、近づくか選びます。手を引いたら、また後で。顔を寄せると、結果にかかわらず１回使います。':s.scene==='toy'?'「持ち方」で操作する方向を選べます。黄色い持ち手をドラッグするか、「直接」で羽を動かします。捕まっても、そのまま横に引けます。「片づける」でいつでも部屋に戻れます。':
-  s.scene==='pet'?'頭や背中を指でなぞります。手を止めたとき、なで続けたときの反応を見てみよう。いつでも部屋に戻れます。':
-  s.scene==='kitchen'?'台所では料理ができます。袋や猫に触れたり、下のボタンで動けます。床は黄色い柄を動かして拭きます。シャワーブラシで汚れをなぞります。「持ち方」で柄やタオルを持つ手の向きを選べます。落ちた物は１つずつタップして拾い、粉と足跡は「床を拭く」で掃除します。前足や水滴を直接なぞっても拭けます。「あとで続ける」でひと休みできます。':
-  s.scene==='food'?'器をタップするか、黄色いボタンでカリカリを入れます。「戻る」なら入れずに部屋へ戻ります。':
-  '下中央の赤いお鍋が台所の入口です。左下のベッドで腰をおろせます。水は水色の器、トイレは右下の砂の入った箱。床に砂が残ったら「掃除機」かトイレをタップ。床をタップすると、青い服のあなたが歩きます。床を少し長押ししてから指をずらしても歩けます。ボウルで眠っているときは猫をタップすると寝姿のままなでたり、猫吸いを試せます。普段は猫を１回タップすると、そのままの画面で反応します。２回続けてタップするか「なでる」を選ぶと接写になります。器や机、猫じゃらしのほか、右上の扉はタップで開閉できます。猫がお願いしたら「扉を開ける」、廊下に出たら「扉を閉める」も試してみてね。左の箱にも触れます。箱は２回に分けて開け、中身を出せます。上の名前を押すと呼びかけます。「おいで」「こら！」は短押し、長押し、連打ができます。';
- display('help',heading('どう遊ぶ？')+btn('lesson','はじめての遊び方を見る','sun')+
-  '<details><summary>よく使う操作と条件</summary>'+
-  '<p><b>翌日へ</b>　食事前はごはんを用意するか、今日は見送るか選べます。食事中は食べ終わるまで待ちます。振り返りで「おやすみなさい」を押すまで日付は進みません。</p>'+
-  '<p><b>掃除と住まい</b>　砂が散ったら「掃除機」かトイレをタップ。引っ越しや家計は「住まい」から。転勤の打診中は「転勤の話」と表示されます。</p>'+
-  '<p><b>なでる</b>　食事の前後に抱っこ、ねこぱんち、ボール遊びを試せます。違うお世話を２つすると猫吸いが１回増えます。</p>'+
-  '<p><b>記録</b>　左下の肉球でスタンプカードを確認。「手帳」から日記、図鑑、取扱説明書も開けます。</p></details><p>'+here+'</p>'+
-  (trial?'':'<h3>ひと休みするとき</h3><p>右下の「中断」を押すと、その場で保存します。「保存して中断しました」と出たら閉じて大丈夫です。次はタイトルの「つづきから」で再開できます。再開時は３秒間、場面と案内が止まります。操作するとすぐに動き出します。</p>')+
-  '<h3>'+esc(s.name)+'クイズ</h3><p>部屋でのんびりしていると、突然の三択。次の行動、隠れ場所、飛びつく物、お願い、鳴く回数、好きな食べ物を当てよう。昨日何かを壊した日は思い出の問題も。消音でも吹き出しで鳴いた回数が分かります。正解すると愛猫理解度が１上がり、たまに甘えに来ます。手帳の「取扱説明書」で発見と称号を確認できます。</p>'+
-  '<h3>バウンドキャッチボール</h3><p>食事の前後に「なでる」→「ボール遊び」。'+ballHelp+'</p>'+
-  '<h3>ねこぱんち道場</h3><p>足首にちょいっ。猫に勝負を挑まれたら「勝負を受ける」を選べます。ごはんを出す前や食べ終わったあとなら「なでる」→「ねこぱんち」からも遊べます。</p>'+
-  '<h3>子猫の成長</h3><p>お迎えから７日目に若猫、30日目に成猫になります。成長するのはゲーム内で朝を迎えたとき。更新前から暮らしていた子も、若猫で少なくとも７日間過ごします。手帳を開くと今の成長段階がわかります。</p>'+
-  '<h3>猫のしぐさを見て、ひとつ試す</h3><p>どこへ行く？　何を見ている？　気になったら、下のボタンからお世話や声かけを選べます。そっと見守るのも自由です。</p>'+
-  '<h3>ごはんを足す</h3><p>食事中は「器のそばへ」で戻ると「ごはん追加」が出ます。食べ終わったあとも、器をタップするか「ごはん追加」で器の中を見られます。「器に足す」で追加。お世話の肉球は１日１回です。</p>'+
-  '<h3>台所へ</h3><p>ベッドと机の間の小さなコンロをタップ。「ホットケーキを焼く」かフライパンをタップ。焼き上がったら、小麦粉の袋と猫の前足に注目。拭くときは汚れの上で指を動かします。途中で部屋に戻っても続きから遊べます。</p>'+
-  '<h3>夜中の大運動会</h3><p>端末の時計で午前０時から４時前まで。猫と一緒に台所でホットケーキを焼くと、焼き上がりに走り出すことも。チャンスは一晩に一度。「翌日へ」で進むのはゲーム内の時間だけです。</p>'+
-  '<h3>猫が押すスタンプ</h3><p>画面の肉球が左下の枚数表示に飛び込みます。金色はボーナス。左下の肉球を押すとカードを見られます。自動で開くのは20個で満タンになったときと昇格時です。あふれた印も残ります。「なでる」→「匂いをかぐ」で肉球か鼻先をタップ。猫吸いが０回でも試せます。しつこくすると猫パンチも。違うお世話を２つすると「なでる」から猫吸いを試せます。手帳の「あるある図鑑」で初めて見た動きを再生できます。</p>'+
-  '<h3>日記を見返す</h3><p>手帳を開いて、日付や種類の見出しを押すと本文が読めます。「日別」で同じ種類の記録を見比べたり、「種類別」で昨日だけに絞ったりできます。</p>'+
-  '<h3>今の一枚を残す</h3><p>「撮影」で場面を止め、文字を添えて保存。録画できる端末では、開始後に「■ 停止」を押すと動画を見返せます。図鑑の「猫スリラー」は専用曲付きです。図鑑から書き出した動画は無音です。</p>'+
-  '<h3>そのあとの様子も見てみる</h3><p>自分が動いたとき、猫はどうした？　ゆっくり眺めて、気になることがあれば別の接し方も試せます。</p>'+
-  '<h3>明日も一緒に</h3><p>「翌日へ」で今日を振り返り、「おやすみなさい」で次の朝へ進みます。食事前なら「今日は食事を見送る」も選べます。</p>'+
-  btn('back','遊びに戻る','mint')+btn('purpose','テストの目的と、見てほしいところ','link')+
-  (trial?row(btn('retry','やり直す'),btn('exit','検証を終了')):btn('replay','記録を残して、最初から試す')))
 }
 function mealChoice(){
  display('mealChoice',heading('今日のごはんはどうする？')+
@@ -10046,6 +10029,159 @@ function quizPanel(s){
   (result?(chosen===q.answer?'正解！　':'残念！　')+quizLabel(q,q.answer):'見届けよう！')+'</strong></div>';
 }
 
+// Keep the first hint specific to the controls currently on screen.
+function movingHelp(j){
+ if(!readyForBoxes(j))return '準備が終わると、次のボタンが使えます。';
+ return ({
+  pack:'「荷物を詰める」で荷造りを始めます。',tape:'「テープで閉じる」で箱を閉じます。',
+  hide:'「音の方へ」で猫を探しましょう。',
+  lure:'道具を選ぶか「'+(j.other?'道具で誘う':'他の誘い方')+'」で誘い方を切り替えます。普段の食べっぷりや指への反応を思い出してみてください。',
+  ready:'「新居へ出発」で引っ越します。取り消すなら出発前に「転居を見送る」を選びます。',
+  unpack:'「キャリーを開ける」で猫を新居へ迎えます。',
+  search:'床をタップするか左右のボタンで移動。「音の方へ」で隠れ場所を探せます。',
+  shy:j.blanket?'「なでる」か「離れて待つ」などを試し、猫のペースで慣れるのを待ちます。':'「毛布を置く」と「なでる」が使えます。離れて待つこともできます。',
+  explore:'猫の探検を見守りましょう。左右のボタンで様子を見に行けます。',
+  settled:'「ここで暮らす」でいつものお世話に戻ります。',
+  tour:'床をタップするか左右のボタンで家を歩きます。「居間に戻る」で散策を終えます。'
+ })[j.stage]||'猫と下僕の動きを見届けてから、次の操作に進みます。';
+}
+const raceHelp='皿は落ちている間に「皿を受ける」。花瓶は棚にあるうちに「花瓶をよける」、粉はこぼれる前に「袋をしまう」を押します。';
+const toolHelp='「持ち方」で柄の向きを選べます。「直接」なら汚れを指でなぞれます。';
+function cookingHelp(k){
+ if(k.pausedRun)return s.meal==='pause'? '食事の途中です。部屋に戻って視線を変えてみましょう。食後に運動会を再開できます。':kitchenSummary(k);
+ if(k.run)return raceTrials.has(k.run)?'この見本では猫と下僕の動きを見届けましょう。':raceHelp;
+ if(k.wiping)return '前足を拭き終わるまで少し待ちましょう。';
+ if(k.mode==='dry')return 'タオルで水滴をなぞって拭きます。「風を当てる」も試せます。'+toolHelp;
+ if(k.mode==='sweep')return 'モップで床の粉と足跡を拭きます。'+toolHelp+' 「あとで続ける」で道具を置きます。';
+ if(k.mode!=='room')return kitchenSummary(k)+' '+toolHelp+' 「あとで続ける」で道具を置きます。';
+ if(k.alone&&s.meal==='pause')return kitchenHint(k);
+ if(finishedKitchen(k))return '片付けは終わりました。「部屋に戻る」でお世話を続けられます。';
+ if(debris(k))return '落ちた物を１つずつタップ。「目印」で残りの場所を確認できます。';
+ if(k.alone)return '猫は部屋で食事中。食べ終わると合流できます。'+(k.phase==='idle'?'「ホットケーキを焼く」で料理を始めます。':'床に汚れがあれば、先に拭けます。');
+ if(k.closed&&k.outside)return '猫は扉の向こうです。「扉を開ける」とお手入れができます。';
+ return k.phase==='idle'?'「ホットケーキを焼く」かフライパンをタップ。焼き上がったら小麦粉の袋に注目。':kitchenSummary(k);
+}
+const dojoHelp='「Fight!」から画面か下のボタンを長押しして手を出し、「！」で離します。PCはスペースキーでも遊べます。';
+function contestHelp(a){
+ if(reviewing(a))return '審議の結果が出たら「異議あり！」で再審議。５秒たつと「見送る」になります。';
+ if(a.phase==='ready')return '速さを選んで「'+s.name+'と遊ぶ」を押します。'+(a.ball?ballHelp:dojoHelp);
+ if(['end','leave','retired'].includes(a.phase))return '結果の表示が終わると、部屋に戻るか、もう一度遊ぶかを選べます。';
+ if(matchLocked(a))return '判定が終わるまで「切り上げる」は使えません。結果を見届けましょう。';
+ if(a.ball)return a.phase==='serveBall'?'「ボールを投げる」をタップ。'+ballHelp:ballHelp;
+ if(nextHandPending(a))return '「次のパーを押しておく」を長押しすると次の一本に備えられます。開始前に離すと取り消せます。';
+ return dojoHelp;
+}
+function currentHelp(){
+ if(s.thrill||s.flow)return playContext()[1];
+ if(s.quiz)return s.quiz.phase==='ask'?'３つの答えから１つをタップ。選んだあとは猫の様子を見届けましょう。':'答え合わせ中です。猫の動きや吹き出しに注目しましょう。';
+ if(dojoOffer(s))return '「勝負を受ける」で道場へ。そのまま待つと見送れます。';
+ if(s.relocation)return movingHelp(s.relocation);
+ if(s.match)return contestHelp(s.match);
+ if(s.scene==='kitchen')return cookingHelp(s.kitchen);
+ if(s.scent)return s.scent.part&&s.scent.t<scentEnd?'匂いをかいでいます。猫の反応が終わると「戻る」が使えます。':'肉球か鼻先をタップ。猫吸いの回数は減りません。「戻る」でなでる画面へ。';
+ if(s.scene==='sniff'){
+  const a=s.diary.sniff;
+  if(a.tried)return sniffDone(a)?'「そっと離れる」で部屋に戻ります。':'猫の反応を待ちましょう。終わると「そっと離れる」が使えます。';
+  return '少し待って「顔を寄せる」と１回使います。「手を引く」なら回数は減りません。';
+ }
+ if(s.scene==='hug'){
+  const {result,t}=s.diary.hug;
+  if(result==='duck'&&t>.8)return '「見送る」か「回り込む」を選びます。';
+  if(result==='slipOut'&&t>2.12||result==='duck'&&t>.56)return '「部屋に戻る」で抱っこを終えます。';
+  return t<.8?'両手を伸ばしています。今なら「手を引く」でやめられます。':'「そっと下ろす」で抱っこを終えられます。';
+ }
+ if(s.scene==='food')return '器か「'+(s.meal==='empty'?'器に出す':'器に足す')+'」をタップ。「戻る」なら入れずに戻ります。';
+ const pause=mealInProgress(s)?' 食事はひと休み。部屋に戻ると再開します。':'';
+ if(s.scene==='toy')return '黄色い持ち手をドラッグ。「持ち方」で「直接」を選ぶと羽を動かせます。捕まっても横に引けます。「片づける」で部屋へ。'+pause;
+ if(s.scene==='pet'){
+  if(s.finger)return '指を出したまま猫の反応を待ちます。「指を引く」でなでる画面に戻ります。'+pause;
+  if(s.napTouch)return '寝姿のまま頭や背中をそっとなぞれます。「そっと離れる」で部屋へ。';
+  if(s.touch.phase==='content')return '「そっと手を引く」で部屋に戻ります。';
+  if(petLocked(s.touch))return '猫の反応が落ち着くまで、なでる手を休めてみましょう。';
+  return '頭や背中を指でゆっくりなぞります。手を止めたときの表情にも注目。'+pause;
+ }
+ if(cleanTrayView(s))return 'お掃除完了。砂をならしたあと、自動で部屋に戻ります。';
+ if(s.chore==='scoop')return (s.house.bits?'スコップで砂の固まりをすくいます。':'左右になぞって砂を平らにならします。')+toolHelp+' 「あとで続ける」で途中でも戻れます。';
+ if(s.chore==='vacuum')return '掃除機の先を床の砂に重ねて吸います。「掃除機をしまう」で中断できます。'+toolHelp;
+ if(s.chore==='mop')return 'モップで白い足跡をなぞります。「床拭きをやめる」で中断できます。'+toolHelp;
+ if(inLap(s))return '膝の上に猫がいます。「立ち上がる」か床をタップして、立つかどうか選びます。';
+ if(s.life.phase==='wormTrap')return '手が離せません。猫が放してくれるまで少し待ちます。';
+ if(outside(s.life.phase)||s.life.phase==='inHall')return '廊下の様子を見守りましょう。扉のボタンが出たら開閉できます。';
+ const control=storyControl(s)||doorControl(s);
+ if(control&&control!=='扉を閉める'&&control!=='扉を開ける')return '「'+control+'」を試せます。猫の様子を見ながら選びましょう。';
+ if(s.life.phase==='doorWait')return '右上の扉か「扉を開ける」をタップ。下僕が扉まで歩きます。';
+ if(s.intro)return '青い服の人があなたです。床をタップして歩くか「操作案内をとばす」でお世話を始めます。';
+ if(s.meal==='pause')return '食事の途中で手が止まったら、器との距離や「猫を見る」「目をそらす」を変えてみましょう。';
+ if(mealInProgress(s))return '食事中も掃除や水替えができます。「器のそばへ」で戻ったり、視線を変えたりしてみましょう。';
+ if(s.house.sand.length)return '床の砂は「掃除機」か右下のトイレをタップして片付けます。';
+ if(roomDirty(s.kitchen))return '白い足跡をタップすると、モップで床を拭けます。';
+ if(s.house.box==='placed'&&dist(s.p,boxAt)<112)return '空き箱を置いたら、床をタップして少し離れてみましょう。';
+ return '床をタップすると青い服の下僕が歩きます。猫を１回タップして反応を見たり、２回続けてタップしてなでたりできます。'+(s.meal==='done'?'「翌日へ」で今日の振り返りへ。':'「ごはん」で器のそばへ。');
+}
+
+function help(){
+ const rank=progress(s.diary);
+ const topic=(title,...lines)=>'<details><summary>'+title+'</summary>'+lines.map(line=>line.startsWith('<p>')?line:'<p>'+line+'</p>').join('')+'</details>';
+ display('help','<div class="howTo">'+heading('どう遊ぶ？')+
+  '<section class="nowHelp"><h3>今の画面の操作</h3><p>'+esc(currentHelp())+'</p></section>'+
+  btn('back','遊びに戻る','mint')+btn('lesson','はじめての遊び方を見る','sun')+
+  '<h3>よく使う操作と条件</h3>'+
+  topic('基本操作と猫との暮らし',
+   '青い服の人があなたです。床をタップして歩くか、少し長押しして指をずらすと進めます。画面が切り替わった直後は、誤操作を防ぐため少しだけボタンが休みます。',
+   '猫を１回タップするとその場で反応。２回続けてタップすると接写になります。上の名前で呼びかけ、「おいで」「こら！」は短押し・長押し・連打を試せます。',
+   '右上の扉をタップして開閉。猫がお願いしたら「扉を開ける」、廊下に出たら「扉を閉める」も試せます。左の箱は２回に分けて開け、空き箱を置いたら少し離れてみましょう。',
+   '左下のベッドで腰を下ろせます。膝に猫がいるときは「立ち上がる」か床をタップ。カーテンに登ったら「猫を下ろす」、障子のある家では破れたあとに「障子を補修」が出ることもあります。',
+   '「猫じゃらし」で黄色い持ち手をドラッグ。捕まっても横に引けます。「持ち方」→「直接」で羽を動かせます。「片づける」で部屋に戻ります。')+
+  topic('ごはんと翌日の迎え方',
+   '「ごはん」→「器に出す」。食べるのをやめたら、器からの距離や「猫を見る」「目をそらす」を変えてみましょう。食事中も水替えや掃除ができます。なでたり猫じゃらしで遊んだりする間は食事を休み、部屋に戻ると再開します。',
+   '「器のそばへ」で近づくと「ごはん追加」が出ます。食後も器をタップして「器に足す」を選べます。追加分は器に残り、お世話の記録は１日１回です。',
+   '食事前の「翌日へ」では「ごはんを用意する」か「今日は食事を見送る」を選べます。食事中は完食を待ち、食後は直接振り返りへ。「おやすみなさい」で初めて日付が進みます。見送ると食事中の接し方は翌朝に反映されません。')+
+  topic('なでる・抱っこ・猫吸い',
+   '「なでる」で頭や背中をなぞり、時々手を止めてみましょう。ボウルで眠っているときは猫をタップすると寝姿のまま触れ合えます。「指をさしだす」は猫の近くで。「指を引く」でほかの操作に戻れます。',
+   '食事の前後に「なでる」から「抱っこ」。手を伸ばす間は「手を引く」、抱き上げたら「そっと下ろす」。猫がかわしたら「見送る」「回り込む」が出ることもあります。',
+   '「匂いをかぐ」で肉球か鼻先をタップ。猫吸いは減りません。「猫吸い」は食事の前後に「なでる」から。少し待って「顔を寄せる」と結果にかかわらず１回使い、「手を引く」なら減りません。',
+   '違う種類のお世話を２つすると１回増えます。スタンプカードでも進み具合を確認できます。',sniffGuide(rank),'「猫吸い０回」の「増やし方」からも確認できます。')+
+  topic('掃除と片付け',
+   '水色の器で水替え、右下の砂の入った箱でトイレ掃除。どちらも１日１回です。スコップで固まりをすくい、左右に動かして砂をならします。「あとで続ける」で途中でも戻れます。',
+   '砂が散ったら「掃除機」かトイレをタップ。部屋の白い足跡は跡をタップしてモップで拭きます。'+toolHelp)+
+  topic('台所とお風呂',
+   '下中央の赤いお鍋をタップ。「ホットケーキを焼く」かフライパンをタップし、袋が開いたら「袋をしまう」。前足だけなら「前足を拭く」、全身に粉が付いたら「お風呂」でシャワーブラシを動かし、タオルで水滴を拭きます。',
+   '扉を閉めると猫が行き来できません。向こう側にいたら「扉を開ける」でお手入れできます。「床を拭く」で粉や足跡を拭き、落ちた物は１つずつタップ。「目印」で残りを確認できます。道具は「あとで続ける」で置けます。',
+   '食事中は下僕だけで台所へ。食後に猫が合流します。途中だった運動会は「運動会を再開」で続きから。',
+   '<b>夜中の大運動会</b>　端末の時計で午前０時から４時前まで。猫と一緒に台所でホットケーキを焼くと、焼き上がりに一晩に一度だけチャンスがあります。「翌日へ」で進むのはゲーム内の時間だけです。'+raceHelp)+
+  topic('スタンプと昇格',
+   'お世話のあとに肉球が左下へ飛びます。金色はボーナス。左下の肉球か「手帳」→「スタンプカード」で、今日の押印と０個査定を確認できます。査定記録に「異議あり！」が出たら再審査を頼めます。',
+   '肉球20個で１枚満了。余りは次のカードに繰り越します。ランクごとに必要な枚数がたまると昇格。カード全体が自動で出るのは満了・昇格のときです。',
+   rank.next?'今は「'+esc(rank.title)+'」。次の「'+esc(rank.next)+'」まであと'+rank.left+'個です。':'今は最高位の「'+esc(rank.title)+'」です。')+
+  topic('ミニゲーム',
+   '食事の前後に「なでる」→「ねこぱんち」または「ボール遊び」。速さを選び「'+esc(s.name)+'と遊ぶ」で開始します。',
+   '<b>ねこぱんち道場</b>　３本先取。'+dojoHelp+' 手を出さずに10秒待つと勝負はおしまい。判定後は「次のパーを押しておく」を長押しして次の一本に備えられます。',
+   '足首にちょいっ、追いかけっこ、遊びの催促、なでているときの猫キックから誘われることも。「勝負を受ける」で道場へ。待つと見送れます。',
+   '<b>バウンドキャッチボール</b>　３点先取。「ボールを投げる」をタップ。'+ballHelp,
+   'どちらも判定中は終了できません。猫による審議が始まったら、判定後に「異議あり！」で再審議。「見送る」か５秒待つと判定が確定します。',
+   '<b>'+esc(s.name)+'クイズ</b>　食事の前後、部屋でのんびりしていると突然の三択。次の行動、隠れ場所、飛びつく物、お願い、鳴く回数、好きな食べ物や昨日の出来事を当てましょう。鳴く回数は吹き出しでも分かります。正解すると愛猫理解度が１上がり、たまに甘えに来ます。')+
+  topic('引っ越しと家計',
+   '「住まい」で手持ちと家賃を確認。毎朝の収入'+homeIncome+'コインから家賃が引かれます。転勤の打診中は「転勤の話」から。「今回は断る」を選んでも不利益はありません。',
+   '「引っ越し先を探す」で無料の内見へ。転居費は新居に到着したときに支払います。出発前なら取り消せます。食事や台所の片付けが途中なら、済ませてから出発しましょう。',
+   '荷造りを終えたら猫をキャリーへ。猫じゃらし、餌、ちゅーる、またたびのほか「他の誘い方」で指や声も試せます。性格や食べっぷりがヒント。急ぐなら「強制捕獲」も選べます。',
+   '新居で「キャリーを開ける」を押し、床をタップするか「音の方へ」で猫を探します。「毛布を置く」となでられます。慣れてきたら「ここで暮らす」でお世話に戻ります。')+
+  topic('成長と愛猫理解度',
+   'ゲーム内で朝を迎えると成長します。７日目に若猫、30日目に成猫へ。以前の版から暮らしていた子も若猫で少なくとも７日間過ごします。体の大きさや動きに注目してみましょう。',
+   '「手帳」で成長段階を確認できます。クイズで理解度が上がると、発見や称号が「手帳」→「取扱説明書」に増えていきます。')+
+  topic('手帳・図鑑・撮影',
+   '「手帳」で日付や種類の見出しを開きます。「日別」で種類を絞り、「種類別」で日付を絞れます。「あるある図鑑」では初めて見た動きを再生できます。',
+   '「撮影」で場面を止め、ひと言を添えて「画像を保存」。対応端末は「録画を始める」→「■ 停止」で最大30秒の動画を確認できます。メニューを開いても録画は止まります。図鑑の猫スリラーは曲付きですが、図鑑から保存する動画は無音です。')+
+  topic('保存・中断・データ移行',
+   '通常の暮らしはこのブラウザに自動保存されます。録画中は先に停止し、右下の「中断」を押します。「保存して中断しました」と出たら閉じて大丈夫です。',
+   'タイトルの「つづきから」で再開。最初の３秒間は場面と案内が止まり、操作するとすぐ動きます。',
+   '端末やブラウザ、サイトを変えるときは先に「設定」→「書き出す」で記録を保存。移行先で「設定」→「読み込む」からファイルを選び、内容を確認して「復元する」を押します。')+
+  topic('設定と便利な機能',
+   '「設定」でBGM、効果音・喉の音、振動、捜索の擬音を調整できます。「画面を消灯しない」を入れると、対応端末ではプレイ中の自動消灯を防げます。',
+   '「設定」→「イベント確認」で気になる場面を個別に試せます。「記録を残して、最初から試す」もお試し用です。どちらも通常の暮らしには保存されません。「検証を終了」で戻れます。')+
+  btn('back','遊びに戻る','mint')+btn('purpose','テストの目的と、見てほしいところ','link')+
+  (trial?row(btn('retry','やり直す'),btn('exit','検証を終了')):btn('replay','記録を残して、最初から試す'))+'</div>');
+}
+
 function housingMenu(){
  const b=wallet(s),h=dwelling(s),why=housingBlock(s);
  const ledger='<div class="ledger"><b>'+h.name+'</b><strong>'+b.coins+' コイン</strong></div>'+
@@ -10237,7 +10373,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.60.5</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.60.6</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -10363,11 +10499,12 @@ function toggleSampleLogo(){
 
 // The guide uses a separate canvas. No simulated taps or changes to the saved room.
 const firstSteps=[
- ['床をタップして歩こう','青い服の人があなたです。行きたい場所の床をタップすると、そこまで歩きます。','猫は自由に動きます。まずは少し近くへ。'],
- ['ごはんを出そう','「ごはん」を押して、器が大きく映ったら「器に出す」をタップ。','そばにいると食べるかな？　少し離れてみるとどうかな？'],
- ['そっと、なでてみよう','猫を２回続けてタップするか、「なでる」を押します。頭や背中を指でゆっくりなぞってみてください。','手を止めたときの顔にもご注目。'],
- ['ねこぱんち道場','猫に足首をちょいっとされたら「勝負を受ける」。食事中でなければ「なでる」→「ねこぱんち」からも遊べます。「ボール遊び」では返球を捕ろう。','速さを選んで「○○と遊ぶ」。長押しで手を出し、「！」が出たら離そう。'],
- ['今日のことを手帳に','「手帳」で今日の出来事を読めます。「翌日へ」で今日を振り返り、「おやすみなさい」で次の朝へ。食事前はごはんを出すか見送るか選べます。','食べっぷりや指への反応は、引っ越しでキャリーに誘うときのヒントに。']
+ ['床をタップして歩こう','青い服の人があなたです。床をタップして猫のそばへ。猫は自由に動きます。','猫を１回タップして、どんな反応をするか見てみましょう。'],
+ ['ごはんを出そう','「ごはん」を押して、器が大きく映ったら「器に出す」をタップ。','食べるのをやめたら、少し離れたり「猫を見る」「目をそらす」を試したりしてみましょう。'],
+ ['そっと、なでてみよう','猫を２回続けてタップするか「なでる」を押して、頭や背中をゆっくりなぞります。','食事中になでたり猫じゃらしで遊んだりすると、ごはんはひと休み。部屋に戻ると再開します。'],
+ ['ねこぱんち道場','食事の前後に「なでる」→「ねこぱんち」。速さを選んで「○○と遊ぶ」を押します。','「Fight!」で長押し。「！」が出たら離します。猫から誘われたときは「勝負を受ける」でも遊べます。'],
+ ['バウンドキャッチボール','食事の前後に「なでる」→「ボール遊び」。速さを選んで「○○と遊ぶ」を押します。','「ボールを投げる」をタップ。返ってきたボールが左の輪に入ったら、もう一度タップ！'],
+ ['今日のことを手帳に','「手帳」で今日の出来事を確認。「翌日へ」で振り返り、「おやすみなさい」で次の朝へ。食事前はごはんを出すか見送るか選べます。','続きはまた今度、というときは右下の「中断」で保存できます。']
 ];
 let lesson=0;
 function tutorial(page=0){
@@ -10376,7 +10513,7 @@ function tutorial(page=0){
  const [title,body,hint]=firstSteps[page],last=page===firstSteps.length-1;
  welcomeScreen('tutorial','<div class="lesson"><canvas id="welcomeArt" width="360" height="144" aria-hidden="true"></canvas>'+
   '<div class="welcomeBody"><small>'+esc(s.name)+'との暮らし　'+(page+1)+' / '+firstSteps.length+'</small>'+
-  '<h2 tabindex="-1">'+title+'</h2><p>'+body+'</p><p class="tip">'+esc(hint.replace('○○',()=>s.name))+'</p>'+
+  '<h2 tabindex="-1">'+title+'</h2><p>'+esc(body.replace('○○',()=>s.name))+'</p><p class="tip">'+esc(trial&&last?'お試し中の記録は通常の暮らしに保存されません。':hint)+'</p>'+
   '<div class="row">'+(page?btn('lesson-prev','前へ'):'')+btn(last?'lesson-end':'lesson-next',last?destination:'次へ','sun')+'</div>'+
   (last?'<small>「遊び方」からいつでも読めます</small>':btn('lesson-end','スキップして'+destination,'link'))+'</div></div>');
  popup.querySelector?.('h2')?.focus({preventScroll:true});
@@ -10391,7 +10528,7 @@ function drawLesson(t){
   r(0,80+22*i,360,2,'#d7804b');
   for(let x=30+60*(i%2);x<360;x+=120)r(x,82+22*i,2,20,'#d7804b');
  }
- const x=[267,226,190,245,239][lesson],size=[.56,.77,.98,.83,.76][lesson];
+ const x=[267,226,190,245,282,239][lesson],size=[.56,.77,.98,.83,.71,.76][lesson];
  shadow(x,126,55*size,7);
  const beat=t%2.4;
  const swipe=lesson===3&&beat>.96&&beat<1.52;
@@ -10412,6 +10549,14 @@ function drawLesson(t){
   const pose=Math.round(8*smooth(beat,.1,.45)*(1-smooth(beat,1,1.18)));
   g.drawImage(hands,pose%3*180,Math.floor(pose/3)*128,180,128,31,34,153,109);
   if(swipe){block(169,18,22,32,gold);r(178,23,4,13,ink);r(178,40,4,4,ink)}
+ }else if(lesson===4){
+  const u=Math.min(1,beat/2),x=68+176*(1-Math.abs(2*u-1));
+  const hit=beat>=1.9;
+  g.save();g.lineWidth=5;g.strokeStyle=hit?'#08776d':ink;
+  g.beginPath();g.arc(68,102,23,0,Math.PI*2);g.stroke();g.restore();
+  const y=102-34*Math.abs(Math.sin(2*Math.PI*u));
+  shadow(x,126,12,3);oval(x,y,11,11,ink);oval(x,y,9,9,red);oval(x-3,y-3,3,3,cream);
+  if(hit){block(57,32,22,32,gold);r(66,37,4,13,ink);r(66,54,4,4,ink)}
  }else{
   block(75,44,84,74,aqua);block(81,49,72,63,cream);
   for(let y=58;y<104;y+=11){r(74,y,12,5,ink);r(96,y,43,3,'#ce9469')}
@@ -12142,7 +12287,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.60.5',null);
+const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.60.6',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -13240,7 +13385,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.60.5</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.60.6</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -13252,13 +13397,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.60.5'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.60.6'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.60.5</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.60.6</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -13944,7 +14089,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.60.5';
+ const version='0.60.6';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
