@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.57.0"><link rel="manifest" href="./manifest.webmanifest?v=0.57.0">
+<link rel="icon" href="./icon.svg?v=0.58.0"><link rel="manifest" href="./manifest.webmanifest?v=0.58.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -387,7 +387,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.57.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.58.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -856,7 +856,6 @@ function properties(v,transfer){
 function housingBlock(v){
  if(v.relocation||!freeRoom(v)||v.thrill||v.chore||v.scent||v.intro||inLap(v)||v.action||v.house.flehmen||outside(v.life.phase)||v.life.phase==='inHall'||v.life.phase==='wormTrap')return 'お世話が終わって部屋に戻ったら、また開いてください。';
  if(busyKitchen(v.kitchen))return '台所の用事と小麦粉の片付けを済ませよう。';
- if(v.diary.stamp)return 'スタンプを押し終わるまで待ってね。';
  return '';
 }
 function declineTransfer(v){
@@ -1193,7 +1192,7 @@ function storyControl(s){
  if(canCloseHall(s.life))return '扉を閉める';
  if(m==='hallClosed'&&t>=.45)return '扉を開け直す';
  if(m==='curtain-climb'&&t>1.8&&t<6.85&&!s.house.helping)return '猫を下ろす';
- if(s.house.paper&&s.residence==='garden'&&freeRoom(s)&&!s.chore&&!s.action&&!inLap(s)&&m==='rest')return '障子を補修';
+ if(s.house.paper&&s.residence==='garden'&&ownerRoom(s)&&!s.chore&&!s.action&&!inLap(s)&&m==='rest')return '障子を補修';
  return '';
 }
 function storyAction(s){
@@ -1203,7 +1202,7 @@ function storyAction(s){
   s.house.helping=true;s.target={...curtainCatch};
  }else if(s.life.phase==='rest'){
   delete s.house.paper;note(s,diaryLines.room.patch);
-  startStory(s,'shoji-poke');
+  if(mealInProgress(s))mealReply(s,'paper');else startStory(s,'shoji-poke');
  }else inspect(s,'door');
 }
 function storyCaption(s){
@@ -1568,13 +1567,19 @@ const isHidden=s=>hiddenCat.includes(s.life.phase);
 // Show the finished surface before pulling the camera back to the room.
 const trayHold=1.3,trayFade=.85;
 const mealInProgress=s=>!['empty','done'].includes(s.meal);
-// Only scooping is independent of the cat. Other fixtures retain their usual rules.
 const canScoop=s=>s.scene==='room'&&!s.flow&&!s.house.tray&&!s.house.sand?.length;
 const cleanTrayView=s=>s.scene==='room'&&(s.life.phase==='toTray'&&s.life.time<trayHold||
  s.house?.trayCleanedAt!==undefined&&s.catTime-s.house.trayCleanedAt<trayHold);
 const traySequence=s=>cleanTrayView(s)||s.scene==='room'&&['toTray','relief','digging','dashOut'].includes(s.life.phase);
+// If the owner is away or holding a tool, wait until the room is visible.
+function visitCleanTray(s){
+ if(s.house.trayCleanedAt===undefined||s.scene!=='room'||s.chore||s.meal!=='done')return;
+ roomPhase(s.life,'toTray');
+ s.life.time=Math.min(trayHold,s.catTime-s.house.trayCleanedAt);
+ delete s.house.trayCleanedAt;
+}
 function goToFixture(s,id){
- if(s.chore||!Object.hasOwn(fixtures,id)||!freeRoom(s)&&!(id==='tray'&&canScoop(s)))return false;
+ if(s.chore||!Object.hasOwn(fixtures,id)||!ownerRoom(s))return false;
  enterRoom(s);
  if(id==='tray'&&s.house.sand.length){beginVacuum(s);return true}
  if(s.house[id]===true)return false;
@@ -1584,9 +1589,11 @@ function goToFixture(s,id){
 function arrive(s,id){
  const h=s.house;
  if(id==='water'&&!h.water){
-  h.water=true;note(s,diaryLines.food.water);complete(s,'water');
+  mealReply(s,id);h.water=true;note(s,diaryLines.food.water);complete(s,'water');
  }else if(id==='seat'){
-  roomPhase(s.life,'sitDown');note(s,diaryLines.rest.seat);
+  if(mealInProgress(s)){h.seated=true;mealReply(s,id)}
+  else roomPhase(s.life,'sitDown');
+  note(s,diaryLines.rest.seat);
  }else if(id==='tray'&&canScoop(s)){
   s.chore='scoop';h.bits??=7;h.raked??=0;
   if(h.bits&&!h.traySniffed){
@@ -1708,9 +1715,10 @@ function cleanAt(s,pt,old){
  }
 }
 function beginVacuum(s){
- if(!s.house.sand.length||!freeRoom(s))return;
+ if(!s.house.sand.length||!ownerRoom(s))return;
  s.target=null;s.action='';s.holding=0;stopActivity(s);
- s.chore='vacuum';s.house.head={x:185,y:279};roomPhase(s.life,'scoot');
+ s.chore='vacuum';s.house.head={x:185,y:279};
+ if(mealInProgress(s))mealReply(s,'vacuum');else roomPhase(s.life,'scoot');
 }
 function endChore(s){
  cancelFlehmen(s);
@@ -2045,9 +2053,11 @@ function validMoments(s){
  if(!validNap(s)||!validDodge(s.house?.dodge))return false;
  const h=s.house,p=s.life?.phase;
  const spot=q=>q&&Number.isFinite(q.x)&&Number.isFinite(q.y)&&q.x>=0&&q.x<=360&&q.y>=0&&q.y<=360;
- if(s.chore!==undefined&&(!['scoop','vacuum','mop'].includes(s.chore)||!(s.chore==='scoop'?canScoop(s):freeRoom(s))||s.action||s.target||s.flow))return false;
- if(h.trayCleanedAt!==undefined&&(!h.tray||!mealInProgress(s)||!Number.isFinite(h.trayCleanedAt)||h.trayCleanedAt<0||h.trayCleanedAt>s.catTime))return false;
- if((s.chore==='vacuum')!==(p==='scoot')||s.chore==='vacuum'&&!h.sand?.length)return false;
+ if(s.chore!==undefined&&(!['scoop','vacuum','mop'].includes(s.chore)||!(s.chore==='scoop'?canScoop(s):ownerRoom(s))||s.action||s.target||s.flow))return false;
+ if(h.trayCleanedAt!==undefined&&(!h.tray||s.meal==='empty'||!Number.isFinite(h.trayCleanedAt)||h.trayCleanedAt<0||h.trayCleanedAt>s.catTime))return false;
+ if(h.reply!==undefined&&(!h.reply||!mealInProgress(s)||!['look','startle','approach'].includes(h.reply.kind)||!Number.isFinite(h.reply.left)||h.reply.left<=0||h.reply.left>1.4))return false;
+ if(h.seated!==undefined&&(h.seated!==true||!mealInProgress(s)||s.scene!=='room'))return false;
+ if((s.chore==='vacuum'&&!mealInProgress(s))!==(p==='scoot')||s.chore==='vacuum'&&!h.sand?.length)return false;
  if(s.chore==='mop'&&!roomDirty(s.kitchen))return false;
  if(['vacuum','mop'].includes(s.chore)?!spot(h.head):h.head!==undefined)return false;
  const mask=n=>Number.isInteger(n)&&n>=0&&n<=7;
@@ -2264,9 +2274,39 @@ function appealGrade(s,id,roll=Math.random()){
  if(g.appeal==='yes')complete(s,'mercy');
  return true;
 }
-function freeRoom(s){return s.scene==='room'&&!s.flow&&['empty','done'].includes(s.meal)}
+// Owner actions may overlap a meal. Autonomous room events wait their turn.
+const ownerRoom=s=>s.scene==='room'&&!s.flow;
+function freeRoom(s){return ownerRoom(s)&&!mealInProgress(s)}
+function callInterest(s){
+ ensureNature(s);newFeeling(s);
+ return (s.nature==='playful'?.08:s.nature==='sensitive'?-.06:0)+
+  (s.contact.tone==='open'?.13:s.contact.tone==='cross'?-.17:0);
+}
+function mealReply(s,id,roll=Math.random()){
+ if(!ownerRoom(s)||!mealInProgress(s)||s.life.phase!=='rest')return;
+ ensureNature(s);newFeeling(s);
+ const loud=['hey','vacuum','repeat'].includes(id),friendly=['name','call','box','door'].includes(id);
+ const shy=s.nature==='sensitive',curious=s.nature==='playful';
+ const mood=s.contact.tone;
+ const interest=(friendly?.66:loud?.72:.36)+(curious?.15:shy&&loud?.2:0)
+  +(mood==='open'?.12:mood==='cross'&&!loud?-.22:0)-(s.hearty?.18:0);
+ if(roll>=interest)return;
+ const startled=loud&&roll<(shy?.68:mood==='cross'?.47:.18);
+ const approach=friendly&&roll<(curious?.36:.14)+(mood==='open'?.19:mood==='cross'?-.18:0);
+ const kind=startled?'startle':approach?'approach':'look';
+ s.house.reply={kind,left:startled?.72:approach?1.4:1};
+ s.meal='pause';
+}
+function tickReply(s,dt){
+ const a=s.house.reply;
+ if(!a)return false;
+ a.left-=dt;
+ if(a.left<=0){delete s.house.reply;return false}
+ if(a.kind==='approach'&&dist(s.cat,s.p)>48)walk(s.cat,s.p,67,dt);
+ return true;
+}
 function inspect(s,kind){
- if(!freeRoom(s))return false;
+ if(!ownerRoom(s)||s.chore)return false;
  const h=s.house,l=s.life;
  if(kind==='door'&&canCloseHall(l)){
   h.door='through';note(s,diaryLines.room.through);witness(s,'through');
@@ -2295,6 +2335,7 @@ function useObject(s,kind){
   h.boxPlan||=Math.random()<(s.nature==='sensitive'?.5:.76)?'nest':'ignore';
   note(s,diaryLines.room.put);complete(s,'box');
  }
+ if(mealInProgress(s))return mealReply(s,kind);
  if(kind==='box'&&h.box==='placed'){
   roomPhase(s.life,'toBox');
  }else if(kind==='door')roomPhase(s.life,'toDoor');
@@ -2377,10 +2418,12 @@ function checkRoom(s,dt){
  return true;
 }
 function nameCall(s,roll=Math.random()){
- if(!freeRoom(s)||s.action)return false;
+ if(!ownerRoom(s)||s.action||s.chore)return false;
+ if(mealInProgress(s)){mealReply(s,'name',roll);return true}
  enterRoom(s);stopActivity(s);s.greeting=20;s.holding=0;s.cue=0;
- if(roll<.38){s.life.right=s.cat.x<s.p.x;roomPhase(s.life,'silent')}
- else if(roll<.79)s.holding=4;
+ const interest=callInterest(s);
+ if(roll<.38-interest){s.life.right=s.cat.x<s.p.x;roomPhase(s.life,'silent')}
+ else if(roll<.79+interest*.5)s.holding=4;
  else roomPhase(s.life,'lookBack');
  return true;
 }
@@ -2528,6 +2571,7 @@ function witness(s,id){
  const d=s.diary;
  if(!id||d.album.some(e=>e.id===id))return;
  let end=id==='flehmen'&&s.house.flehmen?flehmenPose(s):pose(s);
+ if(s.kitchen?.alone&&['alone',...outcomes].includes(id))end=pose({...s,scene:'room'});
  const maxFrames=id==='wormRoll'?wormFrames:id==='flehmen'?flehmenMax:frameMax;
  const frames=(id==='flehmen'?d.reel:d.reel.filter(f=>f[0]===end[0])).slice(1-maxFrames);
  if(id.startsWith('scent-')&&s.scent){
@@ -2551,10 +2595,10 @@ function witness(s,id){
 }
 // Credit jobs immediately, but let the cat finish using the litter box first.
 function canStamp(s){
- return s.scene==='room'&&!s.chore&&!s.flow&&!traySequence(s);
+ return ownerRoom(s)&&!s.relocation&&!s.chore&&!traySequence(s);
 }
 function canAnnounce(s){
- return !s.thrill&&!s.flow&&!s.match&&!s.chore&&!traySequence(s)&&!s.house?.flehmen&&!(s.scene==='room'&&s.diary.stamp)&&!(s.scene==='kitchen'&&(s.kitchen.mode!=='room'||s.kitchen.run));
+ return !s.relocation&&!s.thrill&&!s.flow&&!s.match&&!s.chore&&!traySequence(s)&&!s.house?.flehmen&&!(s.scene==='room'&&s.diary.stamp)&&!(s.scene==='kitchen'&&(s.kitchen.mode!=='room'||s.kitchen.run));
 }
 function watchDiary(s,dt,obscured=false){
  const d=s.diary;
@@ -2592,7 +2636,7 @@ function validDiary(s){
  const d=s.diary,h=s.house;
  if(d===undefined&&h===undefined)return s.day<=2&&!s.match&&!s.chore&&!extraPhases.includes(s.life?.phase)&&!['hug','sniff','match'].includes(s.scene)&&!housePhases.includes(s.life?.phase)&&!['door','box'].includes(s.action);
  if(!d||!h||!validMoments(s)||!validMatch(s))return false;
- if(['door','box','tray','water','seat'].includes(s.action)&&(!(s.action==='tray'?canScoop(s):freeRoom(s))||!s.target))return false;
+ if(['door','box','tray','water','seat'].includes(s.action)&&(!(s.action==='tray'?canScoop(s):ownerRoom(s))||!s.target))return false;
  if(housePhases.includes(s.life?.phase)&&!['empty','done'].includes(s.meal))return false;
  const doors=['shut','open','through','pass'],boxes=['sealed','unpacked','placed','nest','ignore'];
  const num=(v,max=1e12)=>Number.isFinite(v)&&v>=0&&v<=max;
@@ -2623,7 +2667,7 @@ function validDiary(s){
    if(base[0]==='toy')return base.length===5&&base.slice(1).every(n=>num(n,360));
    return ['room','kitchen'].includes(base[0])&&frames([base]);
   }
-  if(f[0]==='kitchen')return (f.length===11||(f.length===17||(f.length===18||(f.length===19||f.length===20&&f[19]&&validDodge(f[19]))&&Number.isInteger(f[18])&&num(f[18],(1<<26)-1))&&Number.isInteger(f[17])&&num(f[17],15))&&[11,13,15].every(i=>bit(f[i]))&&
+  if(f[0]==='kitchen')return (f.length===11||(f.length===17||(f.length===18||(f.length===19||f.length===20&&(f[19]==='alone'||f[19]&&validDodge(f[19])))&&Number.isInteger(f[18])&&num(f[18],(1<<26)-1))&&Number.isInteger(f[17])&&num(f[17],15))&&[11,13,15].every(i=>bit(f[i]))&&
    Number.isInteger(f[12])&&num(f[12],3)&&Number.isInteger(f[14])&&num(f[14],f[9])&&spots(f[16]))&&kitchenPhases.includes(f[1])&&f.slice(2,10).every(Number.isSafeInteger)&&num(f[9],2)&&['','saved','tipped'].includes(f[10])&&num(f[2])&&num(f[3],fullCoat)&&num(f[4],fullCoat)&&num(f[5],63)&&num(f[6],returnFromDoor)&&bit(f[7])&&bit(f[8]);
   if(f[0]==='scent')return f.length===5&&validScentResult(f[1],f[2])&&Number.isInteger(f[3])&&num(f[3],265)&&num(f[4],1e14);
   if(f[0]==='hug')return f.length===3&&num(f[1],500)&&hugs.includes(f[2]);
@@ -3094,7 +3138,7 @@ function restCat(s,seconds){
 }
 function stopActivity(s){
  cancelFlehmen(s);
- if(s.house)delete s.house.helping;
+ if(s.house){delete s.house.helping;delete s.house.seated;delete s.house.reply}
  const l=s.life;
  if(!l)return;
  if(l.phase==='carry')l.wand=carriedWand(s);
@@ -3541,6 +3585,7 @@ function tomorrow(s,continueHome=false){
 }
 function move(s,x,y,action=''){
  if(s.quiz)return;
+ if(s.house)delete s.house.seated;
  enterRoom(s);
  if(action==='door'&&s.life.phase==='doorWait'){
   // Lower the paws as the owner walks over, even halfway through the stretch.
@@ -3734,6 +3779,7 @@ function eating(s,dt){
   else living(s,dt);
   return;
  }
+ if(tickReply(s,dt))return;
  if(s.meal==='solo'){
   if(!walk(c,bowl,100,dt))return;
   s.meal='eat';
@@ -3768,12 +3814,10 @@ function eating(s,dt){
   if(!s.outcome){s.outcome=s.near?'stayed':'alone';note(s,records[s.outcome])}
   s.contact.trust=Math.min(1,s.contact.trust+.12);
   s.meal='done';s.life.round=0;restCat(s,1.8);note(s,s.house.extraFood?diaryLines.food.left:diaryLines.food.empty);
-  if(s.house.trayCleanedAt!==undefined){
-   // Resume the normal walk after eating, without showing the clean tray twice.
-   roomPhase(s.life,'toTray');
-   s.life.time=Math.min(trayHold,s.catTime-s.house.trayCleanedAt);
-   delete s.house.trayCleanedAt;
-  }
+  if(s.chore==='vacuum')roomPhase(s.life,'scoot');
+  else if(s.house.seated&&s.house.trayCleanedAt===undefined)roomPhase(s.life,'sitDown');
+  delete s.house.seated;
+  visitCleanTray(s);
  }
 }
 // Scene changes use foreground time. The morning gesture and eating timers
@@ -3949,10 +3993,9 @@ function advanceHome(s,dt){
  s.age+=dt;s.cue=Math.max(0,s.cue-dt);
  if(s.life.phase==='lapDown'){momentTick(s,dt);return}
  if(roomDodge(s,dt))return;
- if(s.chore==='scoop'){
-  if(mealInProgress(s))eating(s,dt);
-  return;
- }
+ if(!s.action&&s.life.phase==='rest')visitCleanTray(s);
+ if(s.chore&&mealInProgress(s))return eating(s,dt);
+ if(s.chore==='scoop')return;
  if(s.chore==='mop')return;
  if(s.chore==='vacuum'){momentTick(s,dt);return}
  incidental(s);
@@ -4080,9 +4123,15 @@ const kitchenDirty=k=>!!(k.floor||k.extra?.length);
 const roomDirty=k=>!!k?.prints?.length;
 const busyKitchen=k=>k&&(debris(k)||roomDirty(k)||!['idle','safe','tidy'].includes(k.phase)||!!k.run);
 function enterKitchen(s){
- if(!freeRoom(s)||s.chore||inLap(s)||s.intro||s.diary.stamp&&!busyKitchen(s.kitchen))return false;
+ if(!ownerRoom(s)||s.chore||inLap(s)||s.intro)return false;
  stopActivity(s);s.target=null;s.action='';s.holding=0;
  s.scene='kitchen';s.kitchen??=newKitchen();
+ // A visit that starts during a meal belongs to the owner alone.
+ if(mealInProgress(s)){
+  const k=s.kitchen;
+  k.alone=true;s.p={x:159,y:292};
+  if(k.run){k.pausedRun=k.run;delete k.run}
+ }
  // Separate temperament for water and moving air, retained with this cat.
  s.diary.bath??={water:Math.random()<.35,air:Math.random()<.45};
  return true;
@@ -4102,7 +4151,7 @@ function pickUp(s,bit){
  if(!debris(k)){
   k.collected=true;delete k.picked;
   note(s,kitchenLines.pickup);complete(s,'pickup');finishKitchen(s);
-  if(!k.dodge&&dist(before,kitchenCatPose(k))>1)holdKitchenPose(k,before);
+  if(!k.alone&&!k.dodge&&dist(before,kitchenCatPose(k))>1)holdKitchenPose(k,before);
  }
  return true;
 }
@@ -4112,6 +4161,12 @@ function leaveKitchen(s){
  const k=s.kitchen;
  delete k.dodge;
  s.scene='room';restCat(s,4);s.p={x:159,y:292};
+ if(k.alone){
+  if(k.pausedRun){k.run=k.pausedRun;delete k.pausedRun}
+  delete k.alone;
+  if(!mealInProgress(s)){settle(s);visitCleanTray(s)}
+  return;
+ }
  if(k.phase==='floor'&&k.mode==='room'&&(!k.closed||k.outside)){
   k.outside=true;k.t=0;s.cat={...kitchenExit};
   if(k.dirt&1){k.lastPrint={...s.cat};roomPhase(s.life,'trackHome')}
@@ -4127,9 +4182,9 @@ function cook(s){
 }
 function putFlourAway(s){
  const k=s.kitchen;
- if(k.phase!=='reach'&&k.phase!=='paw')return;
+ if(k.pausedRun||k.phase!=='reach'&&k.phase!=='paw')return;
  // A race has its own landing. In ordinary play start at the actual paw pose.
- if(!k.run){
+ if(!k.run&&!k.alone){
   holdKitchenPose(k,kitchenCatPose(k));
   k.dodge.descend=true;
  }
@@ -4142,7 +4197,7 @@ function putFlourAway(s){
 }
 function knockFlour(s){
  const k=s.kitchen;
- if(k.phase!=='reach'&&k.phase!=='paw')return;
+ if(k.pausedRun||k.phase!=='reach'&&k.phase!=='paw')return;
  kitchenPhase(k,'fall');k.dirt=fullCoat;k.floor=1;
  note(s,kitchenLines.fall);
 }
@@ -4150,7 +4205,7 @@ function finishKitchen(s,afterSweep=false){
  const k=s.kitchen;
  if(k.phase!=='floor'||k.dirt||k.wet||kitchenDirty(k)||roomDirty(k)||debris(k))return;
  // Walk to the grooming spot even if the last stain was far from the cat.
- if(afterSweep&&!k.dodge){
+ if(afterSweep&&!k.alone&&!k.dodge){
   holdKitchenPose(k,kitchenCatPose(k));
  }
  k.closed=false;k.outside=false;kitchenPhase(k,'tidy');kitchenTool(k,'room');
@@ -4166,7 +4221,7 @@ function kitchenDoor(s){
 }
 function careForCat(s){
  const k=s.kitchen;
- if(k.mode!=='room'||k.run)return;
+ if(k.alone||k.mode!=='room'||k.run)return;
  if(k.phase==='paw')putFlourAway(s);
  if(k.phase!=='floor')return;
  if(k.wet||k.dirt)kitchenTool(k,k.dirt?(k.dirt===1&&!k.wet?'wipe':'rinse'):'dry');
@@ -4320,9 +4375,9 @@ function roomTracks(s,previous){
  prints.push(spot);note(s,kitchenLines.home);
 }
 function beginMop(s){
- if(!freeRoom(s)||!roomDirty(s.kitchen)||s.chore||inLap(s))return;
+ if(!ownerRoom(s)||!roomDirty(s.kitchen)||s.chore||inLap(s))return;
  s.action='';s.target=null;s.holding=0;stopActivity(s);
- s.chore='mop';s.house.head={x:179,y:242};
+ mealReply(s,'mop');s.chore='mop';s.house.head={x:179,y:242};
 }
 function mopRoom(s,head,from){
  const k=s.kitchen;
@@ -4337,7 +4392,7 @@ function mopRoom(s,head,from){
 function scrubKitchen(s,pt,from){
  const k=s.kitchen,m=k.mode;
  if(m==='room'||k.run||k.wiping)return false;
- const beforeCat=m==='sweep'&&!k.outside?kitchenCatPose(k):null;
+ const beforeCat=m==='sweep'&&!k.alone&&!k.outside?kitchenCatPose(k):null;
  if(beforeCat)avoidTool(s,pt,from);
  from??=pt;
  const mask=m==='sweep'?'floor':m==='dry'?'wet':'dirt';
@@ -4473,6 +4528,7 @@ function tickRace(s,dt){
 }
 function tickKitchen(s,dt){
  const k=s.kitchen;
+ if(k.alone&&mealInProgress(s))eating(s,dt);
  if(k.run){
   tickRace(s,dt);
   if(k.phase==='fall'){
@@ -4496,10 +4552,11 @@ function tickKitchen(s,dt){
    kitchenTool(k,'room');k.t=0;finishKitchen(s);
   }
  }
- if(k.mode!=='room'||k.closed&&k.phase==='floor')return;
+ if(k.mode!=='room'||k.closed&&k.phase==='floor'||k.alone&&k.phase!=='mix')return;
  k.t+=dt;
  if(k.phase==='mix'&&k.t>=bake.done){
   note(s,kitchenLines.mix);kitchenPhase(k,'reach');
+  if(k.alone)putFlourAway(s);
  }
  else if(k.phase==='reach'&&k.t>=4.8){
   kitchenPhase(k,'paw');k.dirt=1;note(s,kitchenLines.paw);
@@ -4512,11 +4569,11 @@ function tickKitchen(s,dt){
 // Snapshots use only visual state. No wall clock, random draw or input on replay.
 function kitchenPose(k){
  return ['kitchen',k.phase,Math.round(k.t*100),k.dirt,k.wet,k.floor,k.step,+k.closed,+k.washed,k.dishes?.length||0,k.vase||'',
-  +!!k.outside,k.lane||0,+!!k.night,k.dishes?.filter(q=>q==='broken').length||0,+!!k.collected,packSpots(k.extra),k.fallen||0,...(k.dodge?[k.picked||0,{...k.dodge}]:k.picked?[k.picked]:[])];
+  +!!k.outside,k.lane||0,+!!k.night,k.dishes?.filter(q=>q==='broken').length||0,+!!k.collected,packSpots(k.extra),k.fallen||0,...(k.alone?[k.picked||0,'alone']:k.dodge?[k.picked||0,{...k.dodge}]:k.picked?[k.picked]:[])];
 }
 function replayKitchen(f){
  return {...newKitchen(),phase:f[1],t:f[2]/100,dirt:f[3],wet:f[4],floor:f[5],step:f[6],closed:!!f[7],washed:!!f[8],dishes:Array.from({length:f[9]},(_,i)=>i<f[14]?'broken':'saved'),vase:f[10],
-  outside:!!f[11],lane:f[12]||0,night:!!f[13],collected:!!f[15],extra:unpackSpots(f[16]),fallen:f[17]||0,...(f[18]?{picked:f[18]}:{}),...(f[19]?{dodge:{...f[19]}}:{})};
+  outside:!!f[11],lane:f[12]||0,night:!!f[13],collected:!!f[15],extra:unpackSpots(f[16]),fallen:f[17]||0,...(f[18]?{picked:f[18]}:{}),...(f[19]==='alone'?{alone:true}:f[19]?{dodge:{...f[19]}}:{})};
 }
 function validKitchen(s){
  const k=s.kitchen,d=s.diary;
@@ -4530,7 +4587,8 @@ function validKitchen(s){
   !num(k.dirt,fullCoat)||!num(k.wet,fullCoat)||!num(k.floor,63)||(k.dirt&k.wet)||
   (k.fan!==undefined&&(!time(k.fan)||k.fan>1.4))||
   (k.hand!==undefined&&(!k.hand||!time(k.hand.x)||!time(k.hand.y)||k.hand.x>360||k.hand.y>360)))return false;
- if(s.scene==='kitchen'&&(s.action||s.target||s.flow||s.chore||!['empty','done'].includes(s.meal)))return false;
+ if(s.scene==='kitchen'&&(s.action||s.target||s.flow||s.chore||mealInProgress(s)&&!k.alone))return false;
+ if(k.alone!==undefined&&(k.alone!==true||s.scene!=='kitchen'||k.run||!['room','sweep'].includes(k.mode)))return false;
  const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=360&&p.y>=0&&p.y<=360;
  if(k.wiping!==undefined&&(k.mode!=='wipe'||!point(k.wiping)||k.tool>=wipeDuration))return false;
  if(['outside','night','collected'].some(key=>k[key]!==undefined&&!bit(k[key]))||
@@ -4548,7 +4606,8 @@ function validKitchen(s){
  if(k.vase!==undefined&&!['saved','tipped'].includes(k.vase))return false;
  if(k.fallen!==undefined&&!num(k.fallen,15))return false;
  if(k.picked!==undefined&&(!num(k.picked,(1<<26)-1)||!k.picked||k.run||!debris(k)||(k.picked&~droppedMask(k))))return false;
- const n=k.run;
+ if(k.pausedRun!==undefined&&(!k.alone||!k.pausedRun))return false;
+ const n=k.run??k.pausedRun;
  return n===undefined||!!(n&&(n.track===undefined||['A','B'].includes(n.track))&&
   (n.delay===undefined||[0,1,2].includes(n.delay))&&k.dishes&&k.dishes.length===Math.min(2,n.lap-1+Number(['saved','broken'].includes(n.plate)))&&
   (n.plate==='empty')===(n.lap===3)&&n.vase===(k.vase??'shelf')&&k.mode==='room'&&['reach','fall','safe'].includes(k.phase)&&time(n.t)&&n.t<8.4&&
@@ -4737,6 +4796,7 @@ function ownerHair(gender,front=false){
  g.restore();
 }
 function human(s){
+ if(s.house?.seated)return seatedOwner(s.p.x,s.p.y,s.devoted??(progress(s.diary).level===titles.length),s.adoption?.gender);
  const {p,look,target,life:l}=s;
  const facing=s.cat.x<p.x?-1:1;
  const rescue=l.phase==='curtain-climb'&&s.house.helping&&l.time>=6.85;
@@ -5084,6 +5144,15 @@ function paintRoom(s){
   if(!catInFront)human(s);
   if(touchNotes[l.phase])roomHand(s);
   if(l.phase==='offer')drawFloorWand(s);
+  return;
+ }
+ if(s.house.reply){
+  const {kind,left}=s.house.reply;
+  const moving=kind==='approach'&&dist(c,p)>48,jump=kind==='startle'?9*Math.sin(Math.PI*left/.72):0;
+  shadow(c.x,c.y,28*lifeSize(s),5);
+  cat(c.x,c.y-jump,moving?8+Math.floor(t*9)%4:jump?10:0,roomCatScale,p.x>c.x);
+  if(!catInFront)human(s);
+  bubble({look:'ちらっ',startle:'びくっ',approach:'にゃ？'}[kind],c.x,c.y-74-jump);
   return;
  }
  const hello=s.greeting, opening=m==='empty'&&s.day===1&&!s.holding;
@@ -8325,7 +8394,7 @@ function stove(k,afterMidnight=false,thrill=null){
  }
  // The paw is part of the reaching sprite. Lift the whole cat behind
  // the worktop, keeping its wrist and shoulder in the same coordinate frame.
- const reaching=!n&&(k.phase==='paw'||k.phase==='reach');
+ const reaching=!k.alone&&!n&&(k.phase==='paw'||k.phase==='reach');
  const {x:cx,y:cy,reach}=reaching?kitchenCatPose(k):{};
  if(reaching)cat(cx,cy,reach<.4?0:22,.78,true);
  // Counter and cupboards.
@@ -8747,7 +8816,7 @@ function drawKitchen(s){
  if(!['room','sweep'].includes(k.mode))return bathView(s);
  stove(k,s.clock<4*3600);drawDebris(k);
  if(k.run)return drawRace(k);
- if(k.phase==='fall'&&(!k.night||t<2.45)){
+ if(!k.alone&&k.phase==='fall'&&(!k.night||t<2.45)){
   if(t<.68){
    const u=t/.68;
    cat(23+78*u,139+99*u-35*Math.sin(Math.PI*u),10,.76,true);return;
@@ -8761,6 +8830,11 @@ function drawKitchen(s){
  if(k.floor&1)powder(97,244,1.48);
  for(let i=1;i<6;i++)if(k.floor&1<<i)flourPrint(flourSpots[i]);
  for(const p of k.extra||[])flourPrint(p);
+ if(k.alone){
+  markDrops(k);
+  if(k.mode==='sweep')floorTool(k.hand||{x:179,y:242},true);
+  return;
+ }
  if(k.dodge){
   const d=k.dodge,{frame,lift}=dodgeFrame(d);
   if(!d.descend)shadow(d.x,d.y,39,6);
@@ -9362,7 +9436,7 @@ function canTopUp(){
  return s.meal==='done'||s.meal!=='empty'&&!s.target&&dist(s.p,bowl)<73;
 }
 function offerVacuum(){
- return !!s.house.sand.length&&freeRoom(s)&&!s.chore&&!s.intro&&!inLap(s)&&s.life.phase!=='digging';
+ return !!s.house.sand.length&&ownerRoom(s)&&!s.chore&&!s.intro&&!inLap(s)&&s.life.phase!=='digging';
 }
 function roomActions(){
  if(s.relocation)return relocationPanel();
@@ -9444,12 +9518,13 @@ function hud(){
  previousScene=s.scene;
  if(room){
   if(s.intro)msg=s.name+'が、こっちを見ている。';
+  else if(s.house.reply)msg={approach:'こっちに来るかな？',look:'ふと、顔を上げた。',startle:'びっくりしたみたい。'}[s.house.reply.kind];
   else if(s.target)msg='てくてく……';
   else if(empty&&s.day>=2&&s.age<6)msg=s.day+'日目の朝。今日はどんな様子かな？';
   else if(empty&&s.day===1&&s.greeting<2.5)msg='あれ、どこへ行くのかな？';
   else if(empty)msg='床をタップで移動。猫にも触れてみよう。';
   else if(s.meal==='eat'&&s.hearty&&s.remaining<=7)msg='夢中でぱくぱく。いい食べっぷり！';
-  else if(s.meal==='eat'&&s.remaining>7)msg='カリカリ……。\n食事中も歩いたり、向きを変えたりできます。';
+  else if(s.meal==='eat'&&s.remaining>7)msg='カリカリ……。\n食事中も水替えや掃除ができます。';
   else if(end&&s.house.extraFood&&!s.life.round)msg='……足した分、そっくり残ってる。';
   else if(end)msg=s.life.round?'……。':s.day===1?'「翌日へ」で、ひと晩過ごせます。':'「振り返る」から次の朝へ進めます。';
  }
@@ -9765,7 +9840,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.57.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.58.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -10013,6 +10088,7 @@ function kitchenResult(k){
  return k.dishes?'運動会はおしまい。台所も片付いた。':'ホットケーキが完成！\n小麦粉も無事に片付いた。';
 }
 function kitchenSummary(k){
+ if(k.alone)return s.name+'は部屋にいます。';
  if(k.run)return '大運動会の途中。'+k.run.lap+'周目、棚の上に注目！';
  if(k.wiping)return '前足を拭いているところ。';
  if(k.mode!=='room')return {dry:'タオルで水滴を拭こう。',rinse:'お風呂の途中。白いところをなぞって洗おう。',wipe:'白い前足を拭こう。',sweep:'床の粉や足跡を拭こう。'}[k.mode];
@@ -10035,6 +10111,11 @@ function raceHint(n,k=s.kitchen){
  return n.lap<n.laps?'……まだ、走るの？':'これにて、千秋楽。';
 }
 function kitchenHint(k){
+ if(k.alone&&k.mode==='room'){
+  if(finishedKitchen(k))return kitchenResult(k);
+  if(k.pausedRun)return '運動会はひと休み。食後にまた台所へ。';
+  return kitchenSummary(k)+(s.meal==='done'?'食べ終わったようです。':s.meal==='call'?'入口から鳴き声がする。':'ごはんの時間。');
+ }
  if(k.run){
   const hint=raceHint(k.run,k);
   return currentCheck?.id==='encore'?hint+'\n試算　残り '+testBalance(k)+' 円':hint;
@@ -10075,14 +10156,14 @@ function kitchenPanel(k){
  const n=k.run,m=k.mode,room=m==='room',phase=k.phase;
  if(finishedKitchen(k))return row(action('back','部屋に戻る',true,'sun'));
  const back=action('back',room?'部屋に戻る':'あとで続ける');
- if(n&&raceTrials.has(n))return row(back);
+ if(k.pausedRun||n&&raceTrials.has(n))return row(back);
  if(n)return row(action('plate','皿を受ける',n.plate==='fall'||lateDish(n),'sun'),action('vase','花瓶をよける',n.vase==='shelf'),action('bag','袋をしまう',phase==='reach'))+
   row(back);
  if(k.wiping)return row(action('tool','前足を拭いています',false));
  if(!room)return row(m==='dry'?action('fan','風を当てる',!k.fan,'mint'):action('tool',m==='rinse'?'シャワーブラシ':m==='sweep'?'ぞうきん':'タオル',false))+row(gripButton(),back);
  const floor=phase==='floor',paw=phase==='paw';
  return row(debris(k)?action('pick',pickupHints.has(k)?'目印を消す':'目印',true,'sun'):action('cook',phase==='idle'?'ホットケーキを焼く':phase==='mix'?'調理中':'調理済み',phase==='idle','mint'),action('bag','袋をしまう',phase==='reach'||paw,'mint'),action('door',k.closed?'扉を開ける':'扉を閉める',floor))+
-  row(action('cat',k.dirt===1&&!k.wet?'前足を拭く':k.wet&&!k.dirt?'乾かす':'お風呂',paw||floor&&(k.dirt||k.wet),'mint'),!kitchenDirty(k)&&roomDirty(k)?action('mop','部屋を拭く',true,'mint'):action('floor','床を拭く',floor&&kitchenDirty(k),'mint'))+row(back);
+  row(action('cat',k.dirt===1&&!k.wet?'前足を拭く':k.wet&&!k.dirt?'乾かす':'お風呂',!k.alone&&(paw||floor&&(k.dirt||k.wet)),'mint'),!kitchenDirty(k)&&roomDirty(k)?action('mop','部屋を拭く',true,'mint'):action('floor','床を拭く',floor&&kitchenDirty(k),'mint'))+row(back);
 }
 function kitchenPanelKey(k){
  if(!k)return '';
@@ -10156,7 +10237,7 @@ function collectDrop(bit){
 }
 function kitchenPress(pt){
  const k=s.kitchen;
- if(k.wiping){press=null;return}
+ if(k.pausedRun||k.wiping){press=null;return}
  if(k.mode!=='room'){
   const mode=k.mode;
   if(mode==='rinse'&&shiftedGrip()){
@@ -10193,7 +10274,7 @@ function kitchenPress(pt){
  else if(!k.run&&k.phase==='floor'&&(flourSpots.some((p,i)=>(k.floor&1<<i)&&dist(pt,p)<(i?radius:21))||k.extra?.some(p=>dist(pt,p)<radius)))activate('kit-floor');
  else if(pickup)press.drop=pickup.bit;
  else if(!k.run&&k.phase==='floor'&&pt.x>252&&pt.y<206)activate('kit-door');
- else if(!k.run&&(!k.closed||!k.outside)&&['paw','floor'].includes(k.phase)){
+ else if(!k.alone&&!k.run&&(!k.closed||!k.outside)&&['paw','floor'].includes(k.phase)){
   const {x,y}=kitchenCatPose(k);
   if(!debris(k)||dist(pt,{x,y:y-32})<38)activate('kit-cat');
  }
@@ -10310,9 +10391,10 @@ function book(byKind=false,filter=''){
   '<select aria-label="'+filterLabel+'で絞り込む" id="journalFilter"'+(choices.length?'':' disabled')+'>'+
   '<option value="">すべての'+filterLabel+'</option>'+options+'</select></div>';
  const total=groups.reduce((n,g)=>n+g.rows.length,0);
+ const stage=growth[s.previewAge??s.adoption?.stage]?.label;
  const html='<section class="notebook"><div class="bookTitle">'+heading(esc(s.name)+'の手帳')+
   btn('back','閉じる')+'</div>'+tools+
-  '<div class="bookCount" role="status">日記　'+(filter?'該当 ':'全 ')+total+' 件</div>'+
+  '<div class="bookCount" role="status">'+(stage?stage+'　':'')+'日記　'+(filter?'該当 ':'全 ')+total+' 件</div>'+
   '<div id="journalList" tabindex="0" aria-label="日記の記録">'+(!filter?carrierNotes(s):'')+journalList()+
   (s.day>=2?btn('replay','記録を残して、最初から試す','link'):'')+'</div>'+
   row(btn('album','あるある図鑑','mint'),btn('card','スタンプカード'),btn('catGuide','取扱説明書','sun'))+'</section>';
@@ -10635,7 +10717,7 @@ function momentCaption(msg){
  if(m==='bellyUp'&&s.life.time<1.42)return 'もぞもぞ……ころん。';
  if(m==='onLap'&&s.life.time<1.16)return '膝の上で、くるっと。';
  if(m==='circle'||m==='breakAway')return detourLine(s.name,s.life);
- if(roomDirty(s.kitchen)&&m==='rest'&&freeRoom(s))return '白い足跡……。跡をタップして床拭き。';
+ if(roomDirty(s.kitchen)&&m==='rest'&&ownerRoom(s))return '白い足跡……。跡をタップして床拭き。';
  return ({trackHome:'歩くたびに、白い肉球がぽん、ぽん。',sitDown:'ちょっと、ひと休み。',lapHop:'よいしょ。',onLap:s.name+'が ねている。',bellyUp:'おなかを見せて、ぐっすり。',
   toTray:'そわそわ……',digging:s.life.time<lookAtSand?'ザッ、ザッ、ザッ。':s.life.time<lookUntil?'……ん？':'ザザザザザッ！',dashOut:'下僕「さっき掃除したところ……」',
   grit:'ザリッ！　下僕は猫砂を踏んだ！',underSofa:'……。',chaseStart:'トットットッ。',playTag:'タタタッ！',
@@ -10685,7 +10767,7 @@ function momentAction(id){
   return true;
  }
  if(Object.hasOwn(fixtures,id)){
-  if(!goToFixture(s,id))flash(id==='tray'&&s.house.tray&&!s.house.sand.length?'砂はきれいになった。':!freeRoom(s)?'食事が終わるまで、そっとしておこう。':id==='water'?'お水は替えたばかり。':'砂はきれいになった。');
+  if(!goToFixture(s,id))flash(id==='tray'&&s.house.tray&&!s.house.sand.length?'砂はきれいになった。':id==='water'?'お水は替えたばかり。':'砂はきれいになった。');
   else{until=0;save()}
   return true;
  }
@@ -11424,7 +11506,6 @@ function dailyAction(id){
   return;
  }
  if(id==='door'||id==='box'){
-  if(!freeRoom(s))return flash('いまは食事中。');
   if(!inspect(s,id))return flash(id==='door'?'扉は開いている。':'空き箱が置いてある。');
   until=0;save();return;
  }
@@ -11476,15 +11557,16 @@ function signal(id,style){
  const line=call?(long?'おいで〜。':quick?'おいでおいでおいで！':s.name+'、おいで。'):
   (long?'こ〜ら〜。':quick?'こらこらこら！':'こらっ！');
  if(!call&&stopTease(s,'wait')){flash(line,1);sound(286);return}
- if(!call&&s.life.phase==='tatamiScratch'&&freeRoom(s)&&!s.action){
+ if(mealInProgress(s))mealReply(s,quick?'repeat':id);
+ else if(!call&&s.life.phase==='tatamiScratch'&&freeRoom(s)&&!s.action){
   roomPhase(s.life,'tatamiLook');
  }else if(freeRoom(s)&&!s.action){
   stopActivity(s);s.greeting=20;s.holding=0;s.cue=0;
-  const roll=Math.random(),l=s.life;
-  if(quick&&roll<(s.nature==='sensitive'?.7:.32)){
+  const roll=Math.random(),l=s.life,interest=callInterest(s);
+  if(quick&&roll<(s.nature==='sensitive'?.7:.32)-interest){
    l.goal={x:s.cat.x>180?64:297,y:240};l.right=l.goal.x>s.cat.x;roomPhase(l,'flee');
-  }else if(call&&(long||roll>.22))s.holding=long?5.8:4;
-  else if(!call&&roll<.27)roomPhase(l,'hop');
+  }else if(call&&roll>(long?.04:.22)-interest)s.holding=long?5.8:4;
+  else if(!call&&roll<.27-interest)roomPhase(l,'hop');
   else{l.right=s.p.x>s.cat.x;roomPhase(l,'lookBack')}
  }
  flash(line,long?1.9:1.28);sound((call?440:286)*(quick?1.28:long?.82:1));
@@ -11623,7 +11705,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.57.0',null);
+const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.58.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -12718,7 +12800,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.57.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.58.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -12730,13 +12812,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.57.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.58.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.57.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.58.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -12971,7 +13053,7 @@ stage.onpointerdown=e=>{
  if(s.chore){toolInput(coord(e));return}
  if(s.scene==='room'&&!s.intro){
   if(press.y>=306&&press.x>=122&&press.x<=198){press=null;activate('kitchen');return}
-  if(freeRoom(s)&&s.kitchen?.prints?.some(q=>dist(press,q)<16)&&!catHit(press)){
+  if(ownerRoom(s)&&s.kitchen?.prints?.some(q=>dist(press,q)<16)&&!catHit(press)){
    press=null;beginMop(s);save();return;
   }
   const obj=fixtureAt(press);
@@ -13403,7 +13485,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.57.0';
+ const version='0.58.0';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
