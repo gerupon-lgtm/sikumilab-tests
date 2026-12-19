@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.49.1"><link rel="manifest" href="./manifest.webmanifest?v=0.49.1">
+<link rel="icon" href="./icon.svg?v=0.50.0"><link rel="manifest" href="./manifest.webmanifest?v=0.50.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -90,7 +90,7 @@ canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-a
 #panel[data-scene=kitchen]>.row:last-child{grid-row:3}
 #panel[data-scene=kitchen]>.row:only-child:has([data-act="kit-back"].sun){grid-row:2;margin-inline:6%}
 #panel>.signals{grid-row:3}
-#panel>.welcome,#panel>.holdPad{grid-row:span 2}
+#panel>.reviewOptions,#panel>.welcome,#panel>.holdPad{grid-row:span 2}
 /* Keep the same hit areas when touching, sniffing or withdrawing. */
 #panel[data-scene=pet]>.row:first-child{grid-row:1;grid-template-columns:repeat(3,minmax(0,1fr))}
 #panel:is([data-scene=pet],[data-scene=hug],[data-scene=sniff])>.row:has(> :only-child)::after,
@@ -250,6 +250,9 @@ button:enabled:active{background:#49466c}
  header{padding-block:4px}
  footer{padding-block:2px}
 }
+@media(orientation:portrait) and (max-height:620px){
+ #panel>.row.reviewOptions{grid-row:span 1}
+}
 @media(orientation:landscape) and (min-width:540px){
  body{padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
  main{
@@ -336,7 +339,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.49.1</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.50.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -496,7 +499,10 @@ const tabbyMarks={
 // In-flight inputs are transient. Completed exchanges and the final result
 // are serialized together with the home that owns this particular match.
 const matchBeat=60/156,fightCue=matchBeat*6,firstServe=matchBeat*8,matchHop=.58;
-const matchScenes=['ready','intro','invite','stalk','warn','fake','pounce','hop','point','leave','end'];
+const reviewPhases=['reviewDive','review','verdict','objection'];
+const reviewChance=.08,verdictTime=5;
+function reviewing(a){return reviewPhases.includes(a.phase)}
+const matchScenes=['ready','intro','invite','stalk','warn','fake','pounce','hop','point',...reviewPhases,'award','leave','end'];
 function newMatch(speed=1,plan=''){
  return {phase:'ready',t:0,speed,plan,me:0,cat:0,kind:'tap',wait:0,windup:0,feint:false,
   early:false,miss:false,open:0,held:false,load:0};
@@ -533,11 +539,12 @@ function matchTime(a){return [.54,.36,.26][a.speed]}
 function matchPhase(a,k){a.phase=k;a.t=0}
 function matchFinal(a){return a.me===3||a.cat===3}
 // The result can be certain before the score animation catches up.
-function nextHandPending(a){return a.phase==='point'||a.phase==='hop'||a.phase==='pounce'&&a.miss}
+function nextHandPending(a){return a.phase==='point'||a.phase==='award'||a.phase==='hop'||a.phase==='pounce'&&a.miss}
 function matchLocked(a){
+ if(reviewing(a))return true;
  if(a.phase==='hop')return a.cat===2;
  if(a.phase==='pounce'&&a.miss)return a.me===2;
- return matchFinal(a)&&(a.phase==='point'||a.t<3.45);
+ return matchFinal(a)&&(a.phase==='point'||a.phase==='award'||a.t<3.45);
 }
 function handAvailable(a){
  return !matchLocked(a)&&(a.phase==='intro'&&a.t>=fightCue||a.phase==='invite'||nextHandPending(a));
@@ -558,12 +565,18 @@ function holdHand(a){
  if(a.held||!handAvailable(a))return false;
  a.held=true;if(a.phase==='invite')serveHand(a);return true;
 }
-function pullHand(a){
+function pullHand(a,random=Math.random){
  if(!a.held)return;
  a.held=false;
  if(['stalk','warn','fake'].includes(a.phase)){
   a.early=true;a.miss=false;matchPhase(a,'hop');
- }else if(a.phase==='pounce'&&a.t<matchTime(a))a.miss=true;
+ }else if(a.phase==='pounce'&&!a.miss&&a.t<matchTime(a)){
+  a.miss=true;
+  // Decide once, before accepting any hold for the next exchange.
+  if(!a.reviewed&&(a.plan==='review'||!a.plan&&random()<reviewChance)){
+   a.reviewed=true;a.phase='reviewDive'; // keep the current paw trajectory
+  }
+ }
 }
 function pauseHand(a){
  if(!a)return;
@@ -574,7 +587,9 @@ function pauseHand(a){
 }
 function judgeHand(s){
  const a=s.match,d=s.diary;
- if(matchFinal(a)||!['hop','pounce'].includes(a.phase))return;
+ const award=a.phase==='verdict'||a.phase==='objection';
+ if(matchFinal(a)||!award&&!['hop','pounce'].includes(a.phase))return;
+ if(award)a.miss=false;
  if(a.miss){a.me++;d.sulks=Math.min(3,(d.sulks||0)+1)}
  else a.cat++;
  if(a.cat===3){
@@ -583,7 +598,7 @@ function judgeHand(s){
   d.myWins=(d.myWins||0)+1;note(s,diaryLines.dojo.dodge);
  }
  if(matchFinal(a)){a.held=false;dojoCredit(s,a.cat===3)}
- matchPhase(a,'point');
+ matchPhase(a,award?'award':'point');
 }
 function tickMatch(s,dt){
  const a=s.match,m=a.phase;
@@ -596,7 +611,10 @@ function tickMatch(s,dt){
  else if(m==='warn'&&a.t>=a.windup)matchPhase(a,a.feint?'fake':'pounce');
  else if(m==='fake'&&a.t>=.39){a.feint=false;a.windup=.24+.61*Math.random();matchPhase(a,'warn')}
  else if(m==='pounce'&&a.t>=matchTime(a)||m==='hop'&&a.t>=matchHop)judgeHand(s);
- else if(m==='point'&&a.t>=matchCool(a)){
+ else if(m==='reviewDive'&&a.t>=matchTime(a))matchPhase(a,'review');
+ else if(m==='review'&&a.t>=2.6)matchPhase(a,'verdict');
+ else if(m==='verdict'&&a.t>=verdictTime||m==='objection'&&a.t>=2.2)judgeHand(s);
+ else if((m==='point'||m==='award')&&a.t>=matchCool(a)){
   if(matchFinal(a))matchPhase(a,'end');
   else if(a.cat===2&&!a.miss&&(a.plan==='bored'||a.plan===''&&Math.random()<.14)){
    a.held=false;matchPhase(a,'leave');s.house.encore=true;
@@ -615,12 +633,15 @@ function validMatch(s){
  const a=s.match,d=s.diary;
  if(!['sulks','catWins','myWins'].every(k=>d[k]===undefined||Number.isSafeInteger(d[k])&&d[k]>=0&&d[k]<=(k==='sulks'?3:1e9)))return false;
  if(s.scene!=='match')return a===undefined;
- if(!a||!matchScenes.includes(a.phase)||!['','bored','finish'].includes(a.plan)||!['empty','done'].includes(s.meal)||
+ if(!a||!matchScenes.includes(a.phase)||!['','bored','finish','review'].includes(a.plan)||!['empty','done'].includes(s.meal)||
   ![0,1,2].includes(a.speed)||!['tap','bite','double'].includes(a.kind)||
   !['t','load','wait','open','windup'].every(k=>Number.isFinite(a[k])&&a[k]>=0&&a[k]<1e9)||
   a.open>1||a.wait>2||a.windup>2||!['early','held','miss','feint'].every(k=>typeof a[k]==='boolean')||
   ![a.me,a.cat].every(n=>Number.isInteger(n)&&n>=0&&n<=3)||a.me+a.cat>5)return false;
- if(matchFinal(a))return ['point','end'].includes(a.phase)&&!!d[a.me===3?'myWins':'catWins'];
+ if(a.reviewed!==undefined&&typeof a.reviewed!=='boolean')return false;
+ if(reviewing(a))return a.reviewed===true&&a.miss&&!a.early&&!a.held&&!matchFinal(a);
+ if(a.phase==='award'&&(!a.reviewed||a.miss||a.early||!a.cat||a.me===3))return false;
+ if(matchFinal(a))return ['point','award','end'].includes(a.phase)&&!!d[a.me===3?'myWins':'catWins'];
  return a.phase!=='end';
 }
 
@@ -4842,20 +4863,20 @@ function clutch(a,b,t,hand=false){
 }
 // Paint opaque pixel rows at native resolution, then shrink the complete
 // pose once. Scaling individual rows would blend the orange fur with ink.
-let groomStyle=null,groomSheet=null,groomFrame=-1,groomLift=0,groomJaw=0;
-function wash(x,y,t,right,scale=1,reaction=-1){
+let groomStyle=null,groomSheet=null,groomFrame=-1,groomLift=0,groomJaw=0,groomOther=false;
+function wash(x,y,t,right,scale=1,reaction=-1,other=false){
  // Freeze with the paw still up, then lower it while lifting the muzzle.
  const frame=Math.floor(t*30),{lift,jaw,zoom}=flehmenMotion(reaction);
  if(!groomSheet){
   groomSheet=document.createElement('canvas');
   groomSheet.width=152;groomSheet.height=136;
  }
- if(catStyle!==groomStyle||frame!==groomFrame||lift!==groomLift||jaw!==groomJaw){
+ if(catStyle!==groomStyle||frame!==groomFrame||lift!==groomLift||jaw!==groomJaw||other!==groomOther){
   const main=g;
   try{
    g=groomSheet.getContext('2d');g.imageSmoothingEnabled=false;
    g.clearRect(0,0,152,136);
-   paintGroom(frame/30,lift,jaw);groomStyle=catStyle;groomFrame=frame;groomLift=lift;groomJaw=jaw;
+   paintGroom(frame/30,lift,jaw,other);groomOther=other;groomStyle=catStyle;groomFrame=frame;groomLift=lift;groomJaw=jaw;
   }finally{g=main}
  }
  g.save();g.translate(Math.round(x),Math.round(y));g.scale(right?-scale:scale,scale);
@@ -4877,7 +4898,7 @@ function groomLens(x,y,right,size,zoom){
  }
  g.restore();
 }
-function paintGroom(t,lift=0,jaw=0){
+function paintGroom(t,lift=0,jaw=0,other=false){
  const phase=t*8,lick=Math.max(0,Math.round(5*Math.sin(phase)));
  const rub=t%2.2>1.34?Math.round(23*Math.sin((t%2.2-1.34)*Math.PI/.86)):0;
  // Use the same foot position as the standing frames.
@@ -4885,11 +4906,13 @@ function paintGroom(t,lift=0,jaw=0){
  limb(27,-8,51,-8,7);limb(51,-8,58,-14+Math.round(4*Math.sin(t*3)),6,catStyle.stripe);
  oval(1,-32,24,34,catStyle.fur);oval(-9,-34,12,25,catStyle.bib,catStyle.bib);
  oval(19,-18,18,19,catStyle.fur);markCat('groom');
- paw(14,-2);limb(-7,-24,-9,-5,7);paw(-9,-2);
+ paw(14,-2);
+ if(!other){limb(-7,-24,-9,-5,7);paw(-9,-2)}
  face(-14+4*lift,-62+lick*.9-8*lift,!lift,(-.16-rub*.017)*(1-lift)+.09*lift,rub?0:lick,jaw);
  const wrist=rub*(1-lift)-9*lift;
- limb(-16,-26,-26,-40-wrist*.45,6);
+ limb(other?-7:-16,-26,-26,-40-wrist*.45,6);
  paw(-24-wrist*.47,-40-wrist);
+ if(other){limb(-16,-26,-19,-5,7);paw(-19,-2)}
  g.restore();
 }
 // Shrink the finished pose in one pass, keeping the 1px fur rows opaque.
@@ -7290,7 +7313,7 @@ function floorPose(c,l){
 // Adapted from our 0.9.1 dojo. Only the arena is shared. The room supplies
 // the cat, player, score, actions, menus, audio and persistence.
 function drawMatch(s){
- const a=s.match,catName=s.name,room=home,demo=false,scene=a.phase==='ready'?'menu':a.phase;
+ const a=s.match,catName=s.name,room=home,demo=false,scene=a.phase==='ready'?'menu':a.phase==='reviewDive'?'pounce':a.phase;
  const {me:L,cat:R,kind,t:elapsed,miss,early,open:progress}=a;
  const clock=s.catTime,deadline=matchTime(a),normalReturn=1.42,hopTime=matchHop,idleLimit=10,resultDuration=3.45;
  const returnTime=()=>matchCool(a),showingResult=()=>matchLocked(a);
@@ -7345,6 +7368,15 @@ function arena(){
  g.drawImage(room,0,116);
  rect(0,116,360,3,'#45213866');
  if(scene==='leave'){leavingStage(elapsed);return}
+ if(scene==='review'||scene==='verdict'||scene==='objection'||scene==='award'){
+  const again=scene==='objection',back=scene==='review'?ease(elapsed/.36):1;
+  hand(-47,262,progress);
+  if(back<1)sprite(0,retract(elapsed/.31),mix(kind==='bite'?176:209,247,back),347,true,16*Math.sin(Math.PI*back));
+  else if(scene==='verdict'||scene==='award')sprite(0,30,247,347,true);
+  else wash(247,347,again?elapsed:elapsed-.36,false,1,-1,again);
+  if(scene==='award')heart(247,216,2);
+  return;
+ }
  // Finish the recoil and the grumpy hop before the next exchange.
  const f=scene==='point',t=f&&miss?elapsed*normalReturn/returnTime():elapsed;
  const jump=scene==='hop',ready=scene==='stalk',menu=scene==='menu',end=scene==='end',pounce=scene==='pounce',bite=kind==='bite';
@@ -7461,6 +7493,9 @@ function grump(x,y){
  }
  label('VS',180,21,20,gold);label('３本先取',180,45,12,cream);
  if(scene==='pounce'&&!miss)bubble('！',205,200,gold,true);
+ if(scene==='review'&&elapsed>.5)printLabel('審議中……',180,138,25,gold,300,3);
+ if(scene==='verdict')bubble('爪、かすったにゃ。',226,202,gold);
+ if(scene==='objection')printLabel(elapsed<1.35?'異議あり！':'お手つき！',180,138,27,elapsed<1.35?gold:red,300,3);
  if(scene==='intro')printLabel(elapsed>=fightCue?'Fight!':'ねこぱんち道場',180,138,27,gold,300,3);
  if(scene==='invite'&&elapsed>=7)printLabel(String(Math.ceil(10-elapsed)),180,98,19,gold,40,2);
 }
@@ -8712,7 +8747,7 @@ function hud(){
  const sniff=s.diary.sniff;
  const canHug=s.scene==='pet'&&!s.finger&&!petLocked(s.touch)&&(empty||end);
  const canSniff=canHug&&rank.available>0;
- let panelKey=[challenge,s.relocation?.other,readyForBoxes(s.relocation),s.relocation?.stage,s.relocation?.treats,s.relocation?.blanket,wallet(s).offer,room&&storyControl(s),outside(s.life.phase),offerVacuum(),!!s.scent,!!s.scent?.part&&s.scent.t<scentEnd,s.life.phase==='wormTrap',gripMode(),s.napTouch?.pet,!!sniff&&sniffDone(sniff),room&&canTopUp(),s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'',s.match?.speed,s.match&&(['end','leave','ready'].includes(s.match.phase)?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
+ let panelKey=[challenge,s.relocation?.other,readyForBoxes(s.relocation),s.relocation?.stage,s.relocation?.treats,s.relocation?.blanket,wallet(s).offer,room&&storyControl(s),outside(s.life.phase),offerVacuum(),!!s.scent,!!s.scent?.part&&s.scent.t<scentEnd,s.life.phase==='wormTrap',gripMode(),s.napTouch?.pet,!!sniff&&sniffDone(sniff),room&&canTopUp(),s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'',s.match?.speed,s.match&&((reviewing(s.match)||['end','leave','ready'].includes(s.match.phase))?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
  if(taskLabel&&stage.getAttribute?.('aria-label')!==taskLabel)stage.setAttribute('aria-label',taskLabel);
  if(lastPanel===panelKey){if(s.match)updateHandPad(s.match);return}
  lastPanel=panelKey;
@@ -8900,7 +8935,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'</div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.49.1</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.50.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -10000,6 +10035,8 @@ function matchCues(phase){
  if(phase==='intro'&&a.phase!=='intro')stopIntroCalls();
  if(phase===a.phase)return;
  if(a.phase==='warn')sound(710);
+ if(a.phase==='review')handEffect('swish');
+ if(a.phase==='award')handEffect('caught');
  if(a.phase==='point'){
   if(a.early)handEffect('early');
   else if(a.miss){handEffect('swish');handEffect('safe',.135)}
@@ -10033,7 +10070,7 @@ function startHand(){
  if(!a||matchLocked(a)||!['ready','end'].includes(a.phase))return;
  stopBuzz();music.stop(false);lastCare='';
  prepareMatchVoice();
- s.match=newMatch(a.speed,a.plan);matchPhase(s.match,'intro');save();
+ s.match=newMatch(a.speed,a.plan==='review'?'':a.plan);matchPhase(s.match,'intro');save();
 }
 function challengeText(kind){
  return {gateDuel:'足首に、ちょいっ。ここを通りたければ勝負！',againDuel:'横っ跳びで戻ってきた。もう一戦？',
@@ -10061,6 +10098,14 @@ function matchAction(id){
   if(enterMatch(s)){stopBuzz();press=null;until=0;save()}return true;
  }
  if(!s.match||popup.open)return false;
+ if(id==='objectPoint'||id==='acceptPoint'){
+  if(s.match.phase==='verdict'){
+   if(id==='objectPoint')matchPhase(s.match,'objection');
+   else {judgeHand(s);matchCues('verdict');return true}
+   save();
+  }
+  return true;
+ }
  if(id==='beginMatch'){startHand();return true}
  if(id.startsWith('speed-')&&s.match.phase==='ready'){
   const n=Number(id.slice(-1));if(speeds[n])s.match.speed=n;save();return true;
@@ -10072,6 +10117,11 @@ function matchAction(id){
  return id==='handHold';
 }
 function matchPanel(a){
+ if(reviewing(a)){
+  const options=a.phase==='verdict'?btn('acceptPoint','見送る')+btn('objectPoint','異議あり！','sun'):
+   '<button disabled>'+(a.phase==='objection'?'再審議中……':'判定待ち')+'</button>';
+  return '<div class="row reviewOptions">'+options+'</div>'+row(btn('menu','ひとやすみ'));
+ }
  if(a.phase==='ready')return row(...speeds.map((v,i)=>btn('speed-'+i,v,i===a.speed?'mint':'')))+
   row(btn('leave','もどる'),btn('beginMatch',esc(s.name)+'と遊ぶ','sun'));
  if(a.phase==='end')return matchLocked(a)?'<div class="welcome">勝負あり！</div>':
@@ -10085,7 +10135,8 @@ function updateHandPad(a){
  const pad=$('handPad');if(!pad)return;
  const disabled=!a.held&&!handAvailable(a);
  let label;
- if(matchLocked(a))label='勝負あり！';
+ if(reviewing(a))label='判定待ち';
+ else if(matchLocked(a))label='勝負あり！';
  else if(disabled)label='準備中…';
  else if(nextHandPending(a)){
   label=(a.held?'次のパー　受付済み':'次のパーを押しておく')+
@@ -10098,6 +10149,11 @@ function updateHandPad(a){
  if(pad.textContent!==label)pad.textContent=label;
 }
 function matchCaption(a){
+ if(a.phase==='reviewDive')return 'かわした！';
+ if(a.phase==='review')return a.t<.55?'かわした！':'審議中……\n'+s.name+'は前足をなめている。';
+ if(a.phase==='verdict')return '爪の先が触れていたそうです。\n'+s.name+'に１本！　あと'+Math.ceil(verdictTime-a.t)+'秒で見送り';
+ if(a.phase==='objection')return a.t<.8?'下僕は異議を申し立てた。':s.name+'は反対の前足をなめ始めた。';
+ if(a.phase==='award')return '判定確定　'+s.name+'に１本！';
  if(a.phase==='ready')return 'ねこぱんち道場　３本先取\n手を開いて待つ。「！」で離すと、かわせる。';
  if(a.phase==='end')return a.cat===3?s.name+'の勝ち！\n満足度 ＋１　下僕の幸福度 ＋１':'下僕の勝ち！　……そっぽを向かれた。';
  if(a.phase==='leave')return s.name+'は あきた。　勝敗なし';
@@ -10570,7 +10626,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.49.1',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.50.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -11172,9 +11228,12 @@ function checkMatch(v,kind){
  matchPhase(a,'invite');
  if(kind==='idle'){a.t=7;return}
  if(kind==='play')return;
- if(kind==='dodge')a.me=2;else a.cat=kind==='bored'?1:2;
+ if(kind==='review'||kind==='clean'){
+  a.me=a.cat=2;
+  if(kind==='review')a.plan='review';
+ }else if(kind==='dodge')a.me=2;else a.cat=kind==='bored'?1:2;
  holdHand(a);a.feint=false;a.wait=.64;a.windup=.42;
- if(kind==='dodge'){
+ if(['dodge','review','clean'].includes(kind)){
   prepareUntil(v,()=>a.phase==='pounce');pullHand(a);
  }
 }
@@ -11485,6 +11544,8 @@ function registerChecks(){
  }
  for(const [id,name,hint] of [
   ['play','すぐに対戦','手を長押し。猫が飛び出した瞬間に離す。'],
+  ['clean','２対２・審議なし','下僕がかわしてそのまま勝利。'],
+  ['review','２対２・猫による審議','回避後の審議で「異議あり！」か「見送る」を選べます。'],
   ['cat','猫の３本目','手を出した状態から、猫が３本先取。'],
   ['dodge','下僕の３本目','回避直後から、下僕が３本先取。'],
   ['bored','２本で飽きる','２本目を取った猫が立ち去る。'],
@@ -11562,7 +11623,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.49.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.50.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -11574,13 +11635,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.49.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.50.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.49.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.50.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -12205,5 +12266,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.49.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.50.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
