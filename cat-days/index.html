@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.37.1"><link rel="manifest" href="./manifest.webmanifest?v=0.37.1">
+<link rel="icon" href="./icon.svg?v=0.38.0"><link rel="manifest" href="./manifest.webmanifest?v=0.38.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -273,7 +273,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.37.1</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.38.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -3678,8 +3678,7 @@ function drawRoom(s){
   if(age%5<2.6)bubble('にゃっ',c.x,c.y-69);
  }else if(glance&&hello>=1.05&&hello<1.76)label='ちらっ';
  else if(glance&&age%6.5>5.2)label='にゃ？';
- // The repeated eating sound would sit directly behind the award.
- const eatingUnderNotice=m==='eat'&&((s.diary?.stamp&&!s.diary.stamp.small)||s.diary?.discovery);
+ const eatingUnderNotice=m==='eat'&&s.diary?.discovery&&!s.diary.stamp;
  if(label&&!s.flow&&!eatingUnderNotice)bubble(label,c.x,c.y-74);
 }
 function shaft(a){
@@ -4996,14 +4995,51 @@ function makeFieldPaper(){
  }finally{g=main}
  return layer;
 }
+// Keep a safe placement for the whole award, including queued impressions.
+// Placement is visual state only. Recompute after a turn of the device.
+const stampPlaces=new WeakMap();
+function stampPlace(s,{top,scale},title=false){
+ const a=s.diary.stamp,phase=s.life.phase;
+ const c=phase==='onLap'||phase==='bellyUp'?s.p:s.cat;
+ const lift=phase==='hop'?hopHeight(s.life.time):
+  ['sideJump','boxJump','boxOut','lapHop'].includes(phase)?35:0;
+ // Protect the bubble above the ears and the landing spot through a jump.
+ const y=c.y-lift,edge=top+4,bottom=top+Math.floor(360*scale)-4;
+ const clear=b=>b.x+b.w<=c.x-55||b.x>=c.x+55||b.y+b.h<=y-96||b.y>=c.y+12;
+ const old=stampPlaces.get(a);
+ if(old&&old.top===top&&old.scale===scale&&old.title===title&&clear(old))return old;
+ const above=y-96-edge,below=bottom-c.y-12;
+ const right=c.x<180;
+ // The clerk extends beyond the right edge of the paper. Reserve its full reach.
+ const box=(w,h,k,compact=false)=>{
+  w=Math.ceil(w*k);h=Math.ceil(h*k);
+  return {x:right?356-w:4,y:above>=below?edge:bottom-h,w,h,k,compact,top,scale,title};
+ };
+ let b;
+ if(title){
+  b=box(288,54,scale);b.x=Math.round((360-b.w)/2);
+ }else{
+  // Once the cat walks into the sheet, keep the smaller version until it ends.
+  if(!old?.compact&&phase==='rest'){
+   for(const k of [scale,.8]){
+    b=box(314,254,k);
+    if(clear(b))break;
+   }
+  }
+  if(!b||!clear(b))b=box(272,102,Math.min(scale,Math.floor(Math.max(above,below))/102),true);
+ }
+ stampPlaces.set(a,b);
+ return b;
+}
 function drawStamp(s){
  const d=s.diary,a=d.stamp;
  if(!a||a.small||s.flow||press?.catTap)return;
  const t=a.t,{at,u,slot,filled:shown,next,finished,rank,left}=stampFrame(d,progress(d));
- const {top,scale}=roomInsets();
- g.save();g.translate(Math.round(180*(1-scale)),top);g.scale(scale,scale);
+ const {x,y,k,compact}=stampPlace(s,roomInsets(),finished);
+ g.save();g.translate(x,y);g.scale(k,k);
  if(finished){
   if(a.up){
+   g.translate(-36,-18);
    g.globalAlpha=smooth(t,at,at+rankFade)*(1-smooth(t,at+rankFade+rankHold,stampDuration(d)));
    noticeBox(36,18,288,54,midnight,'#e5c581');
    medal(68,43,1.12);
@@ -5011,14 +5047,24 @@ function drawStamp(s){
   }
   g.restore();return;
  }
- // Keep the whole sheet opaque, including its arrival and departure.
- g.drawImage(fieldPaper??=makeFieldPaper(),0,0);
- printLabel('下僕認定スタンプカード',141,126,15,vellum,224);
+ const caption=shown===20?(next&&left>0?'満タン！ あと'+left+'個':'スタンプ満タン！'):next?'あと'+left+'個で昇格！':'最高位に到達！';
  const ox=49,oy=167,pitch=39;
  const {x:px,y:py}=tile(slot,ox,oy,pitch);
- stampGrid(ox,oy,pitch,shown,slot,u<0?1:1+.22*(1-smooth(u,0,.36)),true);
- printLabel(shown+' / 20',68,318,18,teal);
- printLabel(shown===20?(next&&left>0?'満タン！ あと'+left+'個':'スタンプ満タン！'):next?'あと'+left+'個で昇格！':'最高位に到達！',189,318,14,sealRed,138);
+ if(compact){
+  // Scale only the grid and the animated clerk. Keep the text legible.
+  cardPaper(0,0,272,96);ribbon(159,12,102,24,0);
+  printLabel('スタンプカード',210,24,13,vellum,78);
+  printLabel(shown+' / 20',206,54,18,teal,110);
+  printLabel(caption,206,74,13,sealRed,110);
+  g.translate(-3,-65);g.scale(.5,.5);
+ }else{
+  g.translate(0,-96);
+  g.drawImage(fieldPaper??=makeFieldPaper(),0,0);
+  printLabel('下僕認定スタンプカード',141,126,15,vellum,224);
+  printLabel(shown+' / 20',68,318,18,teal);
+  printLabel(caption,189,318,14,sealRed,138);
+ }
+ stampGrid(ox,oy,pitch,shown,slot,u<0?1:1+.22*(1-smooth(u,0,.36)),!compact);
  if(u>-.42&&u<.8){
   g.save();g.globalAlpha*=smooth(u,-.42,-.24)*(1-smooth(u,.52,.78));stampClerk(px,py,u);g.restore();
  }
@@ -6689,7 +6735,7 @@ function title(){
  blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
  '<label class="inline">この子の名前<input id="catname" maxlength="8" value="'+esc(draftName||'もなか')+'"></label>'+btn('begin','一緒に暮らす','sun'))+
  sceneSoundButton()+btn('purpose','テストの目的と、見てほしいところ','link')+
- '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.37.1　／　端末内に保存</small></div>')
+ '<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div><small>検証版 v0.38.0　／　端末内に保存</small></div>')
  // On mobile, opening the title should not bring up a keyboard.
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
@@ -7130,6 +7176,7 @@ function hud(){
  const taskLabel=s.chore||s.scene==='kitchen'?msg:'';
  const stamp=s.diary.stamp;
  const announce=stamp?.up&&frame?.finished;
+ const actionLine=frame&&!stamp.small&&s.life.phase!=='rest'&&msg?.split('\n')[0];
  updateAlbumToast();
  if(announce)msg='「'+s.name+'、次は何なりと。」'+(frame.rank.filled?'\n次のカードに '+frame.rank.filled+' 個、繰り越した。':'');
  else if(frame){
@@ -7138,6 +7185,8 @@ function hud(){
   msg=frame.n?chores[stamp.kind][2].replace(/！$/,'。')+(bonus>0?' 気まぐれで':'　')+'肉球 ＋'+frame.n:
    '気分を害したのでスタンプなし。'+(frame.rank.zeros===10?'\n特別称号「無償の愛」':grade?.appeal==='open'?'\nカードから異議あり！':'');
  }
+ // Keep the award and the current action within the three reserved lines.
+ if(actionLine&&actionLine.length<=20&&msg.length<=40&&!msg.includes('\n'))msg+='\n'+actionLine;
  const reaction=s.house?.flehmen;
  const message=s.thrill?.kind==='race'&&s.thrill.t<thrillImpact?raceLines[raceOutcome(s.kitchen)]:s.thrill&&s.thrill.t>=thrillImpact?'……':reaction?flehmenCaption(reaction):
   s.flow?flowCaption(s.flow):performance.now()<until?banner:msg;
@@ -8598,7 +8647,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.37.1',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.38.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -9517,7 +9566,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.37.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.38.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -9529,13 +9578,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.37.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.38.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.37.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.38.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -10092,5 +10141,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.37.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.38.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
