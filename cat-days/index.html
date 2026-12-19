@@ -9441,7 +9441,10 @@ function kitchenCheck(v,id){
  if(id==='night'||id==='encore'||id==='shards')v.clock=3600;
  if(id==='shards'){
   beginRace(k,2);putFlourAway(v);
-  prepareUntil(v,()=>!k.run);return;
+  // Two laps plus the optional dance exceed the preparation limit together.
+  prepareUntil(v,()=>!k.run||v.thrill);
+  if(v.thrill)prepareUntil(v,()=>!k.run&&!v.thrill);
+  return;
  }
  if(id==='powder-door'){
   knockFlour(v);prepareUntil(v,()=>k.phase==='floor'&&k.step===2);
