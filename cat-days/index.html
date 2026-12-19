@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.50.1"><link rel="manifest" href="./manifest.webmanifest?v=0.50.1">
+<link rel="icon" href="./icon.svg?v=0.51.0"><link rel="manifest" href="./manifest.webmanifest?v=0.51.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -93,7 +93,7 @@ canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-a
 #panel>.reviewOptions,#panel>.welcome,#panel>.holdPad{grid-row:span 2}
 /* Keep the same hit areas when touching, sniffing or withdrawing. */
 #panel[data-scene=pet]>.row:first-child{grid-row:1;grid-template-columns:repeat(3,minmax(0,1fr))}
-#panel:is([data-scene=pet],[data-scene=hug],[data-scene=sniff])>.row:has(> :only-child)::after,
+#panel:is([data-scene=pet],[data-scene=hug],[data-scene=sniff])>.row:has(> :only-child):not(:has([data-act=ballGame]))::after,
 #panel>.row:has([data-act=dojo]):not(:has(.sniff))::after{content:""}
 footer{height:var(--foot);grid-template-columns:148px minmax(0,1fr) 114px;gap:4px;padding:3px 8px 5px;line-height:16px}
 footer>span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -339,7 +339,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.50.1</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.51.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -502,6 +502,10 @@ const matchBeat=60/156,fightCue=matchBeat*6,firstServe=matchBeat*8,matchHop=.58;
 const reviewPhases=['reviewDive','review','verdict','objection'];
 const reviewChance=.005,verdictTime=5;
 function reviewing(a){return reviewPhases.includes(a.phase)}
+function requestReview(a,random=Math.random){
+ if(a.reviewed||a.plan!=='review'&&(a.plan||random()>=reviewChance))return false;
+ a.reviewed=true;return true;
+}
 const matchScenes=['ready','intro','invite','stalk','warn','fake','pounce','hop','point',...reviewPhases,'award','leave','end'];
 function newMatch(speed=1,plan=''){
  return {phase:'ready',t:0,speed,plan,me:0,cat:0,kind:'tap',wait:0,windup:0,feint:false,
@@ -541,7 +545,7 @@ function matchFinal(a){return a.me===3||a.cat===3}
 // The result can be certain before the score animation catches up.
 function nextHandPending(a){return a.phase==='point'||a.phase==='award'||a.phase==='hop'||a.phase==='pounce'&&a.miss}
 function matchLocked(a){
- if(reviewing(a))return true;
+ if(reviewing(a)||a.ball&&['caught','checkCatch','fumble','walkOff'].includes(a.phase))return true;
  if(a.phase==='hop')return a.cat===2;
  if(a.phase==='pounce'&&a.miss)return a.me===2;
  return matchFinal(a)&&(a.phase==='point'||a.phase==='award'||a.t<3.45);
@@ -562,7 +566,7 @@ function serveHand(a){
  a.early=a.miss=false;matchPhase(a,'stalk');
 }
 function holdHand(a){
- if(a.held||!handAvailable(a))return false;
+ if(a.ball||a.held||!handAvailable(a))return false;
  a.held=true;if(a.phase==='invite')serveHand(a);return true;
 }
 function pullHand(a,random=Math.random){
@@ -573,8 +577,8 @@ function pullHand(a,random=Math.random){
  }else if(a.phase==='pounce'&&!a.miss&&a.t<matchTime(a)){
   a.miss=true;
   // Decide once, before accepting any hold for the next exchange.
-  if(!a.reviewed&&(a.plan==='review'||!a.plan&&random()<reviewChance)){
-   a.reviewed=true;a.phase='reviewDive'; // keep the current paw trajectory
+  if(requestReview(a,random)){
+   a.phase='reviewDive'; // keep the current paw trajectory
   }
  }
 }
@@ -588,21 +592,27 @@ function pauseHand(a){
 function judgeHand(s){
  const a=s.match,d=s.diary;
  const award=a.phase==='verdict'||a.phase==='objection';
- if(matchFinal(a)||!award&&!['hop','pounce'].includes(a.phase))return;
+ const scoring=a.ball?['caught','fumble']:['hop','pounce'];
+ if(matchFinal(a)||!award&&!scoring.includes(a.phase))return;
  if(award)a.miss=false;
- if(a.miss){a.me++;d.sulks=Math.min(3,(d.sulks||0)+1)}
- else a.cat++;
+ if(a.miss)a.me++;else a.cat++;
+ matchPhase(a,award?'award':'point');
+ if(a.ball){
+  if(matchFinal(a))recordBall(s,a.cat===3);
+  return;
+ }
+ if(a.miss)d.sulks=Math.min(3,(d.sulks||0)+1);
  if(a.cat===3){
   d.catWins=(d.catWins||0)+1;d.sulks=0;note(s,s.name+diaryLines.dojo.win);
  }else if(a.me===3){
   d.myWins=(d.myWins||0)+1;note(s,diaryLines.dojo.dodge);
  }
  if(matchFinal(a)){a.held=false;dojoCredit(s,a.cat===3)}
- matchPhase(a,award?'award':'point');
 }
 function tickMatch(s,dt){
  const a=s.match,m=a.phase;
  a.t+=dt;
+ if(a.ball&&!reviewing(a))return tickBall(s);
  const exposing=m==='pounce'||m==='hop'||m==='point'&&a.t<(a.miss?.26:.64);
  a.open=clamp(a.open+((exposing?!a.miss&&!a.early:a.held)?1:-1)*dt*7.5,0,1);
  if(m==='intro'&&a.t>=firstServe){if(a.held)serveHand(a);else matchPhase(a,'invite')}
@@ -627,22 +637,89 @@ function tickMatch(s,dt){
 function exitMatch(s){
  const a=s.match;if(!a||matchLocked(a))return;
  delete s.match;s.scene='room';restCat(s,4);
- if(a.me>0&&a.cat<3)offended(s);
+ if(!a.ball&&a.me>0&&a.cat<3)offended(s);
 }
 function validMatch(s){
  const a=s.match,d=s.diary;
- if(!['sulks','catWins','myWins'].every(k=>d[k]===undefined||Number.isSafeInteger(d[k])&&d[k]>=0&&d[k]<=(k==='sulks'?3:1e9)))return false;
+ if(!['sulks','catWins','myWins','ballCatWins','ballWins'].every(k=>d[k]===undefined||Number.isSafeInteger(d[k])&&d[k]>=0&&d[k]<=(k==='sulks'?3:1e9)))return false;
  if(s.scene!=='match')return a===undefined;
- if(!a||!matchScenes.includes(a.phase)||!['','bored','finish','review'].includes(a.plan)||!['empty','done'].includes(s.meal)||
+ if(!a||!(a.ball?ballScenes:matchScenes).includes(a.phase)||!['','bored','finish','review'].includes(a.plan)||!['empty','done'].includes(s.meal)||
   ![0,1,2].includes(a.speed)||!['tap','bite','double'].includes(a.kind)||
   !['t','load','wait','open','windup'].every(k=>Number.isFinite(a[k])&&a[k]>=0&&a[k]<1e9)||
   a.open>1||a.wait>2||a.windup>2||!['early','held','miss','feint'].every(k=>typeof a[k]==='boolean')||
   ![a.me,a.cat].every(n=>Number.isInteger(n)&&n>=0&&n<=3)||a.me+a.cat>5)return false;
  if(a.reviewed!==undefined&&typeof a.reviewed!=='boolean')return false;
+ if(a.ball!==undefined&&!validBall(a,d))return false;
  if(reviewing(a))return a.reviewed===true&&a.miss&&!a.early&&!a.held&&!matchFinal(a);
  if(a.phase==='award'&&(!a.reviewed||a.miss||a.early||!a.cat||a.me===3))return false;
- if(matchFinal(a))return ['point','award','end'].includes(a.phase)&&!!d[a.me===3?'myWins':'catWins'];
+ if(matchFinal(a))return ['point','award','end'].includes(a.phase)&&!!d[a.ball?(a.me===3?'ballWins':'ballCatWins'):(a.me===3?'myWins':'catWins')];
  return a.phase!=='end';
+}
+
+// Bounce catch. The selected return and contact time survive pause and restore.
+// Controls and scoring are independent of the dojo. Reviews use its clock.
+const ballScenes=['ready','serveBall','toss','aim','returnBall','caught','checkCatch','fumble','passBall','claim','walkOff','retired',
+ 'review','verdict','objection','award','point','end'];
+const ballKinds=['roll','drive','delay','skip','keep','leave'];
+function newBall(speed=1,plan=''){
+ return {...newMatch(speed,plan),ball:{kind:'roll',contact:0}};
+}
+function validBall(a,d){
+ const b=a.ball;
+ if(!b||!ballKinds.includes(b.kind)||!Number.isFinite(b.contact)||b.contact<0||b.contact>1||a.held||a.plan==='bored')return false;
+ if(b.tossAt!==undefined&&(!Number.isFinite(b.tossAt)||b.tossAt<0||b.tossAt>tossTime))return false;
+ if(['retired','walkOff'].includes(a.phase)&&b.kind!=='leave')return false;
+ if(a.phase==='retired'&&a.cat>a.me&&!d.ballCatWins)return false;
+ if(a.phase==='passBall'&&b.kind!=='skip'||a.phase==='claim'&&b.kind!=='keep')return false;
+ if(a.phase==='checkCatch'&&(!a.reviewed||!a.miss))return false;
+ if(a.phase==='caught'&&!a.miss||a.phase==='fumble'&&a.miss)return false;
+ if(['returnBall','caught','checkCatch','review','verdict','objection','award'].includes(a.phase)&&!['roll','drive','delay'].includes(b.kind))return false;
+ return true;
+}
+function recordBall(s,cat){
+ const key=cat?'ballCatWins':'ballWins';
+ s.diary[key]=(s.diary[key]||0)+1;
+ note(s,diaryLines.play[cat?'ballCat':'ballWin']);
+}
+const tossTime=.76,catchStart=.53;
+function returnTimeBall(a){return [1.32,1,.8][a.speed]*(a.ball.kind==='drive'?.68:1)}
+function canCatch(a){return a.phase==='returnBall'&&a.t>=catchStart*returnTimeBall(a)&&a.t<returnTimeBall(a)}
+function throwBall(a,forced=''){
+ if(a.phase!=='serveBall')return;
+ const roll=Math.random(),canLeave=a.me+a.cat>0;
+ a.ball.kind=forced||(roll<.32?'roll':roll<.59?'drive':roll<.77?'delay':roll<.91?'skip':
+  roll>=.97&&canLeave?'leave':'keep');
+ a.wait=.36+.48*Math.random()+(a.ball.kind==='delay'?.85:0);
+ delete a.ball.tossAt;
+ a.ball.contact=0;a.miss=a.early=false;
+ matchPhase(a,'toss');
+}
+function canReachBall(a){return ['toss','aim','returnBall','passBall','claim'].includes(a.phase)}
+function reachBall(a,random=Math.random){
+ if(!canReachBall(a))return;
+ a.miss=canCatch(a);a.early=!a.miss;
+ if(a.phase==='toss')a.ball.tossAt=a.t;
+ a.ball.contact=a.phase==='returnBall'?Math.min(1,a.t/returnTimeBall(a)):0;
+ matchPhase(a,!a.miss?'fumble':requestReview(a,random)?'checkCatch':'caught');
+}
+function tickBall(s){
+ const a=s.match,m=a.phase,b=a.ball;
+ if(m==='toss'&&a.t>=tossTime)matchPhase(a,'aim');
+ else if(m==='aim'&&a.t>=a.wait){
+  matchPhase(a,({skip:'passBall',keep:'claim',leave:'walkOff'})[b.kind]||'returnBall');
+ }else if(m==='returnBall'&&a.t>=returnTimeBall(a)){
+  b.contact=1;matchPhase(a,'fumble');
+ }else if((m==='caught'||m==='checkCatch')&&a.t>=.42){
+  if(m==='checkCatch')matchPhase(a,'review');
+  else judgeHand(s);
+ }else if(m==='fumble'&&a.t>=.44)judgeHand(s);
+ else if((m==='award'||m==='point')&&a.t>=1.35)matchPhase(a,matchFinal(a)?'end':'serveBall');
+ else if((m==='passBall'||m==='claim')&&a.t>=1.75)matchPhase(a,'serveBall');
+ else if(m==='walkOff'&&a.t>=2){
+  if(a.cat>a.me)recordBall(s,true);
+  else note(s,diaryLines.play.ballAway);
+  matchPhase(a,'retired');
+ }
 }
 
 // Amounts are game coins. Only the transition to a new game day pays income.
@@ -3045,6 +3122,9 @@ const diaryLines={
   wash:'そっと手を引くと、その場で毛づくろいを始めた。',
  },
  play:{
+  ballWin:'返球を３回キャッチ！　猫はボールを見つめている。',
+  ballCat:'バウンドキャッチボールは猫の勝ち。前足が速い。',
+  ballAway:'ボールを置いて、猫はすたすた。勝負はおあずけ。',
   offer:'持ってきた猫じゃらしで、一緒に遊んだ。',
   fetch:'猫じゃらしをくわえてきて、足元に置いた。',
   solo:'自分で弾いた羽に、自分で飛びついた。',
@@ -7364,6 +7444,63 @@ function leavingStage(t){
  if(x<441)sprite(0,frame,x,347-Math.min(13,Math.round(travel*.065)),t<.31,2*Math.abs(Math.sin(2*Math.PI*step)));
  if(t<.74)bubble('ぷいっ',247,202,cream);
 }
+// All positions use the arena's floor coordinates. Time and the catch gate
+// share the very same travel fraction, including on a delayed return.
+function yarn(x,y,angle){
+ x=Math.round(x);y=Math.round(y);
+ g.save();g.translate(x,y);g.rotate(angle);
+ box(-13,-13,26,26,ink,5);box(-11,-11,22,22,'#bb3949',4);
+ box(-11,-11,20,18,'#ff7057',4);
+ rect(-8,-6,14,3,'#ffbe72');rect(-10,0,20,3,'#ffdf8c');
+ rect(-5,-9,6,3,'#fff6c3');rect(-4,7,9,2,'#922747');g.restore();
+}
+function ballArena(){
+ const t=elapsed,b=a.ball,flight=scene==='returnBall',hit=canCatch(a);
+ const caught=scene==='caught'||scene==='checkCatch'||scene==='point'&&miss;
+ const lost=scene==='fumble'||scene==='point'&&!miss;
+ const serving=scene==='serveBall'||scene==='menu',toss=scene==='toss';
+ const returning=flight?cap(t/returnTimeBall(a)):b.contact;
+ const from=198,to=61,edge=mix(from,to,catchStart),cx=(edge+to)/2;
+ const wind=scene==='aim'?cap(t/a.wait):0;
+ if(scene==='walkOff'||scene==='retired'){
+  leavingStage(scene==='retired'?3:t);yarn(205,331,1);return;
+ }
+ const zone=hit?gold:'#96eee0';
+ g.save();g.beginPath();g.arc(cx,326,(edge-to)/2,0,Math.PI*2);
+ g.fillStyle=hit?'#ffdc695f':'#83efda21';g.fill();
+ g.lineWidth=3;g.strokeStyle=zone;g.stroke();g.restore();
+ if(serving)printLabel('ここで捕る',cx,253,13,cream,108,2);
+ let x=from,y=326;
+ if(serving){x=90;y=288+3*Math.sin(clock*4)}
+ // A premature reach must not teleport an airborne ball to the cat.
+ if(toss||lost&&b.tossAt!==undefined){
+  const u=cap((toss?t:b.tossAt+t+(scene==='point'?.44:0))/tossTime),hop=u<.62?u/.62:(u-.62)/.38;
+  x=mix(90,from,u);y=326-38*Math.max(0,1-u/.62)-(u<.62?72:26)*4*hop*(1-hop);
+ }else if(flight||caught||lost){
+  x=mix(from,to,returning);
+  if(b.kind==='drive'){
+   const u=cap(returning/catchStart);
+   y-=Math.round(34*4*u*(1-u));
+  }
+  if(lost&&b.contact>0){x-=ease((scene==='point'?1:t)/.43)*155;y+=12}
+  if(caught){const u=scene==='point'?1:ease(t/.18);x=mix(x,100,u);y=mix(y,296,u)}
+ }
+ const reach=caught||lost&&scene==='fumble';
+ const extend=serving?1:toss?1-ease(t/.19):reach?ease(t/.1):0;
+ hand(mix(-102,-32,extend),251,mix(.2,caught?.4:.95,extend));
+ const n=toss?18:scene==='aim'?wind<.24?20:wind<.85?24:23:
+  flight?retract(t/.34):scene==='claim'?22:Math.floor(clock*3)%8;
+ if(scene==='passBall')wash(247,347,t,false);
+ else sprite(0,n,247,347,true);
+ if(scene==='claim'){x+=18*ease(t/.2);y=330}
+ g.fillStyle='#14293f80';g.beginPath();g.ellipse(x,334,12,4,0,0,Math.PI*2);g.fill();
+ yarn(x,y,(x-90)/14);
+ if(scene==='aim')bubble('……',245,202);
+ if(scene==='claim')bubble('わたしの。',245,202,gold);
+ if(scene==='passBall')bubble('ぺろぺろ',245,202);
+ if(hit)bubble('いま！',cx,223,gold,true);
+ if(caught)for(let i=0;i<5;i++)sparkle(66+17*i,257-12*Math.sin(i*.8),i%2?gold:cream,1);
+}
 function arena(){
  g.drawImage(room,0,116);
  rect(0,116,360,3,'#45213866');
@@ -7371,12 +7508,13 @@ function arena(){
  if(scene==='review'||scene==='verdict'||scene==='objection'||scene==='award'){
   const again=scene==='objection',back=scene==='review'?ease(elapsed/.36):1;
   hand(-47,262,progress);
-  if(back<1)sprite(0,retract(elapsed/.31),mix(kind==='bite'?176:209,247,back),347,true,16*Math.sin(Math.PI*back));
+  if(back<1&&!a.ball)sprite(0,retract(elapsed/.31),mix(kind==='bite'?176:209,247,back),347,true,16*Math.sin(Math.PI*back));
   else if(scene==='verdict'||scene==='award')sprite(0,30,247,347,true);
-  else wash(247,347,again?elapsed:elapsed-.36,false,1,-1,again);
+  else wash(247,347,again||a.ball?elapsed:elapsed-.36,false,1,-1,again);
   if(scene==='award')heart(247,216,2);
   return;
  }
+ if(a.ball&&scene!=='end'){ballArena();return}
  // Finish the recoil and the grumpy hop before the next exchange.
  const f=scene==='point',t=f&&miss?elapsed*normalReturn/returnTime():elapsed;
  const jump=scene==='hop',ready=scene==='stalk',menu=scene==='menu',end=scene==='end',pounce=scene==='pounce',bite=kind==='bite';
@@ -7491,11 +7629,12 @@ function grump(x,y){
   const x=side?327-40*i:33+40*i;
   box(x-18,32,36,25,'#493d5a');paw(x,45,2.2,i<(side?R:L)?(side?blue:red):'#756685');
  }
- label('VS',180,21,20,gold);label('３本先取',180,45,12,cream);
+ label('VS',180,21,20,gold);label(a.ball?'３点先取':'３本先取',180,45,12,cream);
  if(scene==='pounce'&&!miss)bubble('！',205,200,gold,true);
  if(scene==='review'&&elapsed>.5)printLabel('審議中……',180,138,25,gold,300,3);
- if(scene==='verdict')bubble('爪、かすったにゃ。',226,202,gold);
+ if(scene==='verdict')bubble(a.ball?'床についたにゃ。':'爪、かすったにゃ。',226,202,gold);
  if(scene==='objection')printLabel(elapsed<1.35?'異議あり！':'お手つき！',180,138,27,elapsed<1.35?gold:red,300,3);
+ if(a.ball&&scene==='menu')printLabel('バウンドキャッチボール',180,138,22,gold,328,3);
  if(scene==='intro')printLabel(elapsed>=fightCue?'Fight!':'ねこぱんち道場',180,138,27,gold,300,3);
  if(scene==='invite'&&elapsed>=7)printLabel(String(Math.ceil(10-elapsed)),180,98,19,gold,40,2);
 }
@@ -8230,12 +8369,13 @@ function purpose(){
  btn('guideBack','戻る','mint'))
 }
 function help(){
- const here=s.match?'ねこぱんち道場。合図のあとで画面か下のボタンを長押し。猫が飛び出して「！」が見えたときに離します。手を出さずに10秒経つと、猫が飽きて立ち去ります。PCはスペースキーでも遊べます。':s.scene==='hug'?'両腕でそっと抱き上げます。下ろすタイミングは自由です。':s.scene==='sniff'?'猫の顔を見て、近づくか選びます。手を引いたら、また後で。顔を寄せると、結果にかかわらず１回使います。':s.scene==='toy'?'「持ち方」で操作する方向を選べます。黄色い持ち手をドラッグするか、「直接」で羽を動かします。捕まっても、そのまま横に引けます。「片づける」でいつでも部屋に戻れます。':
+ const here=s.match?.ball?ballHelp:s.match?'ねこぱんち道場。合図のあとで画面か下のボタンを長押し。猫が飛び出して「！」が見えたときに離します。手を出さずに10秒経つと、猫が飽きて立ち去ります。PCはスペースキーでも遊べます。':s.scene==='hug'?'両腕でそっと抱き上げます。下ろすタイミングは自由です。':s.scene==='sniff'?'猫の顔を見て、近づくか選びます。手を引いたら、また後で。顔を寄せると、結果にかかわらず１回使います。':s.scene==='toy'?'「持ち方」で操作する方向を選べます。黄色い持ち手をドラッグするか、「直接」で羽を動かします。捕まっても、そのまま横に引けます。「片づける」でいつでも部屋に戻れます。':
   s.scene==='pet'?'頭や背中を指でなぞります。手を止めたとき、なで続けたときの反応を見てみよう。いつでも部屋に戻れます。':
   s.scene==='kitchen'?'台所では料理ができます。袋や猫に触れたり、下のボタンで動けます。床は黄色い柄を動かして拭きます。シャワーブラシで汚れをなぞります。「持ち方」で柄やタオルを持つ手の向きを選べます。落ちた物は１つずつタップして拾い、粉と足跡は「床を拭く」で掃除します。前足や水滴を直接なぞっても拭けます。「あとで続ける」でひと休みできます。':
   s.scene==='food'?'器をタップするか、黄色いボタンでカリカリを入れます。「戻る」なら入れずに部屋へ戻ります。':
   '下中央の赤いお鍋が台所の入口です。左下のベッドで腰をおろせます。水は水色の器、トイレは右下の砂の入った箱。床に砂が残ったら「掃除機」かトイレをタップ。床をタップすると、青い服のあなたが歩きます。床を少し長押ししてから指をずらしても歩けます。ボウルで眠っているときは猫をタップすると寝姿のままなでたり、猫吸いを試せます。普段は猫を１回タップすると、そのままの画面で反応します。２回続けてタップするか「なでる」を選ぶと接写になります。器や机、猫じゃらしのほか、右上の扉、左の箱にも触れます。箱は２回に分けて開け、中身を出せます。上の名前を押すと呼びかけます。「おいで」「こら！」は短押し、長押し、連打ができます。';
  display('help',heading('どう遊ぶ？')+btn('lesson','はじめての遊び方を見る','sun')+'<p>'+here+'</p>'+
+  '<h3>バウンドキャッチボール</h3><p>食事の前後に「なでる」→「ボール遊び」。'+ballHelp+'</p>'+
   '<h3>ねこぱんち道場</h3><p>足首にちょいっ。猫に勝負を挑まれたら「勝負を受ける」を選べます。ごはんを出す前や食べ終わったあとなら「なでる」→「ねこぱんち」からも遊べます。</p>'+
   '<h3>猫のしぐさを見て、ひとつ試す</h3><p>どこへ行く？　何を見ている？　気になったら、下のボタンからお世話や声かけを選べます。そっと見守るのも自由です。</p>'+
   '<h3>ごはんを足す</h3><p>食事中は「器のそばへ」で戻ると「ごはん追加」が出ます。食べ終わったあとも、器をタップするか「ごはん追加」で器の中を見られます。「器に足す」で追加。お世話の肉球は１日１回です。</p>'+
@@ -8433,7 +8573,7 @@ function activate(id,style=''){
  }
  if(!popup.open&&s.intro&&['hey','call','finger','toy','turn','skip'].includes(id))enterRoom(s);
  if(id==='scent'||id.startsWith('scent-'))return scentAction(id);
- if(s.scent&&['finger','sniff','hug','dojo'].includes(id))return;
+ if(s.scent&&['finger','sniff','hug','dojo','ballGame'].includes(id))return;
  if(mediaAction(id))return;
  if(kitchenAction(id))return;
  if(matchAction(id))return;
@@ -8747,7 +8887,7 @@ function hud(){
  const sniff=s.diary.sniff;
  const canHug=s.scene==='pet'&&!s.finger&&!petLocked(s.touch)&&(empty||end);
  const canSniff=canHug&&rank.available>0;
- let panelKey=[challenge,s.relocation?.other,readyForBoxes(s.relocation),s.relocation?.stage,s.relocation?.treats,s.relocation?.blanket,wallet(s).offer,room&&storyControl(s),outside(s.life.phase),offerVacuum(),!!s.scent,!!s.scent?.part&&s.scent.t<scentEnd,s.life.phase==='wormTrap',gripMode(),s.napTouch?.pet,!!sniff&&sniffDone(sniff),room&&canTopUp(),s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'',s.match?.speed,s.match&&((reviewing(s.match)||['end','leave','ready'].includes(s.match.phase))?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
+ let panelKey=[challenge,s.relocation?.other,readyForBoxes(s.relocation),s.relocation?.stage,s.relocation?.treats,s.relocation?.blanket,wallet(s).offer,room&&storyControl(s),outside(s.life.phase),offerVacuum(),!!s.scent,!!s.scent?.part&&s.scent.t<scentEnd,s.life.phase==='wormTrap',gripMode(),s.napTouch?.pet,!!sniff&&sniffDone(sniff),room&&canTopUp(),s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'',s.match?.speed,s.match?.ball&&s.match.phase,s.match&&((reviewing(s.match)||['end','leave','ready'].includes(s.match.phase))?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
  if(taskLabel&&stage.getAttribute?.('aria-label')!==taskLabel)stage.setAttribute('aria-label',taskLabel);
  if(lastPanel===panelKey){if(s.match)updateHandPad(s.match);return}
  lastPanel=panelKey;
@@ -8759,9 +8899,9 @@ function hud(){
  s.scene==='food'?row(btn('leave','戻る'),btn('serve',empty?'器に出す':'器に足す','sun')):
  s.scene==='toy'?row(gripButton(),btn('leave','片づける')):
  s.touch.phase==='content'?row(btn('leave','そっと手を引く','mint')):
- row(btn('leave','部屋に戻る'),petLocked(s.touch)?'':btn('finger',s.finger?'指を引く':'指をさしだす','mint'),!s.finger&&!petLocked(s.touch)?btn('scent','匂いをかぐ','sun'):'')+(canHug?row(btn('hug','抱っこ'),btn('dojo','ねこぱんち'),canSniff?btn('sniff','猫吸い\nあと '+rank.available+' 回','sniff'):''):'');
+ row(btn('leave','部屋に戻る'),petLocked(s.touch)?'':btn('finger',s.finger?'指を引く':'指をさしだす','mint'),!s.finger&&!petLocked(s.touch)?btn('scent','匂いをかぐ','sun'):'')+(canHug?row(btn('hug','抱っこ'),btn('dojo','ねこぱんち'),canSniff?btn('sniff','猫吸い\nあと '+rank.available+' 回','sniff'):'')+row(btn('ballGame','ボール遊び','sun')):'');
  if(s.match)updateHandPad(s.match);
- if(!taskLabel)stage.setAttribute('aria-label',inLap(s)?'膝の上で寝ている。床をタップして立ち上がる':s.intro?'青い服があなたです。床をタップして移動':{match:'ねこぱんち道場。長押しで手を開き、離すと引っ込める',hug:'両手で抱き上げる',sniff:'猫の表情を見て、顔を寄せるか手を引く',room:'家の中。右上に扉、左に通販の箱。左上に器、右下に机とトイレ、左下にベッド、上に水、下中央に台所。床を押して移動。猫は１回で遊ぶ、２回でなでる',food:empty?'器をタップしてご飯を出す':'器をタップしてご飯を足す',pet:s.scent?'肉球か鼻先をタップして匂いをかぐ':'猫をなでる',toy:'画面下の黄色い持ち手をドラッグして、棒の先の羽を動かす。捕まっても引っ張れる'}[s.scene]);
+ if(!taskLabel)stage.setAttribute('aria-label',inLap(s)?'膝の上で寝ている。床をタップして立ち上がる':s.intro?'青い服があなたです。床をタップして移動':{match:s.match?.ball?ballHelp:'ねこぱんち道場。長押しで手を開き、離すと引っ込める',hug:'両手で抱き上げる',sniff:'猫の表情を見て、顔を寄せるか手を引く',room:'家の中。右上に扉、左に通販の箱。左上に器、右下に机とトイレ、左下にベッド、上に水、下中央に台所。床を押して移動。猫は１回で遊ぶ、２回でなでる',food:empty?'器をタップしてご飯を出す':'器をタップしてご飯を足す',pet:s.scent?'肉球か鼻先をタップして匂いをかぐ':'猫をなでる',toy:'画面下の黄色い持ち手をドラッグして、棒の先の羽を動かす。捕まっても引っ張れる'}[s.scene]);
 }
 
 function housingMenu(){
@@ -8902,7 +9042,7 @@ function playContext(){
  if(s.flow?.kind==='dusk')return ['部屋','おやすみなさい。次の朝を迎えます。'];
  if(s.flow)return ['ごはん',flowCaption(s.flow)];
  if(s.scene==='kitchen')return ['台所',kitchenSummary(s.kitchen)];
- if(s.match)return ['ねこぱんち道場',matchCaption(s.match)];
+ if(s.match)return [s.match.ball?'バウンドキャッチボール':'ねこぱんち道場',matchCaption(s.match)];
  if(s.scent)return ['匂いをかぐ画面',scentCaption(s.scent)];
  if(s.scene==='toy')return ['猫じゃらし',s.toy.phase==='hold'?'捕まえた！　横に引いてみよう。':'羽を動かして猫の反応を見よう。'];
  if(s.scene==='food')return ['ごはん',s.meal==='empty'?'「器に出す」でごはんを用意しよう。':'器を見て、ごはんを足すか決めよう。'];
@@ -8935,7 +9075,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'</div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.50.1</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.51.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -9061,7 +9201,7 @@ const firstSteps=[
  ['床をタップして歩こう','青い服の人があなたです。行きたい場所の床をタップすると、そこまで歩きます。','猫は自由に動きます。まずは少し近くへ。'],
  ['ごはんを出そう','「ごはん」を押して、器が大きく映ったら「器に出す」をタップ。','そばにいると食べるかな？　少し離れてみるとどうかな？'],
  ['そっと、なでてみよう','猫を２回続けてタップするか、「なでる」を押します。頭や背中を指でゆっくりなぞってみてください。','手を止めたときの顔にもご注目。'],
- ['ねこぱんち道場','猫に足首をちょいっとされたら「勝負を受ける」。食事中でなければ「なでる」→「ねこぱんち」からも遊べます。','速さを選んで「○○と遊ぶ」。長押しで手を出し、「！」が出たら離そう。'],
+ ['ねこぱんち道場','猫に足首をちょいっとされたら「勝負を受ける」。食事中でなければ「なでる」→「ねこぱんち」からも遊べます。「ボール遊び」では返球を捕ろう。','速さを選んで「○○と遊ぶ」。長押しで手を出し、「！」が出たら離そう。'],
  ['今日のことを手帳に','「手帳」で今日の出来事を読めます。食べ終わったら「翌日へ」。２日目からは「振り返る」から次の朝へ進めます。','食べっぷりや指への反応は、引っ越しでキャリーに誘うときのヒントに。']
 ];
 let lesson=0;
@@ -10037,7 +10177,10 @@ function matchCues(phase){
  if(a.phase==='warn')sound(710);
  if(a.phase==='review')handEffect('swish');
  if(a.phase==='award')handEffect('caught');
- if(a.phase==='point'){
+ if(a.ball&&a.phase==='returnBall')handEffect('slap');
+ if(a.ball&&a.phase==='toss')handEffect('swish');
+ if(a.ball&&a.phase==='point')handEffect(a.miss?'safe':'early');
+ if(!a.ball&&a.phase==='point'){
   if(a.early)handEffect('early');
   else if(a.miss){handEffect('swish');handEffect('safe',.135)}
   else{
@@ -10052,6 +10195,7 @@ function matchCues(phase){
 }
 function handDown(source){
  if(!s.match||popup.open||handSource!==null)return;
+ if(s.match.ball){ballInput();return}
  if(holdHand(s.match)){handSource=source;updateHandPad(s.match);unlockScore();save()}
 }
 function handUp(source,cancel=false){
@@ -10067,9 +10211,10 @@ function prepareMatchVoice(){
 }
 function startHand(){
  const a=s.match;
- if(!a||matchLocked(a)||!['ready','end'].includes(a.phase))return;
+ if(!a||matchLocked(a)||!['ready','end','retired'].includes(a.phase))return;
  stopBuzz();music.stop(false);lastCare='';
  prepareMatchVoice();
+ if(a.ball){s.match=newBall(a.speed);matchPhase(s.match,'serveBall');save();return}
  s.match=newMatch(a.speed,a.plan==='review'?'':a.plan);matchPhase(s.match,'intro');save();
 }
 function challengeText(kind){
@@ -10094,6 +10239,12 @@ function matchAction(id){
  if(['trialMatch','trialBored'].includes(id)){
   const v=fresh(s.name);beginPet(v,'quiet');enterMatch(v,id==='trialBored'?'bored':'finish');startTrial(v);return true;
  }
+ if(id==='ballGame'){
+  if(s.scene==='pet'&&!dojoOffer(s)&&enterMatch(s)){
+   stopBuzz();press=null;until=0;s.match=newBall();save();
+  }
+  return true;
+ }
  if(id==='dojo'){
   if(enterMatch(s)){stopBuzz();press=null;until=0;save()}return true;
  }
@@ -10106,6 +10257,7 @@ function matchAction(id){
   }
   return true;
  }
+ if(id==='ballInput'){ballInput();return true}
  if(id==='beginMatch'){startHand();return true}
  if(id.startsWith('speed-')&&s.match.phase==='ready'){
   const n=Number(id.slice(-1));if(speeds[n])s.match.speed=n;save();return true;
@@ -10124,14 +10276,18 @@ function matchPanel(a){
  }
  if(a.phase==='ready')return row(...speeds.map((v,i)=>btn('speed-'+i,v,i===a.speed?'mint':'')))+
   row(btn('leave','もどる'),btn('beginMatch',esc(s.name)+'と遊ぶ','sun'));
+ if(a.phase==='retired')return row(btn('leave','部屋へ'),btn('beginMatch','もう一回','sun'));
  if(a.phase==='end')return matchLocked(a)?'<div class="welcome">勝負あり！</div>':
   row(btn('leave','部屋へ'),btn('beginMatch','もう一回','sun'));
  if(a.phase==='leave')return '<div class="welcome">……すたすた。</div>';
+ if(a.ball)return '<button id="ballPad" data-act="ballInput" class="holdPad"></button>'+
+  row(matchLocked(a)?'<button disabled>切り上げる</button>':btn('leave','切り上げる'),btn('menu','ひとやすみ'));
  return '<button id="handPad" data-act="handHold" class="holdPad" disabled></button>'+
   row(matchLocked(a)?'<button disabled>切り上げる</button>':btn('leave','切り上げる'),btn('menu','ひとやすみ'));
 }
 // Keep pointer capture across the countdown and the start of the next hand.
 function updateHandPad(a){
+ if(a.ball){updateBallPad(a);return}
  const pad=$('handPad');if(!pad)return;
  const disabled=!a.held&&!handAvailable(a);
  let label;
@@ -10149,8 +10305,11 @@ function updateHandPad(a){
  if(pad.textContent!==label)pad.textContent=label;
 }
 function matchCaption(a){
+ if(a.ball&&!reviewing(a)&&a.phase!=='award')return ballCaption(a);
+ if(a.ball&&a.phase==='verdict')return '捕る前に床に触れたそうです。\n'+s.name+'に１点！　あと'+Math.ceil(verdictTime-a.t)+'秒で見送り';
+ if(a.ball&&a.phase==='award')return '判定確定　'+s.name+'に１点！';
  if(a.phase==='reviewDive')return 'かわした！';
- if(a.phase==='review')return a.t<.55?'かわした！':'審議中……\n'+s.name+'は前足をなめている。';
+ if(a.phase==='review')return a.t<.55?(a.ball?'キャッチ！':'かわした！'):'審議中……\n'+s.name+'は前足をなめている。';
  if(a.phase==='verdict')return '爪の先が触れていたそうです。\n'+s.name+'に１本！　あと'+Math.ceil(verdictTime-a.t)+'秒で見送り';
  if(a.phase==='objection')return a.t<.8?'下僕は異議を申し立てた。':s.name+'は反対の前足をなめ始めた。';
  if(a.phase==='award')return '判定確定　'+s.name+'に１本！';
@@ -10162,12 +10321,53 @@ function matchCaption(a){
 }
 function isHandPad(e){return e.target.closest?.('[data-act]')?.dataset.act==='handHold'}
 document.addEventListener('pointerdown',e=>{
- if(!s.match||!isHandPad(e)||e.isPrimary===false)return;
+ if(!s.match||e.isPrimary===false)return;
+ if(e.target.id==='ballPad'){
+  e.preventDefault();ballInput();return;
+ }
+ if(!isHandPad(e))return;
  e.target.setPointerCapture?.(e.pointerId);handDown(e.pointerId);
 });
 document.addEventListener('pointerup',e=>handUp(e.pointerId));
 document.addEventListener('pointercancel',e=>handUp(e.pointerId,true));
 document.addEventListener('contextmenu',e=>{if(isHandPad(e))e.preventDefault()});
+
+const ballHelp='投げたら、返球が左の輪に入った瞬間にタップ。前足だけ動いたら待とう。画面・ボタン・スペースキーで遊べます。';
+function ballInput(){
+ const a=s.match;
+ if(!a?.ball||popup.open)return;
+ const before=a.phase;
+ if(before==='serveBall')throwBall(a);
+ else reachBall(a);
+ if(a.phase!==before){unlockScore();matchCues(before);hud()}
+}
+function updateBallPad(a){
+ const pad=$('ballPad');if(!pad)return;
+ const serve=a.phase==='serveBall',now=canCatch(a);
+ const disabled=!serve&&!canReachBall(a);
+ const label=serve?'ボールを投げる':now?'いま！　キャッチ！':disabled?matchFinal(a)?'勝負あり！':a.phase==='walkOff'?'お見送り中…':a.phase==='point'||a.phase==='award'?'次の球を準備中…':'判定中…':'手を出す\n輪に入ったらタップ';
+ const style='holdPad '+(now?'mint':serve?'sun':'');
+ if(pad.disabled!==disabled)pad.disabled=disabled;
+ if(pad.className!==style)pad.className=style;
+ if(pad.textContent!==label)pad.textContent=label;
+}
+function ballCaption(a){
+ switch(a.phase){
+ case 'ready':return 'バウンドキャッチボール　３点先取\n返球が左の輪に入ったらタップ！';
+ case 'serveBall':return 'ボールを投げよう。\n前足だけのフェイントに注意！';
+ case 'toss':return 'ぽーん。';
+ case 'aim':return s.name+'はボールを狙っている。';
+ case 'returnBall':return canCatch(a)?'いま！':a.ball.kind==='drive'?'速い！':'ころころ……';
+ case 'caught':case 'checkCatch':return 'キャッチ！';
+ case 'fumble':return a.early?'お手つき！　まだ早い。':'あっ、取り逃した！';
+ case 'point':return a.miss?'ナイスキャッチ！　下僕に１点。':(a.early?'お手つき！':'取り逃した！')+'　'+s.name+'に１点。';
+ case 'claim':return 'ぎゅっ。ボールは猫のもの。\n手を出さずに待とう。';
+ case 'passBall':return '返すと見せかけて、毛づくろい。\n手を出さずに待とう。';
+ case 'walkOff':return s.name+'はボールを置いて行ってしまった。';
+ case 'retired':return a.cat>a.me?'リードしたまま帰った。'+s.name+'の勝ち！':'猫が飽きて、勝負はおあずけ。';
+ case 'end':return a.cat===3?s.name+'の勝ち！　お見事。':'下僕の勝ち！　……大人げない。';
+ }
+}
 
 const padPrint='<svg aria-hidden="true" viewBox="0 0 32 32"><g fill="currentColor"><ellipse cx="6" cy="12" rx="3" ry="4"/><ellipse cx="13" cy="7" rx="3" ry="4"/><ellipse cx="21" cy="7" rx="3" ry="4"/><ellipse cx="27" cy="13" rx="3" ry="4"/><path d="M5 23Q6 20 10 17Q16 9 22 17Q31 26 24 28Q21 29 17 27Q15 27 10 28Q4 28 5 23"/></g></svg>';
 function journalNav(selected){
@@ -10206,6 +10406,7 @@ function card(page){
   (p.zeros?'<p>'+(p.zeros>=10?'特別称号「無償の愛」　':'')+'０個査定　累計 '+p.zeros+' 回</p>':'')+
   '<h3>猫吸い　あと '+p.available+' 回</h3><p>違うお世話を２つすると１回。「なでる」から顔を寄せられます。食事中はひと休み。</p>'+
   '<p>下僕の幸福度　'+(p.happy?'♥ '+p.happy:'―')+'</p>'+
+  (d.ballCatWins||d.ballWins?'<h3>バウンドキャッチボール</h3><p>'+esc(s.name)+'　'+(d.ballCatWins||0)+'勝　／　下僕　'+(d.ballWins||0)+'勝</p>':'')+
   (d.catWins||d.myWins?'<h3>ねこぱんち道場</h3><p>'+esc(s.name)+'　'+(d.catWins||0)+'勝　／　下僕　'+(d.myWins||0)+'勝<br>猫の満足度　'+(d.catWins||0)+'</p>':'')+
   (history?'<h3>'+esc(s.name)+'の査定記録</h3>'+history:'')+
   '<details><summary>最初の昇格での呼び名</summary><select aria-label="最初の昇格での呼び名" id="role">'+role+'</select></details>'+
@@ -10626,7 +10827,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.50.1',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.51.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -10733,7 +10934,7 @@ function syncMusic(){
   music.stop();return;
  }
  if(s.match){
-  if(['ready','end','leave'].includes(s.match.phase))music.stop(false);
+  if(['ready','end','leave','retired'].includes(s.match.phase))music.stop(false);
   else music.play('dojo',.42);
   return;
  }
@@ -11551,6 +11752,28 @@ function registerChecks(){
   ['bored','２本で飽きる','２本目を取った猫が立ち去る。'],
   ['idle','手を出さずに待つ','10秒のうち残り３秒。手を出さずにいると勝敗なし。']
  ])add('dojo-'+id,name,hint,v=>checkMatch(v,id),id==='bored'?'trialBored':'trialMatch');
+ group='バウンドキャッチボール';
+ for(const [kind,title,hint] of [
+  ['play','通常の対戦','「ボールを投げる」で開始。返球が左の輪に入ったらタップ。'],
+  ['roll','ころころ返球','転がってくる球を左の輪でキャッチ。'],
+  ['drive','強い返球','前足で弾く速い球。左の輪に注目。'],
+  ['delay','時間差の返球','振り上げた前足が止まります。返ってくるまで待とう。'],
+  ['skip','返すと見せかけて','毛づくろいを始めます。手を出すとお手つき。'],
+  ['keep','ボールを抱え込む','ボールは猫のもの。取り返さずに待とう。'],
+  ['leave','リードして帰る','猫が１点リード。飽きて帰ったら猫の勝ち。'],
+  ['draw','勝負はおあずけ','下僕がリード中に猫が立ち去るとノーゲーム。'],
+  ['review','２対２・捕球の審議','キャッチ成功直後から。「異議あり！」と見送りを試せます。']
+ ])add('ball-'+kind,title,hint,v=>{
+  beginPet(v,'quiet');enterMatch(v);
+  const a=v.match=newBall(1,kind==='review'?'review':kind==='play'?'':'finish');
+  matchPhase(a,'serveBall');
+  if(kind==='play')return;
+  if(kind==='leave')a.cat=1;
+  if(kind==='draw')a.me=1;
+  if(kind==='review')a.me=a.cat=2;
+  throwBall(a,kind==='draw'?'leave':kind==='review'?'roll':kind);
+  if(kind==='review'){prepareUntil(v,()=>canCatch(a));reachBall(a)}
+ });
  group='ごはん';
  add('pour','器にごはんを出す','ご飯を注ぐところから、押印とカリカリの音まで。',v=>checkMeal(v,'pour'));
  add('top-up','残っているのに足す','まだ半分ほど残っています。「器に足す」か、器をタップ。戻ると食事の続きです。',v=>{
@@ -11623,7 +11846,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.50.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.51.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -11635,13 +11858,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.50.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.51.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.50.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.51.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -11978,6 +12201,8 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b||b.disabled||b.isConnected===false)return;
  if(!popup.open&&(b.closest('header')||b.dataset.act==='card')&&b.dataset.act!=='masterAudio')save();
  const id=b.dataset.act;
+ // The ball uses the initial touch for timing. Keep keyboard/AT clicks.
+ if(id==='ballInput'&&e.detail>0)return;
  let style='';
  if(id==='call'||id==='hey'){
   if(signalDown?.id===id&&e.timeStamp-signalDown.at>=520)style='long';
@@ -12266,5 +12491,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.50.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.51.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
