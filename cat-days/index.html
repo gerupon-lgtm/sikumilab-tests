@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.58.0"><link rel="manifest" href="./manifest.webmanifest?v=0.58.0">
+<link rel="icon" href="./icon.svg?v=0.59.0"><link rel="manifest" href="./manifest.webmanifest?v=0.59.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -387,7 +387,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.58.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.59.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -460,6 +460,34 @@ function coatSheet(style){
  style.paintAtlas?.(ctx,sheet);
  coatSheets.set(style,layer);
  return layer;
+}
+// Enlarge the face around the eyes without shifting paws, tail or floor contact.
+// Cache only the two younger variants per coat. Close-ups use the original atlas.
+const ageSheets=new WeakMap();
+function ageSheet(style,age){
+ const source=coatSheet(style);
+ if(!source.width||!['kitten','young'].includes(age))return source;
+ if(!ageSheets.has(style))ageSheets.set(style,{});
+ const cache=ageSheets.get(style);
+ if(cache[age])return cache[age];
+ const layer=document.createElement('canvas');
+ layer.width=source.width;layer.height=source.height;
+ const ctx=layer.getContext('2d');
+ ctx.drawImage(source,0,0);
+ const data=ctx.getImageData(0,0,layer.width,layer.height);
+ const dst=new Uint32Array(data.data.buffer),src=dst.slice(),amount=age==='kitten'?.15:.065;
+ const eyeY=[84,85,86,85,84,83,82,83,89,85,78,79,74,82,91,92,
+  85,88,90,92,94,94,79,80,90,92,94,92,90,92,94,92];
+ for(let f=0;f<eyeY.length;f++){
+  const base=(f>>3)*136*layer.width+(f%8)*152,cy=eyeY[f];
+  for(let y=cy-40;y<cy+30;y++)for(let x=7;x<94;x++){
+   const dx=x-50,dy=y-cy;
+   const weight=amount*Math.min(1,(44-Math.abs(dx))/14,(40+dy)/10,(30-dy)/10);
+   dst[base+y*layer.width+x]=src[base+Math.round(y-dy*weight)*layer.width+Math.round(x-dx*weight)];
+  }
+ }
+ ctx.putImageData(data,0,0);
+ return cache[age]=layer;
 }
 // As with the current Canvas context, scope the appearance to one synchronous
 // render. A diary entry may belong to a different coat from the live scene.
@@ -1499,7 +1527,7 @@ function startBowlVisit(s,visit){
  roomPhase(l,'toScratchBowl');
 }
 function tryIdleBowl(s){
- if(s.target||s.intro||s.catTime<(s.life.bowlReadyAt??0)||Math.random()>=.2)return false;
+ if(s.target||s.intro||s.catTime<(s.life.bowlReadyAt??0)||Math.random()>=buildOf(s).nap)return false;
  const roll=Math.random();
  startBowlVisit(s,roll<(s.sleepy?.25:.5)?'claws':roll<(s.sleepy?.5:.75)?'curl':'nap');
  return true;
@@ -1727,6 +1755,7 @@ function endChore(s){
 }
 const sofaEdge={x:86,y:106};
 const passingSofa=phase=>phase==='sofaExit'||phase==='chaseStart';
+const lapHopTime=l=>l.time-(l.retryLap?.96:0);
 const lapFlight=.46;
 function lapLift(t){
  const u=clamp(t/lapFlight,0,1);
@@ -1888,10 +1917,14 @@ function momentTick(s,dt){
  }else if(m==='trackHome'){
   if(go({x:245,y:179},89))restCat(s,3);
  }else if(m==='sitDown'){
-  if(t>.48&&go({x:p.x+59,y:p.y-3},108))to('lapHop');
+  if(t>.48&&go({x:p.x+59,y:p.y-3},108)){
+   to('lapHop');
+   if(ageOf(s)==='kitten'&&Math.random()<.28)l.retryLap=true;
+  }
  }else if(m==='lapHop'){
   l.right=false;
-  if(t>.18&&go({x:p.x+5,y:p.y-8},98))to('onLap');
+  if(l.retryLap&&t>=.62&&t-dt<.62)note(s,diaryLines.gesture.retryLap);
+  if(lapHopTime(l)>.18&&go({x:p.x+5,y:p.y-8},98))to('onLap');
  }else if(m==='lapDown'){
   // Interpolate the remaining distance so a resumed jump follows the same arc.
   const u=t>=lapFlight?1:dt/(lapFlight-t+dt);
@@ -1940,7 +1973,7 @@ function momentTick(s,dt){
    if(l.bowlVisit==='nap'){note(s,diaryLines.rest.idleNap);witness(s,'idleNap')}
    else {note(s,diaryLines.rest.bowlSleep);witness(s,'bowlNap')}
   }
-  if(t>=10)to('leaveBowl');
+  if(t>=(ageOf(s)==='kitten'?13:ageOf(s)==='young'?8:10))to('leaveBowl');
  }else if(m==='leaveBowl'){
   if(go({x:185,y:243},93)){l.bowlReadyAt=s.catTime+60;restCat(s,4)}
  }else if(m==='toGroom'){
@@ -2055,6 +2088,7 @@ function validMoments(s){
  const spot=q=>q&&Number.isFinite(q.x)&&Number.isFinite(q.y)&&q.x>=0&&q.x<=360&&q.y>=0&&q.y<=360;
  if(s.chore!==undefined&&(!['scoop','vacuum','mop'].includes(s.chore)||!(s.chore==='scoop'?canScoop(s):ownerRoom(s))||s.action||s.target||s.flow))return false;
  if(h.trayCleanedAt!==undefined&&(!h.tray||s.meal==='empty'||!Number.isFinite(h.trayCleanedAt)||h.trayCleanedAt<0||h.trayCleanedAt>s.catTime))return false;
+ if(s.life?.retryLap!==undefined&&(p!=='lapHop'||s.life.retryLap!==true||ageOf(s)!=='kitten'))return false;
  if(h.reply!==undefined&&(!h.reply||!mealInProgress(s)||!['look','startle','approach'].includes(h.reply.kind)||!Number.isFinite(h.reply.left)||h.reply.left<=0||h.reply.left>1.4))return false;
  if(h.seated!==undefined&&(h.seated!==true||!mealInProgress(s)||s.scene!=='room'))return false;
  if((s.chore==='vacuum'&&!mealInProgress(s))!==(p==='scoot')||s.chore==='vacuum'&&!h.sand?.length)return false;
@@ -2584,7 +2618,7 @@ function witness(s,id){
  }
  if(id==='thriller')frames.length=0;
  frames.push(end);
- d.album.push({id,day:s.day,name:s.name,coatId:s.coatId??defaultCoat,frames});
+ d.album.push({id,day:s.day,...(ageOf(s)?{stage:ageOf(s)}:{}),name:s.name,coatId:s.coatId??defaultCoat,frames});
  if(id==='thriller'&&s.thrill)d.album.at(-1).thrill={...s.thrill,t:0};
  // Album entries are unique and ordered. Keep the first unannounced
  // entry as the cursor, so a second discovery cannot overwrite it.
@@ -2722,7 +2756,7 @@ function validDiary(s){
  if(d.reconsider!==undefined&&!num(d.reconsider))return false;
  if(d.sample!==undefined&&!num(d.sample,.11))return false;
  if(!frames(d.reel)||!Array.isArray(d.album)||d.album.length>albumSize||
-  !d.album.every(e=>e&&(e.thrill===undefined||e.id==='thriller'&&validThrill(e.thrill)&&e.frames?.[0]?.[0]===(e.thrill.kind==='race'?'kitchen':'room'))&&validCoat(e.coatId)&&typeof e.id==='string'&&Object.hasOwn(endings,e.id)&&Number.isInteger(e.day)&&e.day>=1&&e.day<=s.day&&
+  !d.album.every(e=>e&&(e.thrill===undefined||e.id==='thriller'&&validThrill(e.thrill)&&e.frames?.[0]?.[0]===(e.thrill.kind==='race'?'kitchen':'room'))&&(e.stage===undefined||typeof e.stage==='string'&&Object.hasOwn(growth,e.stage))&&validCoat(e.coatId)&&typeof e.id==='string'&&Object.hasOwn(endings,e.id)&&Number.isInteger(e.day)&&e.day>=1&&e.day<=s.day&&
    typeof e.name==='string'&&e.name.trim()&&e.name.length<=16&&frames(e.frames)&&e.frames.length)||
   new Set(d.album.map(e=>e.id)).size!==d.album.length)return false;
  return d.discovery===null||!!(d.discovery&&num(d.discovery.t,discoverySeconds)&&d.album.some(e=>e.id===d.discovery.id));
@@ -2815,11 +2849,55 @@ function validScent(v){
 'use strict';
 // World-space reach and drawing use the same growth scale.
 const growth={
- kitten:{label:'子猫',size:.81},
- young:{label:'若猫',size:.91},
- adult:{label:'成猫',size:1}
+ kitten:{label:'子猫',size:.81,pace:1.27,speed:.87,nap:.31},
+ young:{label:'若猫',size:.91,pace:1.12,speed:1.12,nap:.13},
+ adult:{label:'成猫',size:1,pace:1,speed:1,nap:.2}
 };
-function lifeSize(v){return growth[v.previewAge]?.size??growth[v.adoption?.stage]?.size??1}
+const ageOf=v=>v.previewAge??v.adoption?.stage;
+const buildOf=v=>growth[ageOf(v)]??growth.adult;
+function lifeSize(v){return buildOf(v).size}
+const youngMorning=7,adultMorning=30;
+const comesOfAge=a=>Math.max(adultMorning,a.youngDay+7);
+function validGrowth(a,day){
+ if(a.stage==='kitten')return a.youngDay===undefined&&a.habit===undefined;
+ if(!Number.isSafeInteger(a.youngDay)||a.youngDay<youngMorning||a.youngDay>day||
+    !['play','company',''].includes(a.habit))return false;
+ return a.stage===(day>=comesOfAge(a)?'adult':'young');
+}
+// The stored transition date lets a long-running v0.58 home experience youth.
+function growOvernight(s){
+ const a=s.adoption;
+ if(!a||s.previewAge)return;
+ if(a.stage==='kitten'&&s.day>=youngMorning){
+  let play=0,company=0;
+  for(const job of s.diary.jobs){
+   const kind=jobKind(job);
+   if(kind==='toy')play++;
+   if(['pet','laprest','hold'].includes(kind))company++;
+  }
+  a.habit=play===company?'':play>company?'play':'company';
+  a.stage='young';a.youngDay=s.day;
+  note(s,diaryLines.gesture.young);
+ }else if(a.stage==='young'&&s.day>=comesOfAge(a)){
+  a.stage='adult';note(s,diaryLines.gesture.adult);
+ }
+}
+function birthday(s){
+ const a=s.adoption;
+ return a&&(a.stage==='young'&&s.day===a.youngDay||a.stage==='adult'&&s.day===comesOfAge(a));
+}
+function idleChoices(s){
+ const l=s.life,age=ageOf(s),habit=s.adoption?.habit;
+ const choices=['zoom','rub'];
+ if(age==='kitten'||habit==='company')choices.push('rub');
+ if(age==='young')choices.push('zoom');
+ if(!s.sleepy&&!l.cooldown){
+  choices.push('fetch');
+  if(age==='young'||habit==='play')choices.push('fetch');
+ }
+ if(s.meal==='done')choices.push('wash');
+ return choices.filter(a=>a!==l.previous);
+}
 const outcomes = ['early','called','stayed','selfReturn'];
 const records = {
  early:'呼ばれる前に戻ると、また食べ始めた。',
@@ -3128,6 +3206,7 @@ function offended(s){
  Object.assign(s.contact,{tone:'cross',until:s.catTime+12,onset:0,rewarded:false});
 }
 function roomPhase(l,phase){
+ if(l.retryLap)delete l.retryLap;
  if(l.bowlVisit&&!bowlPhases.includes(phase))delete l.bowlVisit;
  l.phase=phase;l.time=0;
 }
@@ -3266,7 +3345,7 @@ function living(s,dt){
  const m=l.phase,t=l.time;
  const go=(goal,speed)=>{
   if(Math.abs(goal.x-c.x)>1)l.right=goal.x>c.x;
-  return walk(c,goal,speed,dt);
+  return walk(c,goal,speed*buildOf(s).speed,dt);
  };
  const next=phase=>roomPhase(l,phase);
  function finish(){
@@ -3277,10 +3356,7 @@ function living(s,dt){
   const bird=l.birdIn===0&&l.previous!=='notice';
   if(t<l.pause)return false;
   if(trySofaHide(s))return true;
-  let choices=['zoom','rub'];
-  if(!s.sleepy&&!l.cooldown)choices.push('fetch');
-  if(!empty)choices.push('wash');
-  choices=choices.filter(a=>a!==l.previous);
+  const choices=idleChoices(s);
   // Keep an invitation within reach even on a morning without birds.
   const offer=choices.includes('fetch')&&(empty?l.round===1:l.round===0);
   if(!offer&&!bird&&l.round>=2&&!s.house.looked&&(s.house.door==='shut'||s.house.box==='sealed')){
@@ -3375,7 +3451,7 @@ function living(s,dt){
  }else if(m==='settle'){
   if(t<1.1)go({x:s.p.x+(l.right?-28:28),y:clamp(s.p.y+4,154,296)},49);
   if(t>1&&dist(c,s.p)<42)note(s,diaryLines.gesture.approach);
-  if(t>4.1||dist(c,s.p)>88)finish();
+  if(t>(ageOf(s)==='adult'?6:4.1)||dist(c,s.p)>88)finish();
  }else if(m==='wash'){
   if(t>3.1)finish();
  }else if(m==='returnBowl'&&go(bowl,90)){
@@ -3547,6 +3623,9 @@ const diaryLines={
   protest:'窓とこっちを交互に見て、長々と鳴いた。',
  },
  gesture:{
+  young:'若猫になった。足がすらっと伸びて、走るのも速くなった。',
+  adult:'成猫になった。足もとでくつろぐ時間が少し長くなった。',
+  retryLap:'膝に届かず、もう一度ぴょん。',
   fingerFace:'指をすんすん。口が半分開いたまま、ぴたり。',
   foodFace:'満腹のはずが、カリカリを嗅いでぽかん。',
   groomFace:'毛づくろいの途中で、前足も口も止まった。',
@@ -3581,7 +3660,7 @@ function tomorrow(s,continueHome=false){
  for(const k of ['paper','invitation','lastStory','tatamiMarks','sofaThreads'])if(s.house[k]!==undefined)n.house[k]=s.house[k];
  if(s.house.sand.length)n.house.sand=s.house.sand;
  delete s.scentCount;delete s.scentUntil;
- Object.assign(s,n);return true;
+ Object.assign(s,n);growOvernight(s);return true;
 }
 function move(s,x,y,action=''){
  if(s.quiz)return;
@@ -4028,7 +4107,7 @@ function valid(s){
  if(!validHousing(s)||!validQuiz(s))return false;
  const adoption=s?.adoption;
  if(adoption!==undefined&&(!adoption||typeof adoption.id!=='string'||!Object.hasOwn(kittens,adoption.id)||
-  kittens[adoption.id].coat!==s.coatId||adoption.stage!=='kitten'||!['','male','female'].includes(adoption.gender)))return false;
+  kittens[adoption.id].coat!==s.coatId||!validGrowth(adoption,s.day)||!['','male','female'].includes(adoption.gender)))return false;
  if(s.thrill!==undefined&&(!validThrill(s.thrill)||s.scene!==({nap:'room',toy:'toy',race:'kitchen'})[s.thrill.kind]||
    s.thrill.kind==='race'&&!s.kitchen?.run))return false;
  const choice=(v,...opts)=>opts.includes(v),num=(v,max=1e12)=>Number.isFinite(v)&&v>=0&&v<=max;
@@ -4717,7 +4796,7 @@ function clerkFace(smile){
 
 const ink='#251e37', cream='#fff1c9', red='#cd384c', aqua='#2d9890', gold='#ffd86d';
 // All floor poses share a world scale. Close-ups have their own camera.
-let roomCatScale=.54;
+let roomCatScale=.54,roomAge;
 const shirt={blue:'#498ac5',shadow:'#345b9d',light:'#538ecc',stripe:cream};
 function r(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
 function block(x,y,w,h,c,b=ink){
@@ -4726,9 +4805,9 @@ function block(x,y,w,h,c,b=ink){
 function shadow(x,y,w,h){
  g.fillStyle='#612d3544';g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.fill();
 }
-function cat(x,y,f,scale,right=false){
+function cat(x,y,f,scale,right=false,age=scale===roomCatScale?roomAge:undefined){
  g.save();g.translate(Math.round(x),Math.round(y));g.scale(right?-scale:scale,scale);
- g.drawImage(coatSheet(catStyle),f%8*152,(f>>3)*136,152,136,-77,-127,152,136);g.restore();
+ g.drawImage(ageSheet(catStyle,age),f%8*152,(f>>3)*136,152,136,-77,-127,152,136);g.restore();
 }
 function noticeBox(x,y,w,h,fill,edge,alpha=.74){
  x=Math.round(x);y=Math.round(y);w=Math.round(w);
@@ -5004,8 +5083,9 @@ function drawLivingCat(s){
  if(phase==='stand')return standAtKnee(s);
  const moving=touchRoutes[phase]||['seekOwner','approachKnee','flee','window','zoom','dash','carry','fetch','rub','pounce','returnBowl'].includes(phase);
  const d=l.right?1:-1;
- let frame=moving?8+Math.floor(t*11)%4:Math.floor(t*3)%8;
- let up=moving?Math.sin(t*21)*1.5:0;
+ const pace=buildOf(s).pace;
+ let frame=moving?8+Math.floor(t*11*pace)%4:Math.floor(t*3)%8;
+ let up=moving?Math.sin(t*21*pace)*1.5:0;
  let label='';
  if(phase==='hop'){
   frame=u<.13?20:u<.65?22:u<.77?19:0;
@@ -5090,9 +5170,10 @@ function trapClose(s){
  return s.life.phase==='wormTrap'&&s.life.time>=trapGrab;
 }
 function drawRoom(s){
- const previous=roomCatScale;
+ const previous=roomCatScale,previousAge=roomAge;
+ roomAge=ageOf(s);
  roomCatScale=.54*lifeSize(s);
- try{return paintRoom(s)}finally{roomCatScale=previous}
+ try{return paintRoom(s)}finally{roomCatScale=previous;roomAge=previousAge}
 }
 function paintRoom(s){
  if(s.relocation)return drawHousing(s);
@@ -5164,7 +5245,7 @@ function paintRoom(s){
  let turn=glance||!!pose||m==='follow'||m==='call'||m==='watch'||m==='pause'||s.holding>0;
  let running=opening&&((hello>.42&&hello<1.05)||(hello>=1.76&&dist(c,bowl)>2))||m==='follow'||m==='return'||m==='solo'||pose==='approach'&&age>.65;
  let eat=m==='eat',pulse=Math.sin(t*10),bite=eat?mouth(s).age:0;
- let frame=sniff?(pulse>.4?19:17):eat?(bite<.13?20:17):running?8+Math.floor(t*9)%4:turn?0:Math.floor(t*3)%8;
+ let frame=sniff?(pulse>.4?19:17):eat?(bite<.13?20:17):running?8+Math.floor(t*9*buildOf(s).pace)%4:turn?0:Math.floor(t*3)%8;
  let lift=0;
  if(pose==='gaze'||pose==='greet'||waitLong){
   // Blink and flick the tail while holding eye contact.
@@ -7735,9 +7816,10 @@ function lapPose(s){
  const {p,life:l}=s,t=l.time,m=l.phase,x=p.x,y=p.y;
  seatedOwner(x,y,s.devoted??(!!s.diary&&progress(s.diary).level===titles.length),s.adoption?.gender);
  if(m==='sitDown'||m==='lapHop'){
-  const jump=m==='lapHop'?clamp((t-.18)/.55,0,1):0;
+  const jump=m==='lapHop'?clamp((lapHopTime(l)-.18)/.55,0,1):0;
+  const miss=l.retryLap&&t>.18&&t<.62?15*Math.sin(Math.PI*(t-.18)/.44):0;
   shadow(s.cat.x,s.cat.y,23,4);
-  cat(s.cat.x,s.cat.y-24*jump-33*Math.sin(jump*Math.PI),jump?10:m==='lapHop'?19:8+Math.floor(t*9)%4,roomCatScale,l.right);
+  cat(s.cat.x,s.cat.y-miss-24*jump-33*Math.sin(jump*Math.PI),jump||miss?10:m==='lapHop'?19:8+Math.floor(t*9)%4,roomCatScale,l.right);
   return;
  }
  const belly=m==='bellyUp',u=belly?smooth(t,.42,1.66):0;
@@ -9077,6 +9159,7 @@ function help(){
   '<h3>'+esc(s.name)+'クイズ</h3><p>部屋でのんびりしていると、突然の三択。次の行動、隠れ場所、飛びつく物、お願い、鳴く回数、好きな食べ物を当てよう。昨日何かを壊した日は思い出の問題も。消音でも吹き出しで鳴いた回数が分かります。正解すると愛猫理解度が１上がり、たまに甘えに来ます。手帳の「取扱説明書」で発見と称号を確認できます。</p>'+
   '<h3>バウンドキャッチボール</h3><p>食事の前後に「なでる」→「ボール遊び」。'+ballHelp+'</p>'+
   '<h3>ねこぱんち道場</h3><p>足首にちょいっ。猫に勝負を挑まれたら「勝負を受ける」を選べます。ごはんを出す前や食べ終わったあとなら「なでる」→「ねこぱんち」からも遊べます。</p>'+
+  '<h3>子猫の成長</h3><p>お迎えから７日目に若猫、30日目に成猫になります。成長するのはゲーム内で朝を迎えたとき。更新前から暮らしていた子も、若猫で少なくとも７日間過ごします。手帳を開くと今の成長段階がわかります。</p>'+
   '<h3>猫のしぐさを見て、ひとつ試す</h3><p>どこへ行く？　何を見ている？　気になったら、下のボタンからお世話や声かけを選べます。そっと見守るのも自由です。</p>'+
   '<h3>ごはんを足す</h3><p>食事中は「器のそばへ」で戻ると「ごはん追加」が出ます。食べ終わったあとも、器をタップするか「ごはん追加」で器の中を見られます。「器に足す」で追加。お世話の肉球は１日１回です。</p>'+
   '<h3>台所へ</h3><p>ベッドと机の間の小さなコンロをタップ。「ホットケーキを焼く」かフライパンをタップ。焼き上がったら、小麦粉の袋と猫の前足に注目。拭くときは汚れの上で指を動かします。途中で部屋に戻っても続きから遊べます。</p>'+
@@ -9463,6 +9546,7 @@ function flowCaption({kind,t,extra}){
   return '下僕「ちょっと多かったかな……」';
  }
  if(kind==='dusk')return t<2.55?'おやすみなさい。':t<owlStart?'':t<owlStart+owlLength?'ホッ、ホッ、ホッ、ホーゥ……':'';
+ if(kind==='dawn'&&birthday(s)&&t>=1.3)return s.name+'が'+buildOf(s).label+'になりました。';
  if(kind==='dawn')return t<.38?'':t<2.7?'チュン、チュン……':'おはよう、'+s.name+'。';
  if(kind==='focus')return t<1.38?'ごはんにしようか。':'……。';
  if(kind==='pour')return t<.72?'……。':t<2?'カラカラ、コロコロ。':'はい、どうぞ。';
@@ -9792,7 +9876,7 @@ function drawTitleRoom(v,time,occupied){
    block(115,206,134,47,'#b04346');block(118,203,128,41,'#f8876d');
    for(let x=127;x<238;x+=13)r(x,233,6,3,cream);
    if(occupied)withCatStyle(v.coatId,()=>{
-    shadow(180,226,51*lifeSize(v),8);cat(180,225,Math.floor(time*3)%8,lifeSize(v));
+    shadow(180,226,51*lifeSize(v),8);cat(180,225,Math.floor(time*3)%8,lifeSize(v),false,ageOf(v));
    });
 }
 const titleMark='<h2 class="homeLogo">下僕<span>の</span>日常<small>猫 と 暮 ら す 日 々</small></h2>';
@@ -9840,7 +9924,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.58.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.59.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -9936,7 +10020,10 @@ function compareHome(){
  sampleLogo=false;
  v.residence='studio';
  v.coatId=current.coatId??defaultCoat;
- if(current.adoption)v.adoption={...current.adoption};
+ if(current.adoption){
+  const {id,gender}=current.adoption;
+  v.adoption={id,gender,stage:'kitten'};
+ }
  v.previewAge=current.adoption?.stage??'adult';
  v.cat={x:228,y:238};v.p={x:162,y:224};v.life.pause=8;
  welcomeScreen('compare','<h2>成長と住まいを見比べる</h2>'+
@@ -11393,6 +11480,8 @@ function playEntry(now){
  const f=v.e.frames[i],copy=frameState(f,v.e.day);
  if(v.e.id==='slipOut'&&copy.diary?.hug)copy.diary.hug.t=Math.min(5,copy.diary.hug.t+v.elapsed%100/1000);
  copy.coatId=v.e.coatId??defaultCoat;
+ // Before stages were recorded, adopted cats stayed kittens indefinitely.
+ copy.previewAge=v.e.stage??(s.adoption?'kitten':'adult');
  withCatStyle(copy.coatId,()=>paintAlbumFrame(v,f,copy,i));
 }
 function paintAlbumFrame(v,f,copy,i){
@@ -11705,7 +11794,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.58.0',null);
+const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.59.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -12800,7 +12889,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.58.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.59.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -12812,13 +12901,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.58.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.59.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.58.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.59.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -13485,7 +13574,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.58.0';
+ const version='0.59.0';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
