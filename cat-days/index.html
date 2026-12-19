@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.60.0"><link rel="manifest" href="./manifest.webmanifest?v=0.60.0">
+<link rel="icon" href="./icon.svg?v=0.60.1"><link rel="manifest" href="./manifest.webmanifest?v=0.60.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -70,6 +70,11 @@ canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-a
 #albumToast .albumTrack i{background:#abdecf}
 #popup .collection{margin:12px 1px 16px}
 @media(prefers-reduced-motion:no-preference){
+ #popup .saveComplete{animation:savedGlow .82s ease-out 1}
+ @keyframes savedGlow{
+  0%,100%{text-shadow:none}
+  28%{color:#fffbe8;text-shadow:0 0 5px #ffd77eaa,0 0 14px #ffbd4c88}
+ }
  #albumToast .collection{animation:bookIn .45s ease-out}
  #albumToast.leaving .collection{animation:bookOut .45s ease-in forwards}
  @keyframes bookIn{from{opacity:0;transform:translateY(-5px)}}
@@ -390,7 +395,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.60.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.60.1</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -6687,7 +6692,7 @@ function stampPlace(s,{top,scale},title=false){
 }
 function drawStamp(s){
  const d=s.diary,a=d.stamp;
- if(!a||!canStamp(s)||press?.catTap||!fullStamp(d))return;
+ if(!a||readingResume(s)||!canStamp(s)||press?.catTap||!fullStamp(d))return;
  const t=a.t,{at,u,slot,filled:shown,next,finished,rank,left}=stampFrame(d,progress(d));
  const {x,y,k,compact}=stampPlace(s,roomInsets(),finished);
  g.save();g.translate(x,y);g.scale(k,k);
@@ -9149,7 +9154,22 @@ function stopBuzz(){
  stopPurr(true);
  if(settings.vibe&&(s.scene==='pet'||s.scene==='toy'||s.scene==='match'))navigator.vibrate?.(0);
 }
+// Presentation time is never saved or charged to a timed event.
+let resumeHold=null;
+const resumeSeconds=3;
+function resumeBoard(){
+ close();
+ blend=null;viewOwner=null;lastView='';
+ resumeHold={home:s,left:resumeSeconds};
+ drawLive(performance.now());hud();
+}
+function readingResume(v){return !!resumeHold&&resumeHold.home===v}
+function dismissResume(){
+ if(!resumeHold)return;
+ resumeHold=null;last=0;
+}
 function display(k,html){
+ dismissResume();
  $('pawFlight').hidden=true;
  stopThriller();
  clearMedia(k);
@@ -9213,7 +9233,7 @@ function suspendGame(){
    btn('dump','今の記録を書き出す','sun')+btn('back','遊びに戻る'));
  }
  const [place]=playContext();
- display('suspended',heading('保存して中断しました')+
+ display('suspended','<h2 class="saveComplete">保存して中断しました</h2>'+
   '<div class="resumeNote"><b>'+esc(s.name)+'と暮らす、'+s.day+'日目</b>'+esc(place)+'</div>'+
   '<p>このまま閉じて大丈夫です。</p><p>次も同じアプリかブラウザーで開いて、タイトルの「つづきから」を選んでください。</p>'+
   btn('continue','遊びを再開する','mint')+btn('savedTitle','タイトルへ戻る'));
@@ -9239,7 +9259,7 @@ function replace(){
   if(source)localStorage.setItem(backup,source);
   const next={...candidate,revision:Math.max(s.revision,candidate.revision)+1};
   resume(next,Date.now());localStorage.setItem(key,JSON.stringify(next));
-  s=next;fromTitle=false;problem='';blocked=false;started=true;candidate=null;close()
+  s=next;fromTitle=false;problem='';blocked=false;started=true;candidate=null;resumeBoard()
  }catch{errorPage('保存先の空き、または別画面の更新を確認してください。復元は中止しました。')}
 }
 function errorPage(msg){display('error',heading('記録の確認')+'<p>'+msg+'</p>'+btn('menu','設定へ'))}
@@ -9287,7 +9307,7 @@ function help(){
   s.scene==='food'?'器をタップするか、黄色いボタンでカリカリを入れます。「戻る」なら入れずに部屋へ戻ります。':
   '下中央の赤いお鍋が台所の入口です。左下のベッドで腰をおろせます。水は水色の器、トイレは右下の砂の入った箱。床に砂が残ったら「掃除機」かトイレをタップ。床をタップすると、青い服のあなたが歩きます。床を少し長押ししてから指をずらしても歩けます。ボウルで眠っているときは猫をタップすると寝姿のままなでたり、猫吸いを試せます。普段は猫を１回タップすると、そのままの画面で反応します。２回続けてタップするか「なでる」を選ぶと接写になります。器や机、猫じゃらしのほか、右上の扉、左の箱にも触れます。箱は２回に分けて開け、中身を出せます。上の名前を押すと呼びかけます。「おいで」「こら！」は短押し、長押し、連打ができます。';
  display('help',heading('どう遊ぶ？')+btn('lesson','はじめての遊び方を見る','sun')+'<p>'+here+'</p>'+
-  (trial?'':'<h3>ひと休みするとき</h3><p>右下の「中断」を押すと、その場で保存します。「保存して中断しました」と出たら閉じて大丈夫です。次はタイトルの「つづきから」で再開できます。</p>')+
+  (trial?'':'<h3>ひと休みするとき</h3><p>右下の「中断」を押すと、その場で保存します。「保存して中断しました」と出たら閉じて大丈夫です。次はタイトルの「つづきから」で再開できます。再開時は３秒間、場面と案内が止まります。操作するとすぐに動き出します。</p>')+
   '<h3>'+esc(s.name)+'クイズ</h3><p>部屋でのんびりしていると、突然の三択。次の行動、隠れ場所、飛びつく物、お願い、鳴く回数、好きな食べ物を当てよう。昨日何かを壊した日は思い出の問題も。消音でも吹き出しで鳴いた回数が分かります。正解すると愛猫理解度が１上がり、たまに甘えに来ます。手帳の「取扱説明書」で発見と称号を確認できます。</p>'+
   '<h3>バウンドキャッチボール</h3><p>食事の前後に「なでる」→「ボール遊び」。'+ballHelp+'</p>'+
   '<h3>ねこぱんち道場</h3><p>足首にちょいっ。猫に勝負を挑まれたら「勝負を受ける」を選べます。ごはんを出す前や食べ終わったあとなら「なでる」→「ねこぱんち」からも遊べます。</p>'+
@@ -9440,10 +9460,12 @@ function leaveScene(){
  s.scene='room';s.pet=0;s.finger=0;s.target=null;s.action='';s.toy=toy();press=null;until=0
 }
 function activate(id,style=''){
+ if(!popup.open)dismissResume();
+ if(menu==='resume'&&id==='back')id='continue';
  if(id==='suspend')return suspendGame();
  if(menu==='suspended'){
   if(id==='savedTitle')title();
-  else if(id==='continue'||id==='back'){unlockScore();resume(s,Date.now());close()}
+  else if(id==='continue'||id==='back'){unlockScore();resume(s,Date.now());resumeBoard()}
   else return;
   screenLight.sync();
   return;
@@ -9565,8 +9587,8 @@ function activate(id,style=''){
  case 'deferKitchen':
   if(s.scene!=='kitchen'||!popup.open)return;
   if(!trial){fromTitle=false;resume(s,Date.now())}
-  leaveKitchen(s);close();save();break;
- case 'continue':if(!trial){fromTitle=false;resume(s,Date.now())}close();break;
+  leaveKitchen(s);resumeBoard();save();break;
+ case 'continue':if(!trial){fromTitle=false;resume(s,Date.now())}resumeBoard();break;
  case 'back':
   if(menu==='compare')return lab();
   if(menu==='view'){viewing=null;return close()}
@@ -9712,7 +9734,7 @@ function hud(){
  const rank=progress(s.diary);
  const badge=$('badge');
  const pending=room&&s.diary.stamp?stampFrame(s.diary,rank):null;
- const frame=pending&&canStamp(s)?pending:null;
+ const frame=pending&&canStamp(s)&&!readingResume(s)?pending:null;
  const field=$('playfield'),wide=room&&!s.chore&&!cleanTrayView(s)&&!trapClose(s)?'yes':'no';
  if(field.dataset&&field.dataset.room!==wide)field.dataset.room=wide;
  const shown=pending?(pending.finished?pending.rank:pending):rank;
@@ -9804,7 +9826,7 @@ function hud(){
  if(actionLine&&actionLine.length<=20&&msg.length<=40&&!msg.includes('\n'))msg+='\n'+actionLine;
  const reaction=s.house?.flehmen;
  const challenge=dojoOffer(s);
- const message=s.quiz?quizCaption(s):challenge?challengeText(challenge):s.relocation?relocationCaption(s):s.thrill?.kind==='race'&&s.thrill.t<thrillImpact?raceLines[raceOutcome(s.kitchen)]:s.thrill&&s.thrill.t>=thrillImpact?'……':reaction?flehmenCaption(reaction):
+ const message=readingResume(s)?resumeCaption(msg):s.quiz?quizCaption(s):challenge?challengeText(challenge):s.relocation?relocationCaption(s):s.thrill?.kind==='race'&&s.thrill.t<thrillImpact?raceLines[raceOutcome(s.kitchen)]:s.thrill&&s.thrill.t>=thrillImpact?'……':reaction?flehmenCaption(reaction):
   s.flow?flowCaption(s.flow):performance.now()<until?banner:msg;
  const mode=s.flow?.kind||(s.thrill?.t>=thrillImpact?s.thrill.kind:'');
  const night=mode==='dusk'||mode==='dawn';
@@ -10041,6 +10063,25 @@ function playContext(){
  if(s.meal==='done')return ['部屋','食事はおしまい。'+(s.day===1?'「翌日へ」':'「振り返る」')+'から次の朝へ。'];
  return ['部屋',s.meal==='empty'?'床をタップして歩こう。猫にも触れます。':'ごはんの時間。そばにいてほしいかな？'];
 }
+function resumeCaption(current){
+ const [place,hint]=playContext();
+ const phase=s.life.phase;
+ let where=place,detail=hint;
+ if(s.house.flehmen){where='匂いをかいでいるところ';detail=flehmenCaption(s.house.flehmen)}
+ else if(s.scene==='room'&&!s.flow&&!s.quiz&&!s.thrill&&!s.relocation&&!s.chore&&!dojoOffer(s)){
+  const story=roomStories[phase];
+  const action={floorRun:'フローリングを疾走中',floorSlide:'スライディング中',
+   tatamiScratch:'畳で爪とぎ中',doorWait:'扉の前でお願い中',toDoor:'扉へ移動中',
+   toTray:'トイレへ移動中',digging:'砂かけ中',relief:'トイレの途中',
+   boxWait:'空き箱を調査中',inBox:'箱の中でひと休み',bowlSleep:'お昼寝中',
+   fetch:'猫じゃらしを取りに行くところ',carry:'猫じゃらしを運んでいるところ',
+   wash:'毛づくろい中',scratch:'ソファで爪とぎ中'}[phase];
+  where=story?.[0]||action||(mealInProgress(s)?'ごはんの途中':place);
+  if(phase!=='rest'||mealInProgress(s)||s.target)detail=current||hint;
+  if(story&&detail===where)detail=story[1];
+ }
+ return 'つづきから　'+where+(detail?'\n'+detail:'');
+}
 function resumePanel(){
  const [place,hint]=playContext();
  const when=[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(n=>String(n).padStart(2,'0')).join(':');
@@ -10057,7 +10098,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.60.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.60.1</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -11525,7 +11566,7 @@ function albumProgress(n,label,title){
 let visibleDiscovery=null;
 function updateAlbumToast(){
  const d=s.diary,a=d.discovery;
- const next=a&&a.t<discoverySeconds-noticeGap&&canAnnounce(s)&&!press?.catTap?a:null;
+ const next=!readingResume(s)&&a&&a.t<discoverySeconds-noticeGap&&canAnnounce(s)&&!press?.catTap?a:null;
  const el=$('albumToast');
  if(next!==visibleDiscovery){
   visibleDiscovery=next;
@@ -11927,7 +11968,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.60.0',null);
+const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.60.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -13025,7 +13066,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.60.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.60.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -13037,13 +13078,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.60.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.60.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.60.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.60.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -13241,6 +13282,7 @@ function steer(){
  move(s,s.p.x+stick.x,s.p.y+stick.y);
 }
 stage.onpointerdown=e=>{
+ if(!popup.open)dismissResume();
  if(s.quiz||s.thrill||s.life.phase==='wormTrap')return;
  if(press||popup.open||s.flow||cleanTrayView(s))return;e.preventDefault();
  if(s.relocation){
@@ -13379,6 +13421,7 @@ document.addEventListener('wheel',resetTitleIdle);
 document.addEventListener('pointerdown',e=>{
  screenLight.retry();
  resetTitleIdle();
+ if(!popup.open&&e.target.closest?.('[data-act]'))dismissResume();
  if(e.pointerType&&!press&&menu!=='gripMenu')lastPointer=e.pointerType;
 },true);
 document.addEventListener('pointerdown',startSignal);
@@ -13402,6 +13445,7 @@ document.addEventListener('click',e=>{
  signalDown=null;activate(id,style);hud();
 });
 document.addEventListener('keydown',e=>{
+ if(!popup.open&&(e.key.startsWith('Arrow')||e.key===' '||e.key==='Enter'))dismissResume();
  screenLight.retry();
  resetTitleIdle();
  if(popup.open){
@@ -13453,7 +13497,10 @@ function pause(){
  if(viewing)viewing.at=0;
  music.stop();
  keys.clear();releasePointer();last=0;
- if(!popup.open){save();display('resume',heading('ひとやすみ')+resumePanel())}
+ // A film is a separate canvas. Returning to the app must restore the live home.
+ if(!popup.open||menu==='view'&&!trial&&!fromTitle){
+  save();display('resume',heading('ひとやすみ')+resumePanel());
+ }
 }
 document.addEventListener('visibilitychange',()=>{
  resetTitleIdle();
@@ -13557,6 +13604,14 @@ function loop(now){
  if(popup.open&&welcoming(menu))syncMusic();
  if(popup.open&&!document.hidden&&['title','meet','naming','compare','tutorial'].includes(menu))drawWelcome(now);
  if(!popup.open&&!document.hidden){
+  if(readingResume(s)){
+   resumeHold.left-=dt;
+   if(resumeHold.left>1e-6){
+    if(!s.flow&&!s.match&&!s.thrill&&!(s.scene==='kitchen'&&s.kitchen.run))syncMusic();
+    requestAnimationFrame(loop);return;
+   }
+   resumeHold=null;dt=0;
+  }
   if(!trial&&started&&!press&&!pendingTap&&!keys.size&&!signalDown&&!recording&&
      now>=until&&offerQuiz(s)){
    tapSeries=null;sound(830);save();
@@ -13710,7 +13765,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.60.0';
+ const version='0.60.1';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
