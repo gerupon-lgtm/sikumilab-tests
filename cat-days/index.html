@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.52.0"><link rel="manifest" href="./manifest.webmanifest?v=0.52.0">
+<link rel="icon" href="./icon.svg?v=0.52.1"><link rel="manifest" href="./manifest.webmanifest?v=0.52.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -352,7 +352,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.52.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.52.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -1007,7 +1007,7 @@ const roomStories={
  'dish-ask':['ごはんを催促','器のそばで振り返ります。',87,159,3.6,'空の器の前で、こちらを見て鳴いた。'],
  'shoji-poke':['障子に爪先で穴','下僕をちらり。前足を止めた間に「こら！」で先回り。',127,119,6,'障子を爪先でぷすっ。小さな穴から目が合った。'],
  'shoji-head':['障子からこんにちは','小さな穴に鼻を入れて、ずぼっ。破れた障子はタップで補修。',127,119,5,'障子の小さな穴から、顔がまるごと出てきた。'],
- 'sofa-tease':['ソファで反応待ち','前足を掛けたところで、声をかけるか、近くまで歩いてみよう。',94,116,5,'こちらを見ながらソファで爪を研いだ。'],
+ 'sofa-tease':['ソファで反応待ち','前足を掛けたところで、声をかけるか、近くまで歩いてみよう。',86,119,5,'こちらを見ながらソファで爪を研いだ。'],
  'tatami-bits':['畳くずを追いかける','爪とぎで飛び出した畳くずを追って、もうひと跳び。',226,185,4,'自分で出した畳くずに飛びついた。'],
  'tatami-edge':['畳の隙間','畳の縁を嗅いで、前足を差し込む。',195,197,4,'畳の隙間を前足で探っていた。'],
  'fusuma':['ふすまを開ける','隙間に前足をかけて、じりじり横へ。',202,119,4,'ふすまを自分で開けてしまった。'],
@@ -1070,6 +1070,10 @@ function startStory(s,m){
  roomPhase(l,m);
 }
 function teaseAt(s){return s.house.invitation==='wait'?3.6:2.35}
+// Both the brush sound and the paws start on contact, after the glance.
+function sofaStrokeTime(s){
+ return Math.max(0,Math.min(5*scratchBeat,s.life.time-teaseAt(s)));
+}
 function stopTease(s,how){
  if(!tease(s.life.phase)||s.life.time>=teaseAt(s))return false;
  s.house.invitation=how;restCat(s,2);
@@ -1087,6 +1091,7 @@ function storyTick(s,dt){
  const t=l.time+=dt;
  if(tease(m)){
   const at=teaseAt(s);
+  if(m==='sofa-tease')l.right=false;
   if(t<at&&s.target&&dist(s.p,c)<74){stopTease(s,'wait');return}
   if(t>=at&&t-dt<at){
    if(m==='shoji-poke')h.paper=1;else h.sofaThreads=true;
@@ -1127,7 +1132,7 @@ function storyTick(s,dt){
   else if(s.target)l.time=Math.min(6.7,t);
   else delete h.helping;
  }
- if(t<end)return;
+ if(t<end||m==='sofa-tease'&&t<teaseAt(s)+1.95)return;
  if(m==='curtain-climb'&&h.helping){
   delete h.helping;note(s,diaryLines.room.rescue);restCat(s,3);return;
  }
@@ -6492,7 +6497,7 @@ function drawHousing(v){
 // Scenery below the cat, then foreground folds, paws and reflections.
 function storyRoom(s){
  const {phase:m,time:t}=s.life,h=s.house;
- if(h.sofaThreads)for(let i=0;i<3;i++)r(64+i*4,67,2,12,cream);
+ if(h.sofaThreads)for(let i=0;i<3;i++)r(62+i*7,69+i%2*2,2,13,cream);
  if(h.paper){
   const size=h.paper===2?14:5;
   block(100-size,72-size,2*size,2*size,'#42354a','#ddaa75');
@@ -6573,10 +6578,23 @@ function storyCat(s){
   if(call)bubble('にゃ〜！',x+18,y-62);
   return;
  }
- if(tease(m)||m==='shoji-head'){
+ if(m==='sofa-tease'){
+  const at=teaseAt(s),elapsed=t-at;
+  const glance=t>.75&&elapsed<-.28;
+  const lift=smooth(t,.14,.68)*(1-smooth(elapsed,1.32,1.82));
+  if(lift===0)return base(0,0,false);
+  // Keep the hind paws at the cat's actual floor position, even for kittens.
+  const size=lifeSize(s);
+  g.save();g.translate(x,y);g.scale(size,size);g.translate(-49,-132);
+  scratchPose(sofaStrokeTime(s),lift,glance,elapsed<0);
+  g.restore();
+  if(glance)bubble('ちらっ',x+34,y-62);
+  return;
+ }
+ if(m==='shoji-poke'||m==='shoji-head'){
   const at=m==='shoji-head'?2.25:teaseAt(s);
-  const u=smooth(t,.25,.9)-smooth(t,at+.2,at+.7),px=m==='sofa-tease'?68:100;
-  const peek=m!=='sofa-tease'?smooth(t,at+.4,at+1.1)-smooth(t,at+1.7,at+2.4):0;
+  const u=smooth(t,.25,.9)-smooth(t,at+.2,at+.7),px=100;
+  const peek=smooth(t,at+.4,at+1.1)-smooth(t,at+1.7,at+2.4);
   g.save();g.globalAlpha=1-peek;
   base(0,6*u,t<at-.28?s.p.x>x:false);
   if(t>at-.19&&t<at+.14)for(let i=0;i<3;i++)r(px-8+i*6,62-Math.abs(i-1)*3,2,5,gold);
@@ -6956,7 +6974,7 @@ function underCouch(t,exit=0){
  shape([end+4,114-lift,end-5,111+tip-lift],null,catStyle.stripe,5);
  r(mid-2,109-lift*.5,4,4,catStyle.stripe);
 }
-function scratchPose(t){
+function scratchPose(t,lift=1,glance=t>scratchCycle+1.28,waiting=false){
  const beat=scratchStroke(t),active=beat>=0,side=beat%2?-1:1;
  const phase=(t%scratchBeat)/scratchBeat;
  const pull=smooth(phase,0,.72);
@@ -6965,7 +6983,7 @@ function scratchPose(t){
   1-smooth(pause,1.25,1.5)-(t<scratchCycle?smooth(pause,1.5,scratchCycle):0);
  const bend=active?Math.sin(phase*Math.PI):0;
  const hip=49+Math.round(7*sway),back=116+Math.round(2*bend);
- const neck=34+Math.round(sway*2),chin=103+Math.round(3*bend);
+ const neck=34+Math.round(sway*2),chin=103+Math.round(3*bend+9*(1-lift));
  shadow(48,132,24,4);
  // The toes brace against the floor. Hips swing over them on each pull.
  for(const d of [-1,1]){
@@ -6975,20 +6993,20 @@ function scratchPose(t){
  }
  // On each stroke one paw catches at the seam as the other reaches up.
  for(const d of [-1,1]){
-  const k=active?(d===side?pull:1-pull):
+  const k=waiting?(d===1?0:.35):active?(d===side?pull:1-pull):
    d<0?.9*smooth(pause,1.25,1.5):1-(t<scratchCycle?smooth(pause,1.5,scratchCycle):0);
-  const x=32+d*9-3*k,y=78+16*k;
+  const x=32+d*9-3*k,y=128-(50-16*k)*lift;
   limb(neck+d*7,chin+5,x+2,y+2,5,d<0?catStyle.shade:catStyle.fur);
   oval(x,y,5,4,catStyle.socks);
   for(const i of [-2,1])r(x+i,y-3,1,3,catStyle.claws);
-  if(d===side&&active&&phase<.68){
+  if(!waiting&&d===side&&active&&phase<.68){
    for(const i of [-3,0,3])r(x+i,y-8,1,5,cream);
    if(phase>.32)r(x-7,y-9,2,3,gold);
   }
  }
  // Raked shoulders, tabby nape, collar and rounded haunches, seen from behind.
  g.save();g.translate(neck,chin);
- if(t>scratchCycle+1.28){
+ if(glance){
   g.translate(3,-2);g.scale(-.53,.53);face(0,0,false,-.13);
  }else{
   for(const d of [-1,1]){
@@ -9221,7 +9239,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'</div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.52.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.52.1</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -10973,7 +10991,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.52.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.52.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -12003,7 +12021,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.52.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.52.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -12015,13 +12033,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.52.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.52.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.52.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.52.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -12449,6 +12467,11 @@ function roomSounds(s){
   if(index>=0&&roomCue!==m+index){roomCue=m+index;touchSound(s.house.scatter?'brush':'softBrush')}
   return;
  }
+ if(m==='sofa-tease'){
+  const beat=t<teaseAt(s)?-1:scratchStroke(sofaStrokeTime(s));
+  if(beat>=0&&roomCue!==m+beat)touchSound('brush');
+  roomCue=m+beat;return;
+ }
  if(m==='bowlScratch'&&t>=3.5)return;
  const scraping=m==='tatamiScratch'||m==='scratch'||m==='watchFeet'||m==='bowlScratch';
  const id=m+(scraping?scratchStroke(t):k);
@@ -12657,5 +12680,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.52.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.52.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
