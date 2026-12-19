@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.45.1"><link rel="manifest" href="./manifest.webmanifest?v=0.45.1">
+<link rel="icon" href="./icon.svg?v=0.46.0"><link rel="manifest" href="./manifest.webmanifest?v=0.46.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -311,7 +311,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.45.1</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.46.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -636,7 +636,14 @@ const trayRoutes=['dash','direct','viaDash','wash'];
 function afterTrayRoute(roll){
  return roll<.35?'dash':roll<.65?'direct':roll<.85?'viaDash':'wash';
 }
-const extraPhases=['wormTrap','wormRoll',...bowlPhases,'toGroom',...sitting,...hiddenCat,'toTray','relief','digging','dashOut','chaseStart','playTag','tagTurn','checkpoint','circle','breakAway','reinvite','scoot','sideJump','grit','trackHome','lapDown','sofaExit'];
+const slideStart={x:46,y:290},brakeAt={x:166,y:290},tatamiAt={x:226,y:185};
+const tatamiPhases=['toTatami','tatamiTest','tatamiScratch','tatamiLook'];
+const slidePhases=['toSlide','floorRun','floorSlide'];
+function startFloorEvent(s){
+ s.life.previous='floor';s.life.round++;
+ roomPhase(s.life,s.residence==='garden'?'toTatami':'toSlide');
+}
+const extraPhases=[...slidePhases,...tatamiPhases,'wormTrap','wormRoll',...bowlPhases,'toGroom',...sitting,...hiddenCat,'toTray','relief','digging','dashOut','chaseStart','playTag','tagTurn','checkpoint','circle','breakAway','reinvite','scoot','sideJump','grit','trackHome','lapDown','sofaExit'];
 const fixtures={seat:{x:94,y:295},water:{x:194,y:153},tray:{x:245,y:220}};
 const clumps=[{x:111,y:135},{x:247,y:183},{x:147,y:224}];
 const grains=[{x:297,y:273},{x:272,y:249},{x:258,y:270},{x:245,y:276},{x:304,y:284}];
@@ -956,7 +963,25 @@ function momentTick(s,dt){
   return walk(c,at,speed,dt);
  };
  const out=()=>{l.goal={x:c.x<180?286:78,y:207};l.right=l.goal.x>c.x;to('playTag')};
- if(m==='wormTrap'){
+ if(m==='toSlide'){
+  if(go(slideStart,112)){l.right=true;to('floorRun')}
+ }else if(m==='floorRun'){
+  if(go(brakeAt,Math.min(260,90+t*320)))to('floorSlide');
+ }else if(m==='floorSlide'){
+  // Integrate the braking speed from the current position, including after a reload.
+  const travel=u=>130*(1-Math.max(0,1-u)**2);
+  c.x=Math.min(317,c.x+travel(t)-travel(t-dt));
+  if(t>=1.48){note(s,diaryLines.room.slide);to('wash')}
+ }else if(m==='toTatami'){
+  if(go(tatamiAt,115)){l.right=false;to('tatamiTest')}
+ }else if(m==='tatamiTest'){
+  if(t>=1.22)to('tatamiScratch');
+ }else if(m==='tatamiLook'){
+  if(t>=1.15)to('tatamiScratch');
+ }else if(m==='tatamiScratch'){
+  if(t>=.25)h.tatamiMarks=true;
+  if(t>=3.35){note(s,diaryLines.room.tatami);restCat(s,3)}
+ }else if(m==='wormTrap'){
   if(t>=trapGrab&&t-dt<trapGrab)note(s,diaryLines.touch.grab);
   if(t>=trapKick&&t-dt<trapKick)note(s,diaryLines.touch.handKick);
   if(t>=trapBite&&t-dt<trapBite)note(s,diaryLines.touch.bite);
@@ -1133,6 +1158,8 @@ function validMoments(s){
  const mask=n=>Number.isInteger(n)&&n>=0&&n<=7;
  if((s.chore==='scoop'||h.bits!==undefined||h.raked!==undefined)&&(h.tray||!mask(h.bits)||!mask(h.raked)))return false;
  if(['toTray','relief','digging','dashOut','toGroom'].includes(p)&&!h.tray)return false;
+ if(tatamiPhases.includes(p)&&s.residence!=='garden'||slidePhases.includes(p)&&s.residence==='garden')return false;
+ if(h.tatamiMarks!==undefined&&(s.residence!=='garden'||typeof h.tatamiMarks!=='boolean'))return false;
  const {bowlVisit,bowlReadyAt}=s.life??{};
  if(bowlReadyAt!==undefined&&(!Number.isFinite(bowlReadyAt)||bowlReadyAt<0))return false;
  if(bowlVisit!==undefined&&(!bowlPhases.includes(p)||!bowlVisits.includes(bowlVisit)))return false;
@@ -1212,6 +1239,12 @@ const albumJob=count=>'album'+String.fromCharCode(97+count/5);
 for(let i=5;i<albumSize;i+=5)extras[albumJob(i)]=['図鑑 '+i+'件',i%10?2:3,'図鑑が'+i+'件に！'];
 extras.collection=['図鑑完成',5,'全種類を発見！'];
 Object.assign(chores,extras);
+// The same easing drives the rise and the return to all fours.
+const doorReach={start:1.1,up:1.78,down:2.92,end:3.6};
+function doorHeight(t){
+ const {start,up,down,end}=doorReach;
+ return smooth(t,start,up)-smooth(t,down,end);
+}
 const doorAt={x:313,y:137},boxAt={x:42,y:259};
 const doorPhases=['toDoor','doorWait','inHall','turnAway'];
 const boxPhases=['toBox','boxWait','boxJump','inBox','boxOut','pastBox'];
@@ -1355,6 +1388,12 @@ function useObject(s,kind){
 // A request can be ignored. Only the object persists across interruptions.
 // If the cat is called or fed, it can come back to look later.
 function checkRoom(s,dt){
+ if(s.action==='door'&&s.life.phase==='doorWait'){
+  const l=s.life;
+  if(l.time>=doorReach.down)l.time=Math.min(doorReach.end,l.time+dt);
+  else l.time=Math.min(doorReach.start,l.time+dt);
+  return true;
+ }
  if(!freeRoom(s)||s.action||s.holding>0||s.intro)return false;
  const h=s.house,l=s.life,c=s.cat,m=l.phase;
  const far=dist(s.p,boxAt)>111;
@@ -1380,7 +1419,7 @@ function checkRoom(s,dt){
  }else if(m==='toDoor'){
   if(go(doorAt,124))next('doorWait');
  }else if(m==='doorWait'){
-  l.right=t<.74||t>1.45;
+  l.right=h.door==='shut'||t<.74||t>1.45;
   if(h.door==='shut'){if(t>4.1)finish()}
   else if(t>1.55)next(h.doorPlan==='through'?'inHall':'turnAway');
  }else if(m==='inHall'){
@@ -2262,6 +2301,10 @@ function living(s,dt){
    next(s.house.door==='shut'&&(s.house.box!=='sealed'||Math.random()<.5)?'toDoor':'toBox');
    return true;
   }
+  if(!offer&&!bird&&!s.target&&!s.intro&&l.previous!=='floor'&&
+     (s.residence==='garden'&&l.round===0||l.round>=2&&Math.random()<.28)){
+   startFloorEvent(s);return true;
+  }
   if(!offer&&!bird&&tryIdleBowl(s))return true;
   if(!offer&&!bird&&!s.target&&!s.intro&&l.previous!=='wormRoll'&&
      c.x>57&&c.x<303&&c.y>155&&c.y<300&&dist(c,s.p)>60&&Math.random()<.16){
@@ -2480,6 +2523,8 @@ const diaryLines={
   grit:'猫砂を踏んだ。足の裏に一粒。',
  },
  room:{
+  slide:'フローリングをすべって、素知らぬ顔で毛づくろい。',
+  tatami:'畳で爪を研いだ。畳の目に、小さな爪の跡。',
   wormRoll:'おなかを上にして、右に左にごろごろ。',
   idleClaws:'ふらっとバリバリボウルに行って、爪をといだ。',
   caught:'ソファの端で、爪を立てるところを見てしまった。',
@@ -2535,7 +2580,11 @@ function tomorrow(s,continueHome=false){
 }
 function move(s,x,y,action=''){
  enterRoom(s);
- if(action||['sitDown','lapHop','circle','breakAway'].includes(s.life.phase))stopActivity(s);
+ if(action==='door'&&s.life.phase==='doorWait'){
+  // Lower the paws as the owner walks over, even halfway through the stretch.
+  const t=s.life.time,{start,up,down,end}=doorReach;
+  if(t>start&&t<down)s.life.time=end-(Math.min(up,t)-start);
+ }else if(action||['sitDown','lapHop','circle','breakAway'].includes(s.life.phase))stopActivity(s);
  // A tap on the sofa means standing beside it, clear of the cat and the fabric.
  if(!action&&x<90&&y<113&&s.house){
   if(['watchFeet','scratch'].includes(s.life.phase)){x=114;y=153}
@@ -2957,7 +3006,7 @@ function validPlay(a,num,point){
 }
 function valid(s){
  if(!validCoat(s?.coatId))return false;
- if(s?.residence!==undefined&&s.residence!=='studio')return false;
+ if(s?.residence!==undefined&&!['studio','garden'].includes(s.residence))return false;
  const adoption=s?.adoption;
  if(adoption!==undefined&&(!adoption||typeof adoption.id!=='string'||!Object.hasOwn(kittens,adoption.id)||
   kittens[adoption.id].coat!==s.coatId||adoption.stage!=='kitten'||!['','male','female'].includes(adoption.gender)))return false;
@@ -2971,7 +3020,7 @@ function valid(s){
  if(l!==undefined&&!(l&&activities.includes(l.phase)&&num(l.time)&&num(l.round)&&num(l.pause)&&
   (l.birdIn===undefined||l.birdIn===-1||num(l.birdIn,180))&&
   num(l.cooldown)&&typeof l.right==='boolean'&&point(l.wand)&&point(l.goal)&&
-  choice(l.previous,'','wormRoll','notice','zoom','rub','wash','fetch')))return false;
+  choice(l.previous,'','floor','wormRoll','notice','zoom','rub','wash','fetch')))return false;
  if(c?.flehmen!==undefined&&c.flehmen!==true)return false;
  if(c!==undefined&&!(c&&choice(s.nature,'','patient','sensitive','playful')&&
   choice(c.phase,'idle','stroke','refuse','ask','calm','nip','bite','grab','handKick','free','content')&&(c.endless===undefined||typeof c.endless==='boolean')&&
@@ -4007,6 +4056,10 @@ function paintRoom(s){
  if(trapClose(s))return drawTrapClose(s);
  const {cat:c,p,meal:m,catTime:t,prior,age}=s;
  roomBase(s.residence);hallway(s.house);parcel(s.house);
+ if(s.house.tatamiMarks)for(let i=0;i<3;i++){
+  r(tatamiAt.x-23+i*2,tatamiAt.y-5+i*3,9,1,'#997740');
+  r(tatamiAt.x-24+i*2,tatamiAt.y-4+i*3,7,1,'#fff0a2');
+ }
  fixturesArt(s.house);kitchenCorner(s);
  for(const [i,p] of (s.kitchen?.prints||[]).entries())flourPrint(p,roomPrintAngle(s.kitchen.prints,i),.41);
  dish(54,148,.91,m==='empty'?0:s.remaining/13,s.house.extraFood);
@@ -4922,6 +4975,7 @@ function parcel(h,front=false){
 }
 function houseCat(s){
  const l=s.life,m=l.phase,t=l.time,c=s.cat,h=s.house;
+ if(m==='doorWait'&&h.door==='shut')return askDoor(c,t);
  if(m==='silent'){
   const jaw=smooth(t,.33,.68)-smooth(t,1.17,1.46);
   shadow(c.x,c.y,25,5);
@@ -4951,7 +5005,7 @@ function houseCat(s){
   parcel(h,true);
   if(m==='inBox'){g.save();g.translate(c.x-8,c.y-19);g.scale(roomCatScale,roomCatScale);paw(-9,0);paw(12,0);g.restore()}
  }
- if(m==='doorWait'&&t>.4)bubble(h.door==='shut'?'にゃ？':'……',c.x-51,c.y-59);
+ if(m==='doorWait'&&t>.4)bubble('……',c.x-51,c.y-59);
  if(m==='boxWait'&&t>.36)bubble(t<1.3?'すんすん':'じーっ',c.x,c.y-62);
  if(m==='inBox'&&t<1.45)bubble('すぽっ',c.x+10,c.y-68);
  if(m==='turnAway'||m==='pastBox')bubble('すたすた',c.x,c.y-64);
@@ -5240,6 +5294,35 @@ function drawScent(s){
  g.restore();
  if(part&&t>.52&&t<1.73)bubble(t<scentHit?'すん…':scentResponses[k][0],96,40);
  if(t>1.58&&t<2.54)heart(right?319:71,101-30*(t-1.58));
+}
+
+// Anchor the paw to the knob in room coordinates, even for a kitten.
+function askDoor(c,t){
+ const z=roomCatScale,rise=doorHeight(t);
+ const reach=rise*(1-.24*(smooth(t,2,2.24)-smooth(t,2.24,2.46)));
+ const lift=Math.max(0,78-148*z)*rise;
+ const jaw=smooth(t,.24,.41)-smooth(t,.61,.82);
+ shadow(c.x,c.y,21,4);
+ g.save();g.translate(c.x,c.y-lift);g.scale(-z,z);
+ const hip=-20-12*rise,shoulder=-34-59*rise;
+ const tail=[11,hip,27,hip+7,37,-9,49,-7,57,-12+5*Math.sin(6*t)];
+ shape(tail,null,ink,13);shape(tail,null,catStyle.fur,9);shape(tail.slice(-4),null,catStyle.stripe,8);
+ limb(9,hip,-9,shoulder,18);oval(10,hip,21,19,catStyle.fur);
+ markCat('bowl',10,hip);
+ for(const d of [-1,1]){
+  limb(11+d*9,hip,11+d*12,-6,8);paw(11+d*12,-6);
+ }
+ oval(-11,shoulder,16,14,catStyle.bib);
+ oval(-12,shoulder-4,14,4,red);
+ for(const d of [-1,1]){
+  const u=d===1?reach:rise*.68;
+  const x=(-20+8*d)*(1-u)+(c.x-338)*u/z;
+  const y=-6*(1-u)+(59-c.y+lift)*u/z;
+  limb(-16+d*6,shoulder+5,x,y,6);paw(x,y);
+ }
+ face(-14+18*rise,shoulder-21,false,.32,0,jaw);
+ g.restore();
+ if(t>.24&&t<1.19)bubble('にゃあ〜',c.x-53,c.y-65);
 }
 
 // The certificate and the field animation share the same five-column grid.
@@ -6200,6 +6283,7 @@ function drawDigging(s){
 function momentArt(s){
  const {life:l,cat:c,p}=s,t=l.time,m=l.phase;
  const x=c.x,y=c.y;
+ if(m==='floorSlide'||m==='tatamiTest'||m==='tatamiLook'||m==='tatamiScratch')return floorPose(c,l);
  if(m==='wormRoll'||m==='wormTrap')return wormPose(s);
  if(m==='underSofa')return underCouch(t);
  if(passingSofa(m)){
@@ -6236,8 +6320,9 @@ function momentArt(s){
  if(m==='relief')return drawRelief(s);
  if(m==='digging')return drawDigging(s);
  const still=toolTrials.has(s)||m==='tagTurn'||m==='breakAway'&&t<=detour.standoff||m==='checkpoint'||m==='toTray'&&t<2.66;
- const lift=still?0:2*Math.sin(t*24);
- const frame=still?0:8+Math.floor(t*11)%4;
+ const stride=m==='floorRun'?11*t+6*t*t:11*t;
+ const lift=still?0:2*Math.sin(m==='floorRun'?stride*2:t*24);
+ const frame=still?0:8+Math.floor(stride)%4;
  shadow(x,y+1,25,4);
  cat(x,y-lift,frame,roomCatScale,l.right);
  if(m==='checkpoint'&&t<.58){
@@ -6252,6 +6337,36 @@ function momentArt(s){
  if(m==='dashOut')bubble('ダダダッ！',x,y-71);
  if(m==='tagTurn'&&t<1.3)bubble('ちらっ',x,y-69);
 
+}
+
+// Both poses plant the front paws while the hindquarters keep moving.
+function floorPose(c,l){
+ const t=l.time,slide=l.phase==='floorSlide',test=l.phase==='tatamiTest',look=l.phase==='tatamiLook';
+ const digging=!slide&&!test&&!look&&scratchStroke(t)>=0;
+ const sway=slide?Math.sin(t*6)*(1-smooth(t,.35,1)):digging?Math.sin(t*Math.PI/scratchBeat):0;
+ const hip=22+6*sway,top=(slide?-21:-35)+5*sway;
+ shadow(c.x,c.y,27,4);
+ g.save();g.translate(c.x,c.y);g.scale(slide?-roomCatScale:roomCatScale,roomCatScale);
+ const tail=[hip+9,top,44,top-2,52,top-12,55,top-22,60+7*sway,top-30];
+ shape(tail,null,ink,13);shape(tail,null,catStyle.fur,9);shape(tail.slice(-4),null,catStyle.stripe,8);
+ oval(hip,top,22,19,catStyle.fur);limb(hip,top,-13,-23,18);
+ markCat('bowl',hip,top);
+ limb(hip,top,hip-3,-7,11);paw(hip-4,-6);
+ oval(-13,-22,16,14,catStyle.bib);
+ for(const d of [-1,1]){
+  const u=(t/scratchBeat+(d===1?1:0))%2;
+  const lift=digging&&u>1?Math.sin(Math.PI*(u-1)):test&&d===1?Math.max(0,Math.sin((t-.54)*16)):0;
+  const x=(slide?-45:-33)+d*8-(digging?14*Math.cos(Math.PI*u):0);
+  const y=-6+3*d-11*lift;
+  limb(-13,-21,x,y,6);paw(x,y);
+  if(digging&&u<.7)for(const j of [-1,1])r(x-12,y+3*j,8,2,cream);
+ }
+ const head=look?-55:test?-29-8*Math.cos(t*6):slide?-36-9*smooth(t,.85,1.25):-39+3*sway;
+ oval(-20,head+18,13,4,red);oval(-24,head+21,4,4,gold);
+ face(-24,head,slide&&t<.35,look?.32:slide?.09:-.18);
+ if(slide&&t<.9)for(let i=0;i<3;i++)r(45+i*6+(t*93)%14,-6-i*10,24*(1-t),3,cream);
+ g.restore();
+ if(look)bubble('……？',c.x,c.y-62);
 }
 
 // Adapted from our 0.9.1 dojo. Only the arena is shared. The room supplies
@@ -7705,7 +7820,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'</div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.45.1</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.46.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -8345,6 +8460,11 @@ function extraTrial(id){
 }
 function momentCaption(msg){
  const m=s.life.phase,h=s.house;
+ if(m==='floorRun')return 'だだだだっ！';
+ if(m==='floorSlide')return s.life.time<1?'ずざざざーっ！':'……。';
+ if(m==='tatamiTest')return 'すんすん。ちょい、ちょい。';
+ if(m==='tatamiScratch')return 'バリバリバリッ！　そこは畳！';
+ if(m==='tatamiLook')return '……なに？';
  if(s.chore==='scoop')return h.bits?'黄色い柄を動かしてすくおう。\n残り '+[1,2,4].filter(i=>h.bits&i).length+' か所':'黄色い柄を左右に動かして、\n砂を平らにならそう。';
  if(s.chore==='mop')return '柄を動かして、白い足跡を拭こう。\nあと '+s.kitchen.prints.length+' か所';
  if(toolTrials.has(s))return '掃除機が近づいてきた。\n猫の様子を見てみよう。';
@@ -9036,7 +9156,7 @@ function houseCaption(msg){
  if(s.action==='box'||s.action==='door')return 'てくてく……';
  if(h.box==='unpacked'&&dist(s.p,boxAt)<111&&m==='rest')return 'クッションだ。もう一度、箱をタップ。';
  if((m==='rest'||m==='boxWait')&&h.box==='placed'&&dist(s.p,boxAt)<112)return '空き箱を置いた。……じーっ。';
- return ({toDoor:'とことこ。',doorWait:h.door==='shut'?'カリ、カリ……。':'じーっ。',inHall:'ちょっと、そこまで。',turnAway:'下僕「……通らないの？」',
+ return ({toDoor:'とことこ。',doorWait:h.door==='shut'?(s.life.time<doorReach.start?'にゃあ〜。':s.life.time<doorReach.down?'取っ手に前足を伸ばしている。':'……開けて？'):'じーっ。',inHall:'ちょっと、そこまで。',turnAway:'下僕「……通らないの？」',
  toBox:'とことこ。',boxWait:'すん、すん……。',boxJump:'ぴょんっ。',boxOut:'ぴょんっ。',inBox:'下僕「クッションは……？」',pastBox:'すたすた。',silent:'……。'})[m]||msg;
 }
 function dailyAction(id){
@@ -9102,7 +9222,9 @@ function signal(id,style){
  const call=id==='call',long=style==='long',quick=style==='repeat';
  const line=call?(long?'おいで〜。':quick?'おいでおいでおいで！':s.name+'、おいで。'):
   (long?'こ〜ら〜。':quick?'こらこらこら！':'こらっ！');
- if(freeRoom(s)&&!s.action){
+ if(!call&&s.life.phase==='tatamiScratch'&&freeRoom(s)&&!s.action){
+  roomPhase(s.life,'tatamiLook');
+ }else if(freeRoom(s)&&!s.action){
   stopActivity(s);s.greeting=20;s.holding=0;s.cue=0;
   const roll=Math.random(),l=s.life;
   if(quick&&roll<(s.nature==='sensitive'?.7:.32)){
@@ -9240,7 +9362,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.45.1',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.46.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -9626,7 +9748,7 @@ function touchSamples(id,hz=24000){
   for(let i=0;i<samples.length;i++)samples[i]=pcm.getInt16(2*i,true)/32768;
   return samples;
  }
- const duration={lid:.32,thump:.24,stamp:.24,touch:.15,fur:.28,nuzzle:.38,nose:.2,sniff:.19,paws:.24,land:.19,nip:.15,softBrush:.26,brush:.26,swat:.13}[id];
+ const duration={meow:.54,lid:.32,thump:.24,stamp:.24,touch:.15,fur:.28,nuzzle:.38,nose:.2,sniff:.19,paws:.24,land:.19,nip:.15,softBrush:.26,brush:.26,swat:.13}[id];
  const data=new Float32Array(Math.ceil(hz*duration));
  const tau=2*Math.PI;
  let seed=71459;
@@ -9654,6 +9776,14 @@ function touchSamples(id,hz=24000){
   });
  }
  switch(id){
+ case 'meow':{
+  let phase=0;
+  add(0,.54,(t,u)=>{
+   phase+=tau*(433+195*Math.sin(Math.PI*u)-90*u+6*Math.sin(35*t))/hz;
+   return Math.sin(Math.PI*u)**.65*(.38*Math.sin(phase)+.18*Math.sin(2*phase)+.12*(1-u)*Math.sin(3*phase));
+  });
+  break;
+ }
  case 'lid':
   // Thin steel rim, floor thud and the smaller rebound at pi/14.
   for(const [at,level] of [[0,1],[.027,.49],[Math.PI/14,.55],[.257,.23]]){
@@ -9688,7 +9818,7 @@ function touchSamples(id,hz=24000){
  case 'swat':soft(0,.06,.228,460,3250);tap(.009,259,.092,.11);break;
  }
  // Keep strokes gentle, with a clearer onset for taps and the nose greeting.
- const gain={lid:.786,thump:1.6,stamp:1.55,touch:1.97,fur:2,nuzzle:1.46,nose:1.89,sniff:2.1,paws:2.2,land:1.58,nip:1.25,softBrush:.83,brush:2,swat:1.08}[id];
+ const gain={meow:.35,lid:.786,thump:1.6,stamp:1.55,touch:1.97,fur:2,nuzzle:1.46,nose:1.89,sniff:2.1,paws:2.2,land:1.58,nip:1.25,softBrush:.83,brush:2,swat:1.08}[id];
  for(let i=0;i<data.length;i++)data[i]*=gain;
  return data;
 }
@@ -9722,7 +9852,7 @@ function greetingCues(previous){
  }
 }
 const reactionCues={
- doorWait:[[.15,'touch'],[.37,'touch']],inHall:[[.1,'paws'],[1.48,'paws']],
+ floorSlide:[[.04,'softBrush'],[.29,'softBrush']],doorWait:[[.27,'meow'],[1.76,'touch'],[2.45,'touch']],inHall:[[.1,'paws'],[1.48,'paws']],
  boxWait:[[.22,'sniff'],[.66,'sniff']],boxJump:[[.12,'paws']],inBox:[[.02,'land']],
  turnAway:[[.06,'paws']],pastBox:[[.03,'paws']],
  softStroke:[[.34,'fur'],[1.03,'fur']],headRub:[[.36,'nuzzle'],[1.03,'fur']],
@@ -10031,6 +10161,15 @@ function registerChecks(){
   prepareUntil(v,()=>v.house.unseen);move(v,32,85);
  },'scratchTest','clue');
  group='部屋・窓辺';
+ add('floor-slide','フローリングでスライディング','助走をつけて急ブレーキ。止まったあとの顔にも注目。',v=>{
+  v.residence='studio';v.cat={x:94,y:227};startFloorEvent(v);
+ });
+ add('tatami-scratch','畳で爪とぎ','和室で畳をひと掻き。爪とぎ中に「こら！」と声をかけてみよう。',v=>{
+  v.residence='garden';v.p={x:103,y:250};startFloorEvent(v);
+ });
+ add('door-ask','扉を開けてほしい','鳴いて立ち上がったら、右上の扉をタップ。通るかどうかは猫の気分。',v=>{
+  v.cat={x:225,y:192};v.p={x:165,y:228};roomPhase(v.life,'toDoor');
+ });
  add('silent','サイレントニャー','名前を呼ぶと、声を出さずにお返事。',null,'silentName','silent');
  add('stare','空中をじっと凝視','走り回ったあと、急に何もないところを見る。',v=>prepareUntil(v,()=>v.life.phase==='stare'),'sky','stare');
  add('bird','窓辺のクラッキング','鳥を見つけて、カカカッ。',v=>{v.cat={x:161,y:139};roomPhase(v.life,'chatter')},'','chatter');
@@ -10172,7 +10311,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.45.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.46.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -10184,13 +10323,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.45.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.46.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.45.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.46.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -10576,7 +10715,7 @@ window.addEventListener('pagehide',pause);
 let roomCue='';
 function roomSounds(s){
  const {phase:m,time:t}=s.life;
- reactionSounds(m,t);
+ if(m!=='doorWait'||s.house.door==='shut')reactionSounds(m,t);
  if(m==='wormTrap'){
   const beat=t>=trapBite?7:t>=trapKick?Math.min(6,1+Math.floor((t-trapKick)/.2)):t>=.3?0:-1;
   if(beat>=0&&roomCue!==m+beat){
@@ -10600,7 +10739,7 @@ function roomSounds(s){
   return;
  }
  if(m==='bowlScratch'&&t>=3.5)return;
- const scraping=m==='scratch'||m==='watchFeet'||m==='bowlScratch';
+ const scraping=m==='tatamiScratch'||m==='scratch'||m==='watchFeet'||m==='bowlScratch';
  const id=m+(scraping?scratchStroke(t):k);
  if(roomCue===id)return;
  roomCue=id;
@@ -10788,5 +10927,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.45.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.46.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
