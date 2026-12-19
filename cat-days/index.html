@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.59.0"><link rel="manifest" href="./manifest.webmanifest?v=0.59.0">
+<link rel="icon" href="./icon.svg?v=0.60.0"><link rel="manifest" href="./manifest.webmanifest?v=0.60.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -216,6 +216,9 @@ button:enabled:active{background:#49466c}
 #name{background:none;border:none;box-shadow:none;padding:0 2px;text-align:left;color:#ffda83;height:25px;width:100%;text-decoration:underline dotted;text-underline-offset:4px}
 #name:disabled{opacity:1;text-decoration:none}
 #badge{display:flex;align-items:center;gap:4px;padding:2px 6px;min-height:32px;color:#ffe7bb;font-size:12px}
+#pawFlight{position:fixed;inset:0;width:100%;height:100%;aspect-ratio:auto;pointer-events:none;z-index:8}
+#pawFlight[hidden]{display:none}
+#badge[data-arrival="yes"]{color:#fff7c6;border-color:#ffdf72;box-shadow:0 0 9px #ffcc55,inset 0 0 8px #ffcc5580}
 #badge svg,.rank svg{width:16px;height:16px}
 #panel .signals button{touch-action:manipulation;-webkit-touch-callout:none}
 #popup .cardBack{position:absolute;left:2%;top:2%;width:24%;font-size:clamp(11px,3.3vw,15px);background:#1e1c34;min-height:40px;color:#fff2d3;border:2px solid #fff2d3;margin:0;padding:2px}
@@ -387,8 +390,9 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.59.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.60.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
+<canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
 'use strict';
@@ -2259,13 +2263,29 @@ const rankHold=4.5,rankFade=.65;
 function cardOpacity(t,at){
  return smooth(t,0,.6)*(1-smooth(t,at-noticeGap-.65,at-noticeGap));
 }
+// Older saves used small only for repeat chores. Decide from the actual award.
+const pawBeat=i=>.16+i*.32, pawArrival=i=>pawBeat(i)+1.03;
+function fullStamp(d,n=faceValue(d,stampIndex(d))){
+ const a=d.stamp;
+ if(a.up||a.roll)return true;
+ const cross=a.cross??(cardSize-progress({...d,jobs:d.jobs.slice(0,stampIndex(d))}).filled);
+ return n>=cross;
+}
 function stampDuration(d){
- if(d.stamp.small)return rankBeat(d)-.7;
+ if(!fullStamp(d)){
+  const n=faceValue(d,stampIndex(d));
+  return n?pawArrival(n-1)+.38:1.65;
+ }
  return rankBeat(d)+(d.stamp.up?rankHold+2*rankFade:0);
 }
 function stampFrame(d,p){
  const a=d.stamp,i=stampIndex(d),n=faceValue(d,i),at=rankBeat(d);
  if(i!==d.jobs.length-1)p=progress({...d,jobs:d.jobs.slice(0,i+1)});
+ if(!fullStamp(d,n)){
+  let landed=0;
+  while(landed<n&&a.t>=pawArrival(landed))landed++;
+  return {n,landed,filled:p.filled-n+landed,title:p.title,rank:p,finished:false};
+ }
  let index=0;
  while(index+1<n&&a.t>=stampBeat(a,index+1)-(a.fast?.19:.43))index++;
  const u=a.t-stampBeat(a,index),position=p.points-n+index;
@@ -2277,9 +2297,7 @@ function stampFrame(d,p){
 function stampFor(d,index){
  const kind=jobKind(d.jobs[index]),jobs=d.jobs.slice(0,index);
  const old=progress({...d,jobs}),value=faceValue(d,index),cross=cardSize-old.filled;
- const again=jobs.some(v=>jobKind(v)===kind);
- return {index,t:0,kind,cross,fast:value>2,roll:cross<value,up:!!old.next&&old.left<=value,
-  small:!value||again&&cross>value&&value===chores[kind][1]};
+ return {index,t:0,kind,cross,fast:value>2,roll:cross<value,up:!!old.next&&old.left<=value};
 }
 function complete(s,kind,grade){
  const d=s.diary,id=s.day+kind;
@@ -2640,8 +2658,6 @@ function watchDiary(s,dt,obscured=false){
  if(d.stamp&&canStamp(s)&&!obscured&&(d.stamp.t+=dt)>stampDuration(d)){
   const next=stampIndex(d)+1;
   d.stamp=next<d.jobs.length?stampFor(d,next):null;
-  // Avoid opening another full sheet for an ordinary follow-up award.
-  if(d.stamp&&!d.stamp.up&&faceValue(d,next)<d.stamp.cross&&faceValue(d,next)===chores[d.stamp.kind][1])d.stamp.small=true;
  }
  if(d.discovery&&!obscured&&canAnnounce(s)&&(d.discovery.t+=dt)>=discoverySeconds){
   const i=d.album.findIndex(e=>e.id===d.discovery.id);
@@ -6671,7 +6687,7 @@ function stampPlace(s,{top,scale},title=false){
 }
 function drawStamp(s){
  const d=s.diary,a=d.stamp;
- if(!a||a.small||!canStamp(s)||press?.catTap)return;
+ if(!a||!canStamp(s)||press?.catTap||!fullStamp(d))return;
  const t=a.t,{at,u,slot,filled:shown,next,finished,rank,left}=stampFrame(d,progress(d));
  const {x,y,k,compact}=stampPlace(s,roomInsets(),finished);
  g.save();g.translate(x,y);g.scale(k,k);
@@ -6714,6 +6730,121 @@ function drawStamp(s){
   }
  }
  g.restore();
+}
+
+// Draw in room coordinates, extending beyond the playfield to the actual badge.
+// This transparent layer never receives input and stays out of saved photos.
+const pawOrigins=new WeakMap();
+function pawOrigin(s,{top,scale},n){
+ const a=s.diary.stamp,c=inLap(s)?s.p:s.cat;
+ const fits=p=>p.y-54>=top&&p.y+38<=top+360*scale;
+ const safe=p=>Math.abs(p.x-c.x)>(n>1?104:85)||p.y<c.y-137||p.y>c.y+66;
+ const last=pawOrigins.get(a);
+ if(last&&fits(last)&&safe(last))return last;
+ let best,score=-Infinity;
+ for(const y of [246,192,130,90,282])for(const x of [211,161,259,98,295,65]){
+  const p={x,y};
+  if(!fits(p))continue;
+  const value=(safe(p)?500:0)+Math.min(105,dist(p,{x:s.p.x,y:s.p.y-34}))
+   +(s.target?Math.min(95,dist(p,s.target)):0)-.45*dist(p,{x:211,y:246});
+  if(value>score){score=value;best=p}
+ }
+ const point=best||{x:c.x<180?275:85,y:top+scale*180};
+ pawOrigins.set(a,point);return point;
+}
+function inkPaw(x,y,k,angle,bonus,worn){
+ g.save();g.translate(x,y);g.rotate(angle);g.scale(k,k);
+ const ink=bonus?'#ffbd26':'#e3454e';
+ for(const [fill,dy,w] of [['#652633',2,5],[vellum,0,3],[ink,0,0]]){
+  g.save();g.translate(0,dy);
+  for(const [px,py] of [[-13,-5],[-5,-12],[5,-12],[13,-5]]){
+   g.beginPath();g.ellipse(px,py,4+w/2,5+w/2,px*.034,0,Math.PI*2);g.fillStyle=fill;g.fill();
+  }
+  g.beginPath();g.moveTo(0,0);g.bezierCurveTo(6,0,14,10,10,14);
+  g.bezierCurveTo(7,17,3,13,0,13);g.bezierCurveTo(-3,13,-7,17,-10,14);
+  g.bezierCurveTo(-14,10,-6,0,0,0);g.fillStyle=fill;g.fill();
+  if(w){g.strokeStyle=fill;g.lineWidth=w;g.stroke()}
+  g.restore();
+ }
+ if(worn)for(let i=0;i<24;i++)r((i*7)%13-6,5+(i*5)%8,1,1,'#fff6d765');
+ g.restore();
+}
+function pawJourney(s,frame,end,reduced){
+ const a=s.diary.stamp,{n,landed}=frame,t=a.t;
+ const origin=pawOrigin(s,roomInsets(),n),base=chores[a.kind][1];
+ const seed=s.day+stampIndex(s.diary);
+ if(!n){
+  const retreat=smooth(t,.76,1.3);
+  g.globalAlpha=smooth(t,0,.22)*(1-retreat);
+  const lift=reduced?0:32*(1-smooth(t,0,.55)+retreat);
+  pawTip(origin.x,origin.y-lift,1.32);
+  printLabel('……',origin.x,origin.y-27-lift,16,midnight,80,2);
+  return;
+ }
+ for(let i=0;i<n;i++){
+  const u=t-pawBeat(i);
+  if(u<-.1||u>=1.03)continue;
+  const bonus=i>=base,x=origin.x+(n===1?0:i%2?21:-21),y=origin.y+(i%2?6:0);
+  const fly=smooth(u,.48,1.03),k=n===1?1.62:1.18;
+  // In portrait, round the left edge of the command labels on the way down.
+  const route=v=>({x:end.x<x?Math.max(13,end.x+(x-end.x)*(1-v)**2.6-18*Math.sin(v*Math.PI)):
+    x+(end.x-x)*v,y:y+(end.y-y)*v-40*Math.sin(v*Math.PI)});
+  const angle=(i%2?.19:-.19)+((seed+i)%4===0?-.16:0);
+  g.save();
+  if(reduced)g.globalAlpha=smooth(u,-.1,.12)*(1-smooth(u,.55,1.03));
+  else if(fly>0){
+   for(let j=1;j<=13;j++){
+    const v=fly-j*.037;if(v<=0)break;
+    const p=route(v);
+    g.globalAlpha=(1-j/14)*.85;
+    const next=route(v+.037);
+    shape([p.x,p.y,next.x,next.y],null,'#ffe976',1);
+    if(j%4)r(p.x,p.y+Math.sin(j*5)*4,2,2,j%2?gold:vellum);
+    else spark(p.x,p.y,4,vellum);
+   }
+   g.globalAlpha=1;
+  }
+  const p=route(reduced?0:fly);
+  const pop=reduced?1:smooth(u,-.1,0)+.13*Math.sin(Math.PI*smooth(u,0,.18));
+  inkPaw(p.x,p.y,k*pop*(1-.79*smooth(fly,0,.8)),angle*(1-fly),bonus,(seed+i)%4===0);
+  if(!i&&u<.48){
+   g.globalAlpha*=1-smooth(u,.33,.48);
+   printLabel('ぽんっ！',origin.x,origin.y-40,16,'#753039',98,2);
+   for(const sign of [-1,1]){
+    const dx=sign*(n===1?37:49);
+    spark(origin.x+dx,origin.y+sign*17,5,'#ffdf58');
+    shape([origin.x+dx*.91,origin.y-sign*10,origin.x+dx*1.14,origin.y-sign*15],null,'#ffdf58',3);
+   }
+  }
+  g.restore();
+ }
+ if(landed){
+  g.globalAlpha=1-smooth(t-pawArrival(landed-1),.21,.38);
+  printLabel('+'+landed,end.x+23,end.y-21,16,'#8e4419',54,2);
+  spark(end.x-4,end.y-19,4);
+ }
+}
+function paintPawFlight(s,frame,badge){
+ const layer=$('pawFlight'),a=s.diary.stamp;
+ const active=frame?.landed!==undefined&&!popup.open&&!press?.catTap&&!s.thrill&&!s.quiz;
+ const glow=active&&frame.landed&&a.t-pawArrival(frame.landed-1)<.36?'yes':'no';
+ if(badge.dataset&&badge.dataset.arrival!==glow)badge.dataset.arrival=glow;
+ if(!active||!layer.getContext){layer.hidden=true;return}
+ const field=stage.getBoundingClientRect(),dest=badge.getBoundingClientRect();
+ if(!field.width||!dest.width){layer.hidden=true;return}
+ layer.hidden=false;
+ const w=layer.clientWidth,h=layer.clientHeight,ratio=Math.min(2,window.devicePixelRatio||1);
+ if(!w||!h)return;
+ if(layer.width!==Math.round(w*ratio))layer.width=Math.round(w*ratio);
+ if(layer.height!==Math.round(h*ratio))layer.height=Math.round(h*ratio);
+ const main=g,k=field.width/360;
+ try{
+  g=layer.getContext('2d');g.save();g.clearRect(0,0,layer.width,layer.height);
+  g.scale(ratio,ratio);g.translate(field.left,field.top);g.scale(k,k);
+  const icon=badge.querySelector('svg')?.getBoundingClientRect()||dest;
+  const end={x:(icon.left+icon.width*.5-field.left)/k,y:(icon.top+icon.height*.5-field.top)/k};
+  pawJourney(s,frame,end,globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+ }finally{g.restore();g=main}
 }
 
 // The living room keeps all care stations. The adjoining rooms scroll at the same scale.
@@ -9019,6 +9150,7 @@ function stopBuzz(){
  if(settings.vibe&&(s.scene==='pet'||s.scene==='toy'||s.scene==='match'))navigator.vibrate?.(0);
 }
 function display(k,html){
+ $('pawFlight').hidden=true;
  stopThriller();
  clearMedia(k);
  viewing=null;
@@ -9163,7 +9295,7 @@ function help(){
   '<h3>猫のしぐさを見て、ひとつ試す</h3><p>どこへ行く？　何を見ている？　気になったら、下のボタンからお世話や声かけを選べます。そっと見守るのも自由です。</p>'+
   '<h3>ごはんを足す</h3><p>食事中は「器のそばへ」で戻ると「ごはん追加」が出ます。食べ終わったあとも、器をタップするか「ごはん追加」で器の中を見られます。「器に足す」で追加。お世話の肉球は１日１回です。</p>'+
   '<h3>台所へ</h3><p>ベッドと机の間の小さなコンロをタップ。「ホットケーキを焼く」かフライパンをタップ。焼き上がったら、小麦粉の袋と猫の前足に注目。拭くときは汚れの上で指を動かします。途中で部屋に戻っても続きから遊べます。</p>'+
-  '<h3>猫が押すスタンプ</h3><p>左下の肉球でカードを確認。20個で次のカードへ。あふれた印も残ります。「なでる」→「匂いをかぐ」で肉球か鼻先をタップ。猫吸いが０回でも試せます。しつこくすると猫パンチも。違うお世話を２つすると「なでる」から猫吸いを試せます。手帳の「あるある図鑑」で初めて見た動きを再生できます。</p>'+
+  '<h3>猫が押すスタンプ</h3><p>画面の肉球が左下の枚数表示に飛び込みます。金色はボーナス。左下の肉球を押すとカードを見られます。自動で開くのは20個で満タンになったときと昇格時です。あふれた印も残ります。「なでる」→「匂いをかぐ」で肉球か鼻先をタップ。猫吸いが０回でも試せます。しつこくすると猫パンチも。違うお世話を２つすると「なでる」から猫吸いを試せます。手帳の「あるある図鑑」で初めて見た動きを再生できます。</p>'+
   '<h3>日記を見返す</h3><p>手帳を開いて、日付や種類の見出しを押すと本文が読めます。「日別」で同じ種類の記録を見比べたり、「種類別」で昨日だけに絞ったりできます。</p>'+
   '<h3>今の一枚を残す</h3><p>「撮影」で場面を止め、文字を添えて保存。録画できる端末では、開始後に「■ 停止」を押すと動画を見返せます。図鑑の「猫スリラー」は専用曲付きです。図鑑から書き出した動画は無音です。</p>'+
   '<h3>そのあとの様子も見てみる</h3><p>自分が動いたとき、猫はどうした？　ゆっくり眺めて、気になることがあれば別の接し方も試せます。</p>'+
@@ -9591,6 +9723,7 @@ function hud(){
   if(badge.dataset)badge.dataset.rankLabel=label;
  }
  badge.disabled=!!s.flow;
+ paintPawFlight(s,frame,badge);
  $('name').disabled=!!s.quiz||!room||!!s.flow||!!s.relocation;
  $('name').textContent=(trial?'検証・':'')+s.name;
  const time=s.day+'日目 '+(s.scene==='kitchen'&&s.kitchen.night&&!trial?'深夜':[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(n=>String(n).padStart(2,'0')).join(':'));
@@ -9658,7 +9791,7 @@ function hud(){
  const taskLabel=s.quiz?s.name+'クイズ　'+quizCaption(s):s.chore||cleanTrayView(s)||s.scene==='kitchen'?msg:'';
  const stamp=s.diary.stamp;
  const announce=stamp?.up&&frame?.finished;
- const actionLine=frame&&!stamp.small&&s.life.phase!=='rest'&&msg?.split('\n')[0];
+ const actionLine=frame&&s.life.phase!=='rest'&&msg?.split('\n')[0];
  updateAlbumToast();
  if(announce)msg='「'+s.name+'、次は何なりと。」'+(frame.rank.filled?'\n次のカードに '+frame.rank.filled+' 個、繰り越した。':'');
  else if(frame){
@@ -9924,7 +10057,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.59.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.60.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -11794,7 +11927,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.59.0',null);
+const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.60.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -12560,7 +12693,10 @@ function registerChecks(){
  },'stampBox');
  add('card','昇格直前のカード','見習い下僕の19個目。カードを閉じて、ごはんを出せます。',v=>seedPrints(v,119));
  add('water','水を替えて初めての押印','器に着くとスタンプが１個。',null,'waterTest');
- add('quiet-stamp','いつものひと遊び','２回目の遊び。下のコメントと肉球の数だけが変わります。',v=>{seedPrints(v,4);complete(v,'toy')});
+ add('quiet-stamp','いつものひと遊び','肉球がぽんっ。左下の枚数表示を押すとカードを開けます。',v=>{seedPrints(v,4);complete(v,'toy')});
+ add('double-paw','肉球が２つ','ぽんっ、ぽんっ。２つの肉球が順に左下へ。',v=>{seedPrints(v,4);complete(v,'clean',0)});
+ add('gold-paw','金色の肉球','いつもの１個に、気まぐれで金色の１個をおまけ。',v=>{seedPrints(v,4);complete(v,'toy',1)});
+ add('full-paw','満タン・昇格なし','１枚目が満タン。次の昇格まではあと１枚。',v=>{seedPrints(v,99);complete(v,'toy',0)});
  group='台所・小麦粉';
  for(const [id,name,hint,entry] of [
   ['flour','小麦粉の袋がずれる','見守ると粉の山から耳が出ます。やり直して、袋をしまうこともできます。','whiteCat'],
@@ -12889,7 +13025,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.59.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.60.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -12901,13 +13037,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.59.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.60.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.59.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.60.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -13508,7 +13644,7 @@ function loop(now){
    const a=s.diary.stamp;
    const prev=a===priorStamp?priorTime:0;
    for(let i=0;i<faceValue(s.diary,stampIndex(s.diary));i++){
-    const beat=stampBeat(a,i);
+    const beat=fullStamp(s.diary)?stampBeat(a,i):pawBeat(i);
     if(prev<beat&&a.t>=beat){
      touchSound('stamp',0);
      if(settings.vibe)navigator.vibrate?.(19);
@@ -13574,7 +13710,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.59.0';
+ const version='0.60.0';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
