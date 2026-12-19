@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.48.0"><link rel="manifest" href="./manifest.webmanifest?v=0.48.0">
+<link rel="icon" href="./icon.svg?v=0.48.1"><link rel="manifest" href="./manifest.webmanifest?v=0.48.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -88,6 +88,7 @@ canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-a
 #panel[data-scene=kitchen] button{padding:0 1px;font-size:clamp(12px,3.65vw,16px)}
 #panel>.row:only-child{grid-row:2}
 #panel[data-scene=kitchen]>.row:last-child{grid-row:3}
+#panel[data-scene=kitchen]>.row:only-child:has([data-act="kit-back"].sun){grid-row:2;margin-inline:6%}
 #panel>.signals{grid-row:3}
 #panel>.welcome,#panel>.holdPad{grid-row:span 2}
 /* Keep the same hit areas when touching, sniffing or withdrawing. */
@@ -284,6 +285,8 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 .welcomeBody p{margin:3px 0 9px;text-wrap:balance}
 .welcomeBody .sun{font-size:18px;min-height:50px}
 .welcomeBody .row .link{min-height:38px}
+.resumeNote{text-wrap:balance;margin:8px 0;padding:9px 12px;background:#393452;border-radius:9px;font-size:15px;line-height:1.45;text-align:left;white-space:pre-line}
+.resumeNote b{display:block;color:#ffda95;margin-bottom:2px}
 .lesson canvas{display:block;width:min(100%,75dvh);margin:auto}
 .lesson h2{margin:6px 0 10px;font-size:clamp(18px,5vw,22px)}
 .lesson p{text-align:left;line-height:1.6}
@@ -329,7 +332,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.48.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.48.1</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -8789,16 +8792,49 @@ function drawTitleRoom(v,time,occupied){
    });
 }
 const titleMark='<h2 class="homeLogo">下僕<span>の</span>日常<small>猫 と 暮 ら す 日 々</small></h2>';
+// Use the same destination on the title, after an interruption and in the guide.
+function playContext(){
+ const j=s.relocation;
+ if(j)return [j.reason==='tour'?'散策':'引っ越し',relocationCaption(s)];
+ if(s.thrill)return ['猫スリラー','猫のダンスを見届けよう。'];
+ if(s.flow?.kind==='dawn')return ['部屋','もうすぐ朝。今日も一緒に過ごそう。'];
+ if(s.flow?.kind==='dusk')return ['部屋','おやすみなさい。次の朝を迎えます。'];
+ if(s.flow)return ['ごはん',flowCaption(s.flow)];
+ if(s.scene==='kitchen')return ['台所',kitchenSummary(s.kitchen)];
+ if(s.match)return ['ねこぱんち道場',matchCaption(s.match)];
+ if(s.scent)return ['匂いをかぐ画面',scentCaption(s.scent)];
+ if(s.scene==='toy')return ['猫じゃらし',s.toy.phase==='hold'?'捕まえた！　横に引いてみよう。':'羽を動かして猫の反応を見よう。'];
+ if(s.scene==='food')return ['ごはん',s.meal==='empty'?'「器に出す」でごはんを用意しよう。':'器を見て、ごはんを足すか決めよう。'];
+ if(s.scene==='pet')return ['なでる画面','頭や背中をやさしくなぞってみよう。'];
+ if(s.scene==='hug')return ['抱っこ',hugCaption()];
+ if(s.scene==='sniff')return ['猫吸い',sniffCaption()];
+ if(s.chore==='scoop')return ['トイレ掃除',s.house.bits?'砂の固まりをタップしてすくおう。':'砂を左右にならそう。'];
+ if(s.chore==='vacuum')return ['掃除','掃除機で床の砂を吸い取ろう。'];
+ if(s.chore==='mop')return ['掃除','モップで白い足跡を拭こう。'];
+ if(inLap(s))return ['部屋','膝の上でひと休み。床をタップすると立てます。'];
+ const story=storyCaption(s);
+ if(story)return ['部屋',story];
+ if(busyKitchen(s.kitchen))return ['部屋','台所の続きは、赤いお鍋をタップ。'];
+ if(s.meal==='done')return ['部屋','食事はおしまい。'+(s.day===1?'「翌日へ」':'「振り返る」')+'から次の朝へ。'];
+ return ['部屋',s.meal==='empty'?'床をタップして歩こう。猫にも触れます。':'ごはんの時間。そばにいてほしいかな？'];
+}
+function resumePanel(){
+ const [place,hint]=playContext();
+ const when=[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(n=>String(n).padStart(2,'0')).join(':');
+ const defer=s.scene==='kitchen'&&!s.thrill&&!s.kitchen.wiping&&busyKitchen(s.kitchen);
+ return '<div class="resumeNote"><b>'+when+'　'+esc(place)+'</b>'+esc(hint||'')+'</div>'+
+  btn('continue','つづきから','sun')+(defer?btn('deferKitchen','あとで続ける・部屋へ'):'');
+}
 function title(){
  fromTitle=true;choiceId=draftName=playerGender='';
- const status=started?'<p><b>'+esc(s.name)+'</b>と暮らす、'+s.day+'日目。</p><small>'+dwelling(s).name+(s.relocation?'　'+(s.relocation.reason==='tour'?'散策中':'引っ越し中'):'')+'</small>'+kitchenResume()+
+ const status=started?'<p><b>'+esc(s.name)+'</b>と暮らす、'+s.day+'日目。</p><small>'+dwelling(s).name+'</small>'+resumePanel()+
   btn('meet','記録を残して、出会いから試す','link'):
   blocked?'<p>記録を読み取れません。元のデータは残しています。</p>':
   '<p>あなたは、この子の下僕です。</p>'+btn('meet','子猫に会いにいく','sun');
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'</div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.48.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.48.1</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -8929,12 +8965,13 @@ const firstSteps=[
 let lesson=0;
 function tutorial(page=0){
  lesson=page;
+ const destination=s.flow?.kind==='dawn'?'朝を迎える':playContext()[0]+'に戻る';
  const [title,body,hint]=firstSteps[page],last=page===firstSteps.length-1;
  welcomeScreen('tutorial','<div class="lesson"><canvas id="welcomeArt" width="360" height="144" aria-hidden="true"></canvas>'+
   '<div class="welcomeBody"><small>'+esc(s.name)+'との暮らし　'+(page+1)+' / '+firstSteps.length+'</small>'+
   '<h2 tabindex="-1">'+title+'</h2><p>'+body+'</p><p class="tip">'+hint+'</p>'+
-  '<div class="row">'+(page?btn('lesson-prev','前へ'):'')+btn(last?'lesson-end':'lesson-next',last?(s.flow?'朝を迎える':'遊びに戻る'):'次へ','sun')+'</div>'+
-  (last?'<small>「遊び方」からいつでも読めます</small>':btn('lesson-end','スキップ','link'))+'</div></div>');
+  '<div class="row">'+(page?btn('lesson-prev','前へ'):'')+btn(last?'lesson-end':'lesson-next',last?destination:'次へ','sun')+'</div>'+
+  (last?'<small>「遊び方」からいつでも読めます</small>':btn('lesson-end','スキップして'+destination,'link'))+'</div></div>');
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function drawLesson(t){
@@ -8969,11 +9006,26 @@ function drawLesson(t){
  }
 }
 
-function kitchenResume(){
- if(s.scene!=='kitchen')return btn('continue','つづきから','sun');
- const k=s.kitchen,when=[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(x=>String(x).padStart(2,'0')).join(':');
- const where=k.run?'大運動会の途中':({sweep:'床を掃除中',wipe:'前足を拭いているところ',dry:'乾かしているところ',rinse:'お風呂の途中',room:'台所にいるところ'})[k.mode];
- return '<p>'+when+'　'+where+'</p>'+btn('continue','つづきから','sun')+(!s.thrill&&!k.wiping&&busyKitchen(k)?btn('deferKitchen','あとで続ける・部屋へ'):'');
+function finishedKitchen(k){
+ return k.mode==='room'&&!busyKitchen(k)&&(k.phase==='safe'||k.phase==='tidy');
+}
+function kitchenResult(k){
+ if(k.phase==='tidy')return '猫も床もきれいに。片付け完了！';
+ return k.dishes?'運動会はおしまい。台所も片付いた。':'ホットケーキが完成！\n小麦粉も無事に片付いた。';
+}
+function kitchenSummary(k){
+ if(k.run)return '大運動会の途中。'+k.run.lap+'周目、棚の上に注目！';
+ if(k.wiping)return '前足を拭いているところ。';
+ if(k.mode!=='room')return {dry:'タオルで水滴を拭こう。',rinse:'お風呂の途中。白いところをなぞって洗おう。',wipe:'白い前足を拭こう。',sweep:'床の粉や足跡を拭こう。'}[k.mode];
+ if(debris(k))return '落ちた物があと'+dropCount(k)+'個。タップして拾おう。';
+ if(finishedKitchen(k))return kitchenResult(k);
+ if(k.wet)return '猫がまだ濡れているよ。「乾かす」で続きを。';
+ if(k.phase==='floor'){
+  if(k.dirt)return k.dirt===1?'前足に小麦粉が。拭いてあげよう。':'毛に小麦粉が。「お風呂」で洗おう。';
+  if(kitchenDirty(k))return '床に小麦粉が残っているよ。「床を拭く」で掃除しよう。';
+ }
+ if(roomDirty(k))return '部屋にも足跡が。「部屋を拭く」で掃除しよう。';
+ return ({idle:'ホットケーキを焼いてみよう。',mix:'ホットケーキを作っているところ。',reach:'小麦粉の袋が開いたまま。しまうなら今！',paw:'前足が袋の中に！　まだ袋をしまえるよ。',fall:'小麦粉がこぼれた！　猫の様子を見よう。'})[k.phase]||'猫の様子を見てみよう。';
 }
 function raceHint(n,k=s.kitchen){
  if(n.plate==='empty'&&n.t<4.3)return 'まだ走るの……？';
@@ -8995,6 +9047,11 @@ function kitchenHint(k){
  if(k.mode==='dry')return '手を動かして、タオルで水滴を拭こう。';
  if(k.mode==='wipe')return '手を動かして、白い前足を拭こう。';
  if(debris(k))return '落ちた物を１つずつタップ。あと'+dropCount(k)+'個\n'+(pickupHints.has(k)?'黄色い丸が目印。':'見つからないときは「目印」。');
+ if(finishedKitchen(k)){
+  if(k.phase==='safe'&&!k.dishes&&k.t<1.8)return '下僕「危ない、危ない。」';
+  if(k.phase==='tidy'&&k.washed&&k.t<4.1)return 'ふわふわ。さっそく毛づくろい。';
+  return kitchenResult(k);
+ }
  if(k.phase==='floor'){
   if(!k.dirt&&!k.wet&&!kitchenDirty(k)&&roomDirty(k))return '部屋にも白い足跡が残っている。';
   if(k.closed)return k.outside?'扉の向こうから、トットットッ。':'扉を閉めた。まだ台所にいる。';
@@ -9012,11 +9069,12 @@ function kitchenHint(k){
   if(t<bake.serve)return 'バターをのせて、できあがり！';
   return '下僕「よし、焼けた！」';
  }
- return ({idle:'ホットケーキを焼こう。',reach:k.t<1.8?'あっ、小麦粉の袋が開いたまま。':'カサッ……。',paw:'……すぽっ。',fall:'ぼふっ！',safe:'下僕「危ない、危ない。」',tidy:k.washed?'ふわふわ。さっそく毛づくろい。':'猫も床も、きれいになった。'})[k.phase];
+ return ({idle:'ホットケーキを焼こう。',reach:k.t<1.8?'あっ、小麦粉の袋が開いたまま。':'カサッ……。',paw:'……すぽっ。',fall:'ぼふっ！'})[k.phase]||kitchenSummary(k);
 }
 function kitchenPanel(k){
  const action=(id,label,enabled=true,style='')=>'<button data-act="kit-'+id+'" class="'+style+'"'+(enabled?'':' disabled')+'>'+label+'</button>';
  const n=k.run,m=k.mode,room=m==='room',phase=k.phase;
+ if(finishedKitchen(k))return row(action('back','部屋に戻る',true,'sun'));
  const back=action('back',room?'部屋に戻る':'あとで続ける');
  if(n&&raceTrials.has(n))return row(back);
  if(n)return row(action('plate','皿を受ける',n.plate==='fall'||lateDish(n),'sun'),action('vase','花瓶をよける',n.vase==='shelf'),action('bag','袋をしまう',phase==='reach'))+
@@ -10402,7 +10460,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.48.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.48.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -11386,7 +11444,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.48.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.48.1</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -11398,13 +11456,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.48.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.48.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.48.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.48.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -11796,7 +11854,7 @@ function pause(){
  if(viewing)viewing.at=0;
  music.stop();
  keys.clear();releasePointer();last=0;
- if(!popup.open){save();display('resume',heading('ひとやすみ')+kitchenResume())}
+ if(!popup.open){save();display('resume',heading('ひとやすみ')+resumePanel())}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('pagehide',pause);
@@ -12020,5 +12078,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.48.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.48.1',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
