@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.46.0"><link rel="manifest" href="./manifest.webmanifest?v=0.46.0">
+<link rel="icon" href="./icon.svg?v=0.47.0"><link rel="manifest" href="./manifest.webmanifest?v=0.47.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -311,7 +311,7 @@ button.holdPad{touch-action:none;user-select:none;-webkit-touch-callout:none}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.46.0</bdi></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span>下僕の日常 <bdi>v0.47.0</bdi></span></footer>
 </main>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
 <script>
@@ -562,6 +562,168 @@ function validMatch(s){
  return a.phase!=='end';
 }
 
+// The first stop is reached on foot. Only the time spent at the stop counts.
+const roomStories={
+ 'shoji-poke':['障子に爪先で穴','下僕をちらり。前足を止めた間に「こら！」で先回り。',127,119,6,'障子を爪先でぷすっ。小さな穴から目が合った。'],
+ 'shoji-head':['障子からこんにちは','小さな穴に鼻を入れて、ずぼっ。破れた障子はタップで補修。',127,119,5,'障子の小さな穴から、顔がまるごと出てきた。'],
+ 'sofa-tease':['ソファで反応待ち','前足を掛けたところで、声をかけるか、近くまで歩いてみよう。',94,116,5,'こちらを見ながらソファで爪を研いだ。'],
+ 'tatami-bits':['畳くずを追いかける','爪とぎで飛び出した畳くずを追って、もうひと跳び。',226,185,4,'自分で出した畳くずに飛びついた。'],
+ 'tatami-edge':['畳の隙間','畳の縁を嗅いで、前足を差し込む。',195,197,4,'畳の隙間を前足で探っていた。'],
+ 'fusuma':['ふすまを開ける','隙間に前足をかけて、じりじり横へ。',202,119,4,'ふすまを自分で開けてしまった。'],
+ 'cushion':['座布団を先取り','座ろうとする下僕より先に座布団へ。',198,184,4,'座ろうとした座布団を先に取られた。'],
+ 'kotatsu':['こたつから足だけ','潜ったあと、暑くなって後ろ足がにょきっ。',205,272,5,'こたつから後ろ足だけ出ていた。'],
+ 'drift':['フローリングでドリフト','走ってきた勢いで、お尻を振って方向転換。',51,290,3,'フローリングで滑りながら方向転換した。'],
+ 'cool-floor':['ひんやりした床','昼下がり、お腹をぺたり。',218,182,5,'ひんやりした床にお腹をつけて伸びた。'],
+ 'rug-hide':['カーペットに潜る','端をめくって、しっぽだけ出して隠れる。',274,242,5,'カーペットの端からしっぽが見えていた。'],
+ 'rug-skid':['カーペットごと急停止','勢いよく走り込んで、敷物ごとずざざっ。',62,252,3,'急ブレーキでカーペットまでずれた。'],
+ 'curtain-climb':['カーテン登り','降りられずに鳴いたら、カーテンをタップして助けよう。',241,121,8,'カーテンの上から、おそるおそる降りてきた。'],
+ 'curtain-hide':['カーテンの裏','しっぽと足が出ているよ。',241,121,5,'カーテンに隠れたつもり。足としっぽが丸見え。'],
+ 'night-glass':['夜の窓ガラス','窓に映った自分にびっくり。しっぽに注目。',176,121,5,'夜の窓に映った自分に、しっぽが膨らんだ。'],
+ 'rain-drop':['雨粒ハンター','ガラスを流れる雨粒に前足を伸ばす。',177,121,5,'窓を流れる雨粒を追いかけた。'],
+ 'window-cat':['窓の向こうの猫','外の猫と、窓越しににらめっこ。',174,121,5,'窓の外の猫としばらく見つめ合った。'],
+ 'sun-patch':['日向ぼっこ','日の当たる場所が移ると、眠い目を開けてお引っ越し。',124,178,8,'日だまりを追いかけて寝直した。'],
+ 'veranda':['縁側で日向ぼっこ','庭を眺めて、日差しに合わせて移動する。',130,116,8,'縁側で日の当たる場所を追いかけた。'],
+ 'hall-run':['廊下の大運動会','長い廊下を走り抜け、部屋でスライディング。',47,290,2,'廊下から全速力で部屋に飛び込んできた。'],
+ 'stair-hide':['階段の待ち伏せ','階段を上がってきた下僕に、横からぴょん。',237,182,5,'階段の陰から下僕に飛びついた。'],
+ 'stair-run':['階段の一段飛ばし','子猫は一段ずつ。成猫は一段飛ばしで駆け上がる。',109,248,4,'階段を軽快に駆け上がった。'],
+ 'balcony-watch':['吹き抜けから監視','手すりの上から、下僕をじっと追う。',174,123,5,'吹き抜けの上からずっと見られていた。'],
+ 'next-room':['別室からの呼び出し','鳴き声に駆けつけると、何も起きていない。',310,133,5,'別室に呼ばれた。特に用事はなかった。'],
+ 'new-explore':['新居をそろそろ探索','腰を落として、少しずつ知らない部屋へ。',105,185,5,'新しい部屋を低い姿勢で歩いた。'],
+ 'new-hide':['家具の裏に隠れる','初めての部屋。しばらくソファの陰から様子を見る。',91,117,6,'引っ越し初日、ソファの陰からこちらを見ていた。'],
+ 'new-pillow':['見慣れたクッション','匂いを確認すると、緊張が解けて丸くなる。',185,237,5,'いつものクッションでやっと眠れた。'],
+ 'new-boxes':['荷解きの箱をはしご','空になった箱から次の箱へ。',104,240,5,'荷解きするそばから次々と箱に入った。'],
+ 'new-protest':['空箱を片付けないで','箱を持ち上げた下僕に抗議する。',162,237,5,'空箱を片付けようとしたら抗議された。'],
+ 'new-race':['新居に慣れた大運動会','数日後。今度は堂々と新しい部屋を駆け回る。',59,287,5,'引っ越して数日。新居で初めての大運動会。']
+};
+const futureHomes=['hall-run','stair-hide','stair-run','balcony-watch','next-room'];
+const gardenStories=['shoji-poke','shoji-head','tatami-bits','tatami-edge','fusuma','cushion','kotatsu','veranda'];
+const studioStories=['sofa-tease','drift','cool-floor','rug-hide','rug-skid','curtain-climb','curtain-hide'];
+const tease=m=>m==='shoji-poke'||m==='sofa-tease';
+const outside=m=>m==='hallClosed'||m==='hallAgain';
+function storyFits(s,m){
+ const garden=s.residence==='garden';
+ return garden?!studioStories.includes(m):!gardenStories.includes(m);
+}
+function idleStory(s){
+ const h=s.house,hour=(s.clock/3600)%24,day=hour>=6&&hour<18;
+ const pool=['rain-drop','window-cat',day?'sun-patch':'night-glass'];
+ if(s.residence==='garden'){
+  pool.push(h.paper?'shoji-head':'shoji-poke','tatami-edge','fusuma','kotatsu');
+  if(day)pool.push('veranda');
+  if(h.tatamiMarks)pool.push('tatami-bits');
+ }else{
+  pool.push('sofa-tease','drift','rug-hide','rug-skid','curtain-climb','curtain-hide');
+  if(hour>=11&&hour<16)pool.push('cool-floor');
+ }
+ if(h.invitation==='wait'&&h.paper!==2&&Math.random()<.45)return s.residence==='garden'?(h.paper?'shoji-head':'shoji-poke'):'sofa-tease';
+ const choices=pool.filter(m=>m!==h.lastStory&&!(tease(m)&&h.invitation==='play')&&!(m==='shoji-head'&&h.paper===2));
+ if(h.invitation==='play')delete h.invitation;
+ return choices[Math.floor(Math.random()*choices.length)];
+}
+function startStory(s,m){
+ const l=s.life;
+ l.round++;l.previous='floor';s.house.lastStory=m;
+ roomPhase(l,m);
+}
+function teaseAt(s){return s.house.invitation==='wait'?3.6:2.35}
+function stopTease(s,how){
+ if(!tease(s.life.phase)||s.life.time>=teaseAt(s))return false;
+ s.house.invitation=how;restCat(s,2);
+ if(how==='wait')roomPhase(s.life,'lookBack');
+ return true;
+}
+function storyTick(s,dt){
+ const l=s.life,m=l.phase,c=s.cat,h=s.house;
+ const [,,x,y,end,line]=roomStories[m];
+ const go=(x,y,speed)=>{
+  if(Math.abs(c.x-x)>1)l.right=c.x<x;
+  return walk(c,{x,y},speed,dt);
+ };
+ if(!l.time&&!go(x,y,120))return;
+ const t=l.time+=dt;
+ if(tease(m)){
+  const at=teaseAt(s);
+  if(t<at&&s.target&&dist(s.p,c)<74){stopTease(s,'wait');return}
+  if(t>=at&&t-dt<at){
+   if(m==='shoji-poke')h.paper=1;else h.sofaThreads=true;
+   note(s,line);
+  }
+ }
+ if(m==='shoji-head'&&t>=2.25&&t-dt<2.25){h.paper=2;note(s,line)}
+ if(m==='tatami-bits'&&t>1)go(128,181,150);
+ if(m==='rug-hide'&&t>.5&&t<1.5)go(237,242,64);
+ if(m==='rug-hide'&&t>4)go(x,y,67);
+ if(m==='rug-skid')go(t<.68?188:216,y,t<.68?220:80);
+ if(m==='drift'){
+  if(t<.78)go(219,290,224);
+  else if(t<1.54)go(265,246,94);
+  else go(132,185,191);
+ }
+ if(m==='sun-patch'||m==='veranda')go(x+Math.min(2,Math.floor(t/2.7))*48,y,78);
+ if(m==='new-explore')go(x+Math.floor(t/1.25)*34,y,52);
+ if(m==='new-race')go(...[[289,285],[267,137],[79,188],[59,287]][Math.min(3,Math.floor(t/1.24))],228);
+ if(m==='new-boxes')go(x+Math.min(2,Math.floor(t/1.6))*72,y,155);
+ if(m==='stair-run'){
+  const kitten=(s.previewAge??s.adoption?.stage)==='kitten';
+  const n=Math.min(8,Math.floor(t/(kitten?.38:.68))*(kitten?1:2));
+  go(x+n*18,y-n*14,129);
+ }
+ if(m==='stair-hide'||m==='next-room'||m==='new-protest'){
+  const goal=m==='stair-hide'?{x:190,y:205}:m==='next-room'?{x:252,y:152}:{x:216,y:241};
+  if(!s.target)walk(s.p,goal,64,dt);
+  if(m==='stair-hide'&&t>2.2)go(168,214,148);
+ }
+ if(m==='cushion'&&t>.35)go(174,235,206);
+ if(m==='curtain-climb'){
+  // Keep hit testing and interruptions at the visible height on the curtain.
+  c.y=y-64*(smooth(t,.1,1.85)-smooth(t,6.85,7.96));
+ }
+ if(m==='curtain-climb'&&h.helping&&t<6.85){
+  if(dist(s.p,{x:219,y:145})<3)l.time=6.85;
+  else if(s.target)l.time=Math.min(6.7,t);
+  else delete h.helping;
+ }
+ if(t<end)return;
+ if(m==='curtain-climb'&&h.helping){
+  delete h.helping;note(s,diaryLines.room.rescue);restCat(s,3);return;
+ }
+ if(tease(m))h.invitation='watch';else note(s,line);
+ if(m==='hall-run'){roomPhase(l,'floorRun');l.right=true}
+ else restCat(s,3);
+}
+
+function canCloseHall(l){return l.phase==='inHall'&&l.time>=.6&&l.time<2.6}
+function storyControl(s){
+ const {phase:m,time:t}=s.life;
+ if(canCloseHall(s.life))return '扉を閉める';
+ if(m==='hallClosed'&&t>=.45)return '扉を開け直す';
+ if(m==='curtain-climb'&&t>1.8&&t<6.85&&!s.house.helping)return '猫を下ろす';
+ if(s.house.paper&&s.residence==='garden'&&freeRoom(s)&&!s.chore&&!s.action&&!inLap(s)&&m==='rest')return '障子を補修';
+ return '';
+}
+function storyAction(s){
+ const label=storyControl(s);
+ if(!label)return;
+ if(s.life.phase==='curtain-climb'){
+  s.house.helping=true;s.target={x:219,y:145};
+ }else if(s.life.phase==='rest'){
+  delete s.house.paper;note(s,diaryLines.room.patch);
+  startStory(s,'shoji-poke');
+ }else inspect(s,'door');
+}
+function storyCaption(s){
+ const {phase:m,time:t}=s.life;
+ if(outside(m))return m==='hallAgain'?(t<3.1?'下僕「……入らないの？」':'やっと帰ってきた。'):t<.45?'ぱたん。':'にゃあ〜！　扉の向こうから声がする。';
+ if(m==='curtain-climb'&&s.house.helping)return '下僕「はい、つかまって。」';
+ if(m==='inHall'&&storyControl(s))return '廊下へ出た。扉を閉めてみる？';
+ if(!Object.hasOwn(roomStories,m))return '';
+ if(!t)return 'とことこ。';
+ if(tease(m))return t<teaseAt(s)?'ちらっ。前足が止まった。':m==='shoji-poke'?'ぷすっ。……目が合った。':'バリバリッ！';
+ if(m==='curtain-climb')return t<1.8?'よじよじ。':t<6.85?'降りられないみたい。':'すとん。';
+ if(m==='shoji-head')return t<2.25?'すんすん……。':'びりっ。こんにちは。';
+ return roomStories[m][0];
+}
+
 // One-room activities use the existing cat clock and walking routes.
 // A trial chooses the initial situation. It never awards a separate result.
 const sitting=['sitDown','lapHop','onLap','bellyUp'];
@@ -643,7 +805,7 @@ function startFloorEvent(s){
  s.life.previous='floor';s.life.round++;
  roomPhase(s.life,s.residence==='garden'?'toTatami':'toSlide');
 }
-const extraPhases=[...slidePhases,...tatamiPhases,'wormTrap','wormRoll',...bowlPhases,'toGroom',...sitting,...hiddenCat,'toTray','relief','digging','dashOut','chaseStart','playTag','tagTurn','checkpoint','circle','breakAway','reinvite','scoot','sideJump','grit','trackHome','lapDown','sofaExit'];
+const extraPhases=[...Object.keys(roomStories),...slidePhases,...tatamiPhases,'wormTrap','wormRoll',...bowlPhases,'toGroom',...sitting,...hiddenCat,'toTray','relief','digging','dashOut','chaseStart','playTag','tagTurn','checkpoint','circle','breakAway','reinvite','scoot','sideJump','grit','trackHome','lapDown','sofaExit'];
 const fixtures={seat:{x:94,y:295},water:{x:194,y:153},tray:{x:245,y:220}};
 const clumps=[{x:111,y:135},{x:247,y:183},{x:147,y:224}];
 const grains=[{x:297,y:273},{x:272,y:249},{x:258,y:270},{x:245,y:276},{x:304,y:284}];
@@ -956,6 +1118,7 @@ function catchBelly(s,pt){
 }
 function momentTick(s,dt){
  const l=s.life,h=s.house,c=s.cat,p=s.p,m=l.phase;
+ if(Object.hasOwn(roomStories,m)){storyTick(s,dt);return true}
  if(!extraPhases.includes(m))return false;
  const t=l.time+=dt,to=k=>roomPhase(l,k);
  const go=(at,speed)=>{
@@ -980,7 +1143,7 @@ function momentTick(s,dt){
   if(t>=1.15)to('tatamiScratch');
  }else if(m==='tatamiScratch'){
   if(t>=.25)h.tatamiMarks=true;
-  if(t>=3.35){note(s,diaryLines.room.tatami);restCat(s,3)}
+  if(t>=3.35){note(s,diaryLines.room.tatami);if(Math.random()<.35)startStory(s,'tatami-bits');else restCat(s,3)}
  }else if(m==='wormTrap'){
   if(t>=trapGrab&&t-dt<trapGrab)note(s,diaryLines.touch.grab);
   if(t>=trapKick&&t-dt<trapKick)note(s,diaryLines.touch.handKick);
@@ -1158,6 +1321,12 @@ function validMoments(s){
  const mask=n=>Number.isInteger(n)&&n>=0&&n<=7;
  if((s.chore==='scoop'||h.bits!==undefined||h.raked!==undefined)&&(h.tray||!mask(h.bits)||!mask(h.raked)))return false;
  if(['toTray','relief','digging','dashOut','toGroom'].includes(p)&&!h.tray)return false;
+ if(Object.hasOwn(roomStories,p)&&!storyFits(s,p))return false;
+ if(h.sofaThreads!==undefined&&typeof h.sofaThreads!=='boolean')return false;
+ if(h.helping!==undefined&&typeof h.helping!=='boolean')return false;
+ if(h.paper!==undefined&&(s.residence!=='garden'||![1,2].includes(h.paper)))return false;
+ if(h.invitation!==undefined&&!['wait','watch','play'].includes(h.invitation))return false;
+ if(h.lastStory!==undefined&&!Object.hasOwn(roomStories,h.lastStory))return false;
  if(tatamiPhases.includes(p)&&s.residence!=='garden'||slidePhases.includes(p)&&s.residence==='garden')return false;
  if(h.tatamiMarks!==undefined&&(s.residence!=='garden'||typeof h.tatamiMarks!=='boolean'))return false;
  const {bowlVisit,bowlReadyAt}=s.life??{};
@@ -1246,7 +1415,7 @@ function doorHeight(t){
  return smooth(t,start,up)-smooth(t,down,end);
 }
 const doorAt={x:313,y:137},boxAt={x:42,y:259};
-const doorPhases=['toDoor','doorWait','inHall','turnAway'];
+const doorPhases=['hallClosed','hallAgain','toDoor','doorWait','inHall','turnAway'];
 const boxPhases=['toBox','boxWait','boxJump','inBox','boxOut','pastBox'];
 const housePhases=[...doorPhases,...boxPhases,'silent'];
 const smells=['bliss','zen','escape'];
@@ -1358,7 +1527,14 @@ function appealGrade(s,id,roll=Math.random()){
 function freeRoom(s){return s.scene==='room'&&!s.flow&&['empty','done'].includes(s.meal)}
 function inspect(s,kind){
  if(!freeRoom(s))return false;
- const h=s.house;
+ const h=s.house,l=s.life;
+ if(kind==='door'&&canCloseHall(l)){
+  h.door='through';note(s,diaryLines.room.through);witness(s,'through');
+  roomPhase(l,'hallClosed');return true;
+ }
+ if(kind==='door'&&l.phase==='hallClosed'&&l.time>=.45){
+  note(s,diaryLines.room.hesitate);roomPhase(l,'hallAgain');return true;
+ }
  if(kind==='door'?h.door!=='shut':!['sealed','unpacked'].includes(h.box))return false;
  if(s.action===kind)return true;
  s.greeting=20;s.holding=0;s.cue=0;
@@ -1424,10 +1600,15 @@ function checkRoom(s,dt){
   else if(t>1.55)next(h.doorPlan==='through'?'inHall':'turnAway');
  }else if(m==='inHall'){
   if(t<.65)go({x:316,y:91},112);
-  else if(t>1.4)go(doorAt,103);
-  if(t>1.95){
+  else if(t>2.6)go(doorAt,103);
+  if(t>3.15){
    h.door='through';note(s,diaryLines.room.through);witness(s,'through');finish();
   }
+ }else if(m==='hallClosed'){
+  if(t>=.45&&t-dt<.45)note(s,diaryLines.room.again);
+  if(t>9)next('hallAgain');
+ }else if(m==='hallAgain'){
+  if(t>3.1&&go(doorAt,103))finish();
  }else if(m==='turnAway'){
   if(go({x:182,y:213},97)){
    h.door='pass';note(s,diaryLines.room.pass);witness(s,'pass');finish();
@@ -1740,6 +1921,7 @@ function validDiary(s){
   if(!d.ticket||!a||typeof a.tried!=='boolean'||!num(a.t,6)||!['empty','done'].includes(s.meal)||
    (a.tried?d.attempts.at(-1)!==d.ticket:!progress(d).available))return false;
  }else if(a!==null||d.ticket&&!progress(d).available)return false;
+ if(outside(s.life?.phase)&&(h.door!=='through'||!freeRoom(s)||s.action))return false;
  if(h.door==='shut'&&['inHall','turnAway'].includes(s.life?.phase))return false;
  if(['boxJump','pastBox','inBox','boxOut'].includes(s.life?.phase)&&!['placed','nest'].includes(h.box))return false;
  if(d.stamp&&((d.stamp.fast!==undefined&&typeof d.stamp.fast!=='boolean')||
@@ -2153,6 +2335,7 @@ function restCat(s,seconds){
 }
 function stopActivity(s){
  cancelFlehmen(s);
+ if(s.house)delete s.house.helping;
  const l=s.life;
  if(!l)return;
  if(l.phase==='carry')l.wand=carriedWand(s);
@@ -2181,6 +2364,7 @@ function hitsWand(s,pt){
 }
 function takeWand(s){
  const l=s.life;
+ stopTease(s,'play');
  if(l.phase==='offer'||l.phase==='carry')note(s,diaryLines.play.offer);
  stopActivity(s);l.wand={...rack};l.cooldown=38;
 }
@@ -2304,6 +2488,9 @@ function living(s,dt){
   if(!offer&&!bird&&!s.target&&!s.intro&&l.previous!=='floor'&&
      (s.residence==='garden'&&l.round===0||l.round>=2&&Math.random()<.28)){
    startFloorEvent(s);return true;
+  }
+  if(!offer&&!bird&&!s.target&&!s.intro&&l.previous!=='floor'&&l.round>=2&&Math.random()<.38){
+   startStory(s,idleStory(s));return true;
   }
   if(!offer&&!bird&&tryIdleBowl(s))return true;
   if(!offer&&!bird&&!s.target&&!s.intro&&l.previous!=='wormRoll'&&
@@ -2523,6 +2710,10 @@ const diaryLines={
   grit:'猫砂を踏んだ。足の裏に一粒。',
  },
  room:{
+  again:'扉を閉めたら、すぐに向こうから呼ばれた。',
+  hesitate:'開け直したのに、廊下に座っている。',
+  patch:'破れた障子に新しい紙を貼った。',
+  rescue:'降りられなくなった猫をカーテンから下ろした。',
   slide:'フローリングをすべって、素知らぬ顔で毛づくろい。',
   tatami:'畳で爪を研いだ。畳の目に、小さな爪の跡。',
   wormRoll:'おなかを上にして、右に左にごろごろ。',
@@ -2574,6 +2765,7 @@ function tomorrow(s,continueHome=false){
  Object.assign(n,{nature:s.nature,contact:contact(s.contact.trust),day:s.day+1,log:s.log.slice(),revision:s.revision,saved:s.saved,clock:Math.max(s.clock,(s.day*24+8)*3600)});
  if(!busyKitchen(s.kitchen))delete s.kitchen;
  else if(!s.kitchen.run)s.kitchen.night=false;
+ for(const k of ['paper','invitation','lastStory','tatamiMarks','sofaThreads'])if(s.house[k]!==undefined)n.house[k]=s.house[k];
  if(s.house.sand.length)n.house.sand=s.house.sand;
  delete s.scentCount;delete s.scentUntil;
  Object.assign(s,n);return true;
@@ -2585,6 +2777,8 @@ function move(s,x,y,action=''){
   const t=s.life.time,{start,up,down,end}=doorReach;
   if(t>start&&t<down)s.life.time=end-(Math.min(up,t)-start);
  }else if(action||['sitDown','lapHop','circle','breakAway'].includes(s.life.phase))stopActivity(s);
+ if(!action&&s.residence==='garden'&&s.life.phase==='rest'&&freeRoom(s)&&!s.chore&&
+    x>140&&x<220&&y>210&&y<249&&dist(s.p,{x,y})>78&&Math.random()<.42)startStory(s,'cushion');
  // A tap on the sofa means standing beside it, clear of the cat and the fabric.
  if(!action&&x<90&&y<113&&s.house){
   if(['watchFeet','scratch'].includes(s.life.phase)){x=114;y=153}
@@ -3787,7 +3981,7 @@ function human(s){
  ownerHair(s.adoption?.gender);
  g.restore()
 }
-function studioRoom(){
+function studioRoom(rug=0){
  g.drawImage(home,0,0,360,144,0,0,360,110);
  for(let i=0;i<12;i++){
   const y=110+22*i;
@@ -3799,7 +3993,7 @@ function studioRoom(){
  }
  block(14,122,102,52,'#d43c52');block(18,126,94,44,'#ea5160',gold);
  for(let x of [25,102])r(x,129,3,38,'#ffa766');
- g.drawImage(home,1,144,358,138,77,195,206,87);
+ g.drawImage(home,1,144,358,138,77+rug,195,206,87);
 }
 // A garden beyond the veranda. Keep the sofa, door and care stations at the
 // same game coordinates so the existing interactions work in the trial.
@@ -3846,9 +4040,9 @@ function gardenRoom(){
  block(107,202,158,75,'#3f6574');block(111,206,150,67,'#588698',cream);
  for(const x of [117,250])for(let y=214;y<268;y+=11)r(x,y,5,5,gold);
 }
-function roomBase(residence='studio'){
+function roomBase(residence='studio',rug=0){
  if(residence==='garden')gardenRoom();
- else studioRoom();
+ else studioRoom(rug);
  // Bed at the bottom left, with a folded blanket.
  block(3,302,114,65,'#9d5036');block(7,306,106,57,'#f4a362');block(10,307,100,49,cream);
  block(16,312,40,22,'#fff7df','#af6951');block(12,331,96,30,'#28ad9c');
@@ -4055,7 +4249,8 @@ function paintRoom(s){
  // Live play, saved clips and the camera all cut on the same frame.
  if(trapClose(s))return drawTrapClose(s);
  const {cat:c,p,meal:m,catTime:t,prior,age}=s;
- roomBase(s.residence);hallway(s.house);parcel(s.house);
+ const skid=s.life.phase==='rug-skid'?21*(smooth(s.life.time,.65,1.12)-smooth(s.life.time,2.3,3)):0;
+ roomBase(s.residence,skid);hallway(s.life.phase==='hallClosed'?{door:'shut'}:s.house);parcel(s.house);storyRoom(s);
  if(s.house.tatamiMarks)for(let i=0;i<3;i++){
   r(tatamiAt.x-23+i*2,tatamiAt.y-5+i*3,9,1,'#997740');
   r(tatamiAt.x-24+i*2,tatamiAt.y-4+i*3,7,1,'#fff0a2');
@@ -4992,11 +5187,23 @@ function houseCat(s){
  let frame=moving?8+Math.floor(s.catTime*11)%4:jumping?22:m==='inBox'&&t>1?5:0;
  if(m==='inBox')up=-8+Math.sin(t*3);
  if(m==='boxWait'&&t<1.1)frame=17+Math.floor(t*5)%4;
+ if(m==='hallClosed'){
+  if(t>.45){
+   bubble('にゃあ〜！',267,48);
+   g.save();g.translate(319+6*Math.sin(t*4),108);g.scale(.61,.61);paw(0,0);g.restore();
+  }
+  return;
+ }
+ if(m==='hallAgain'){
+  cat(c.x,c.y,t<3.1?0:8+Math.floor(t*12)%4,roomCatScale-.17*(1-smooth(t,3.1,3.55)),false);
+  if(t<2.8)bubble('……',263,57);
+  return;
+ }
  if(m==='inHall'){
-  const size=roomCatScale-.17*smooth(t,.03,.52)+.17*smooth(t,1.43,1.88);
-  if(t<.59||t>1.34)cat(c.x,c.y,frame,size,t<.59);
-  else if(t>.95)cat(c.x,c.y,0,size,false);
-  else bubble('…',291,51);
+  const u=t-Math.min(1.2,Math.max(0,t-1.35));
+  const size=roomCatScale-.17*smooth(t,.03,.52)+.17*smooth(u,1.43,1.88);
+  cat(c.x,c.y,t<.59||t>2.6?frame:0,size,t<.59);
+  if(t>.65&&t<1.4)bubble('…',274,51);
   return;
  }
  shadow(c.x,c.y,24,4);
@@ -5561,6 +5768,189 @@ function drawStamp(s){
   }
  }
  g.restore();
+}
+
+// Scenery below the cat, then foreground folds, paws and reflections.
+function storyRoom(s){
+ const {phase:m,time:t}=s.life,h=s.house;
+ if(h.sofaThreads)for(let i=0;i<3;i++)r(64+i*4,67,2,12,cream);
+ if(h.paper){
+  const size=h.paper===2?14:5;
+  block(100-size,72-size,2*size,2*size,'#42354a','#ddaa75');
+  for(const d of [-1,1])r(98+d*size,67,4,7,cream);
+ }
+ if(m==='curtain-hide'||m==='curtain-climb'){
+  for(let i=0;i<5;i++){
+   r(218+11*i,5,11,107+i%2*4,'#c23351');r(219+11*i,5,4,106,'#ef5867');
+  }
+  r(218,5,55,3,gold);
+ }
+ if(m==='fusuma'){
+  const shift=38*smooth(t,.8,3.6);
+  block(114,4,91,100,'#46334c');
+  block(116-shift,6,87,96,'#fbe3b4','#8f5435');block(183-shift,56,10,15,'#584039');
+  for(let i=0;i<4;i++)r(122-shift+i*9,76-i*5,11,9,'#ca9760');
+ }
+ if(m==='sun-patch'||m==='veranda'){
+  const x=roomStories[m][2]+48*(smooth(t,1,2.8)+smooth(t,3.8,5.5)),y=roomStories[m][3];
+  g.save();g.globalAlpha=.45;
+  for(let i=0;i<7;i++)r(x-22-i*3,y-33+i*6,64,7,'#fff9ac');
+  g.restore();
+ }
+ if(m==='night-glass'||m==='rain-drop'||m==='window-cat'){
+  g.save();g.beginPath();g.rect(120,9,108,77);g.clip();
+  r(120,9,108,77,m==='night-glass'?'#303159':m==='rain-drop'?'#8197b6':'#a5dada');
+  if(m==='night-glass'){
+   for(let i=0;i<12;i++)r(121+i*9,14+(19*i)%35,2,2,cream);
+   oval(206,25,8,8,'#ffe591');g.globalAlpha=.54;
+   if(t)cat(178,86+9*smooth(t,1.6,2),0,roomCatScale,true);
+  }else if(m==='window-cat'){
+   const y=66-19*smooth(t,.3,1.4)+29*smooth(t,3.7,4.9);
+   shape([132,y,134,y-21,146,y-12,159,y-19,161,y],ink,ink,2);
+   oval(147,y,17,14,ink);
+   for(const x of [140,154]){r(x-3,y-3,6,5,gold);r(x,y-3,2,5,ink)}
+   r(146,y+2,3,2,'#ee9174');
+  }else for(let i=0;i<19;i++)r(121+i*6,9+(i*37+t*35)%78,2,6,'#c7f2ff');
+  g.restore();
+ }
+ if(m==='cushion'||m==='new-pillow'){
+  block(141,212,79,38,'#ce5274');block(145,215,71,31,'#ff9e95',cream);
+ }
+ if(m==='kotatsu'){
+  block(121,198,131,69,'#c0474b');block(131,189,113,41,'#df9856');
+  for(let i=0;i<7;i++)r(128+i*17,231,4,32,'#f59962');
+ }
+ if(m==='new-boxes'||m==='new-protest'){
+  for(const x of m==='new-boxes'?[104,176,248]:[162]){
+   const y=236-(m==='new-protest'?13*smooth(t,1.5,2.2)*(1-smooth(t,3,4)):0);
+   block(x-30,y-29,60,34,'#7b4333');block(x-30,y-9,60,21,'#e39950');r(x-4,y-7,8,17,'#ffda93');
+  }
+ }
+ if(m==='stair-run'||m==='stair-hide'){
+  for(let i=8;i>=0;i--){
+   const x=88+i*18,y=248-i*14;
+   block(x,y,54,16,'#924a39');block(x-2,y-3,58,6,'#ffd08e');
+  }
+ }
+ if(m==='hall-run'){
+  for(const y of [264,296])r(0,y,360,4,'#844534');
+  for(let x=0;x<360;x+=34)r(x,268,2,28,'#bc7039');
+ }
+ if(m==='next-room')hallway({door:'open'});
+}
+function storyCat(s){
+ const {phase:m,time:t,right}=s.life,{x,y}=s.cat,z=roomCatScale;
+ const stride=8+Math.floor(s.catTime*13)%4;
+ const base=(frame=0,up=0,facing=right)=>{
+  shadow(x,y,23,4);cat(x,y-up,frame,z,facing);
+ };
+ const reach=(px,py)=>{
+  limb(x-6,y-18,px,py,4);g.save();g.translate(px,py);g.scale(z,z);paw(0,0);g.restore();
+ };
+ if(!t)return base(stride);
+ if(tease(m)||m==='shoji-head'){
+  const at=m==='shoji-head'?2.25:teaseAt(s);
+  const u=smooth(t,.25,.9)-smooth(t,at+.2,at+.7),px=m==='sofa-tease'?68:100;
+  const peek=m!=='sofa-tease'?smooth(t,at+.4,at+1.1)-smooth(t,at+1.7,at+2.4):0;
+  g.save();g.globalAlpha=1-peek;
+  base(0,6*u,t<at-.28?s.p.x>x:false);
+  if(t>at-.19&&t<at+.14)for(let i=0;i<3;i++)r(px-8+i*6,62-Math.abs(i-1)*3,2,5,gold);
+  if(u>0)reach(x-9+(px-x+9)*u,y-8-39*u);
+  g.restore();
+  if(t<at-.28&&t>.75)bubble('ちらっ',x+34,y-62);
+  if(peek>0){
+   g.save();g.globalAlpha=peek;g.translate(100,72);
+   if(m==='shoji-head'){g.scale(z,z);face(0,0,false,.18*Math.sin(t*5))}
+   else{oval(0,0,4,4,catStyle.iris);r(-1,-3,2,6,ink);r(-2,-2,2,2,cream)}
+   g.restore();
+  }
+  return;
+ }
+ if(m==='tatami-bits'){
+  const bx=207-100*smooth(t,.42,2.45);
+  for(let i=0;i<3;i++)r(bx+4*i,183-8*Math.abs(Math.sin(t*6+i))*(1-smooth(t,2,3)),4,3,'#977044');
+  base(t>1&&x>129?stride:19,18*Math.sin(Math.PI*smooth(t,1,1.64)),false);return;
+ }
+ if(m==='tatami-edge'||m==='fusuma'||m==='rain-drop'){
+  base(0,0,false);
+  if(m==='rain-drop')reach(158,56+(t*35)%38);
+  else if(m==='fusuma')reach(190-38*smooth(t,.8,3.6),100);
+  else reach(179,193+4*Math.sin(9*t));
+  return;
+ }
+ if(m==='cool-floor'||m==='new-explore'){
+  g.save();g.translate(x,y);g.scale(1.12,m==='cool-floor'?.64:.78);
+  cat(0,0,m==='cool-floor'?5:stride,z,true);g.restore();return;
+ }
+ if(m==='rug-skid'||m==='drift'){
+  if(t<.69||m==='drift'&&t>1.53)base(stride,2*Math.sin(t*27));
+  else{
+   g.save();g.translate(x,y);g.rotate(m==='drift'?-.52*smooth(t,.78,1.46):0);floorPose({x:0,y:0},{phase:'floorSlide',time:t-.69});g.restore();
+  }
+  return;
+ }
+ if(m==='rug-hide'||m==='curtain-hide'||m==='new-hide'||m==='kotatsu'){
+  const duration=roomStories[m][4],u=smooth(t,.35,1.4)-smooth(t,duration-1.2,duration-.2);
+  base(8,0,false);
+  const a=m==='curtain-hide'?'#a62e4c':m==='kotatsu'?'#c0474b':m==='new-hide'?'#a85343':'#347778';
+  if(u>0){
+   const w=46*u;
+   const top=m==='curtain-hide'?6:m==='new-hide'?69:y-37;
+   r(x-24,top,w,y-5-top,a);
+   for(let i=0;i<w-5;i+=10)r(x-22+i,top,3,y-6-top,'#ffffff38');
+   if(m==='kotatsu'&&t>2)for(const d of [-1,1])oval(x+9*d,y+1+2*Math.sin(t*5),4,6,catStyle.socks);
+   else if(u>.9)limb(x+18,y-10,x+33,y-19+5*Math.sin(t*6),3);
+  }
+  return;
+ }
+ if(m==='curtain-climb'){
+  cat(x,y,t>1.85&&t<6.85?0:stride,z,true);
+  if(t>1.9&&t<6.85)bubble('にゃぁ…',185,43);
+  if(t>6.85&&s.house.helping)limb(s.p.x,s.p.y-36,x,y-9,5);
+  return;
+ }
+ if(m==='night-glass'||m==='window-cat'){
+  const arch=smooth(t,1.3,1.7)-smooth(t,3.2,4.4);
+  base(arch>.4?20:0,14*Math.sin(Math.PI*smooth(t,1.35,1.94)),false);
+  if(arch>.2){
+   const tail=[x+11,y-15,x+19,y-19,x+23,y-30,x+20,y-39,x+24,y-44];
+   shape(tail,null,ink,7+6*arch);shape(tail,null,catStyle.fur,4+6*arch);
+   shape(tail.slice(-4),null,catStyle.stripe,4+6*arch);
+  }
+  if(t>1.45&&t<2.5)bubble('！',x+40,y-57);
+  return;
+ }
+ if(m==='sun-patch'||m==='veranda'){
+  base(t%2.7<.61&&t>2.69?stride:5,0,true);return;
+ }
+ if(m==='new-boxes'){
+  const u=clamp((t%1.6)/.47,0,1);
+  base(u<1?22:0,t>1.6&&t<3.7?37*Math.sin(Math.PI*u):0);
+  for(const bx of [104,176,248])block(bx-30,227,60,21,'#e39950');
+  return;
+ }
+ if(m==='new-protest'||m==='next-room'){
+  base(0,0,s.p.x>x);
+  if(m==='new-protest'&&t>1.5){
+   const lift=13*smooth(t,1.5,2.2)*(1-smooth(t,3,4));
+   block(132,227-lift,60,21,'#e39950');
+   limb(s.p.x,s.p.y-29,191,228-lift,4,'#ffbf84');
+  }
+  if(t>.4&&t<3.3)bubble(m==='new-protest'?'にゃっ！':'にゃ〜',x-25,y-60);
+  return;
+ }
+ if(m==='balcony-watch'){
+  base(0,31*(smooth(t,0,.5)-smooth(t,4.5,5)),s.p.x>x);block(106,86,139,8,'#a35037');
+  for(let i=0;i<7;i++)block(112+i*20,94,6,18,'#cc7d44');return;
+ }
+ if(m==='stair-hide'&&t<2.2){base(19);block(x-19,y-21,38,21,'#914a39');return}
+ if(m==='stair-run'||m==='stair-hide'||m==='cushion'){
+  const jump=m==='stair-run'?Math.abs(Math.sin(Math.PI*t/(lifeSize(s)<.9?.38:.68))):Math.sin(Math.PI*smooth(t,m==='cushion'?.35:2.2,m==='cushion'?.7:2.67));
+  base(jump>.1?22:0,jump*19);return;
+ }
+ if(m==='hall-run')return base(t<1.6?19:20);
+ if(m==='new-pillow')return base(t<1.5?19:5);
+ base(stride,Math.abs(Math.sin(19*t))*3);
 }
 
 // The cardboard rings and the front wall share one centre with the cat's landing.
@@ -6283,6 +6673,7 @@ function drawDigging(s){
 function momentArt(s){
  const {life:l,cat:c,p}=s,t=l.time,m=l.phase;
  const x=c.x,y=c.y;
+ if(Object.hasOwn(roomStories,m))return storyCat(s);
  if(m==='floorSlide'||m==='tatamiTest'||m==='tatamiLook'||m==='tatamiScratch')return floorPose(c,l);
  if(m==='wormRoll'||m==='wormTrap')return wormPose(s);
  if(m==='underSofa')return underCouch(t);
@@ -7439,6 +7830,8 @@ function activate(id,style=''){
  if(id==='gripMenu')return gripMenu();
  if(menu==='gripMenu'&&id.startsWith('grip-'))return chooseGrip(id.slice(5));
  if(checkAction(id))return;
+ if(!popup.open&&id==='story-action'){storyAction(s);until=0;save();hud();return}
+ if(!popup.open&&outside(s.life.phase)&&['food','pet','toy','finger','hey','call','box','seat','water','tray','desk','kitchen','nameCall','day'].includes(id))return;
  if(id.startsWith('journal-'))return journalAction(id);
  for(const key of ['flehmen','thriller']){
   if(id===key+'Rates')return rateSettings(key);
@@ -7608,6 +8001,9 @@ function offerVacuum(){
  return !!s.house.sand.length&&freeRoom(s)&&!s.chore&&!s.intro&&!inLap(s)&&s.life.phase!=='digging';
 }
 function roomActions(){
+ const control=storyControl(s);
+ if(outside(s.life.phase))return row(control?btn('story-action',control,'mint'):'<button disabled>廊下の様子を見る</button>');
+
  if(s.life.phase==='wormTrap')return row('<button disabled>手が離せない…</button>');
  const signals='<div class="row signals">'+btn('hey','こら！')+btn('call','おいで')+btn('finger','指をさしだす')+(offerVacuum()?btn('tray','掃除機','mint'):'')+'</div>';
  if(s.chore)return row(gripButton(),btn('putAway',s.chore==='scoop'?'あとで続ける':s.chore==='mop'?'床拭きをやめる':'掃除機をしまう','mint'));
@@ -7615,7 +8011,7 @@ function roomActions(){
  if(s.intro)return '<div class="welcome"><b>床をタップで歩けます</b><span>青い服の人があなたです。眺めていても大丈夫。</span>'+btn('skip','操作案内をとばす','link')+'</div>'+signals;
  const empty=s.meal==='empty',done=s.meal==='done';
  return '<div class="row choices">'+care('food',empty?'ごはん':canTopUp()?'ごはん追加':'器のそばへ')+care('pet','なでる')+care('toy','猫じゃらし')+'</div>'+
-  row(btn('desk','机へ'),btn('turn',s.look?'目をそらす':'猫を見る'),
+  row(control?btn('story-action',control,'mint'):btn('desk','机へ'),btn('turn',s.look?'目をそらす':'猫を見る'),
    s.day===1?(dayEnabled()?btn('day','翌日へ','sun'):'<button data-act="day" disabled>翌日へ</button>'):btn('reflect','振り返る',done?'sun':''))+signals;
 }
 function flowCaption({kind,t,extra}){
@@ -7778,7 +8174,7 @@ function hud(){
  const sniff=s.diary.sniff;
  const canHug=s.scene==='pet'&&!s.finger&&!petLocked(s.touch)&&(empty||end);
  const canSniff=canHug&&rank.available>0;
- let panelKey=[offerVacuum(),!!s.scent,!!s.scent?.part&&s.scent.t<scentEnd,s.life.phase==='wormTrap',gripMode(),s.napTouch?.pet,!!sniff&&sniffDone(sniff),room&&canTopUp(),s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'',s.match?.speed,s.match&&(['intro','end','leave','ready'].includes(s.match.phase)?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
+ let panelKey=[room&&storyControl(s),outside(s.life.phase),offerVacuum(),!!s.scent,!!s.scent?.part&&s.scent.t<scentEnd,s.life.phase==='wormTrap',gripMode(),s.napTouch?.pet,!!sniff&&sniffDone(sniff),room&&canTopUp(),s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'',s.match?.speed,s.match&&(['intro','end','leave','ready'].includes(s.match.phase)?s.match.phase:'play'),s.match&&matchLocked(s.match),s.chore,inLap(s),s.diary.hug?.t>.8,canHug,canSniff,s.diary.hug?.t>.56,s.diary.hug?.t>=.8,s.diary.hug?.t>2.12,!!sniff?.tried,sniff?.t>=1.25,sniff?.t>=1.95,s.scene,s.day,dayEnabled(),empty,end,s.look,petLocked(s.touch),s.touch.phase==='content',!!s.finger,!!trial,!!s.intro].join();
  if(taskLabel&&stage.getAttribute?.('aria-label')!==taskLabel)stage.setAttribute('aria-label',taskLabel);
  if(lastPanel===panelKey)return;lastPanel=panelKey;
  $('panel').setAttribute('data-scene',s.scene);
@@ -7820,7 +8216,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'</div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.46.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.47.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -8124,6 +8520,7 @@ const topicByText=new Map();
 for(const [key,lines] of Object.entries({...diaryLines,kitchen:kitchenLines})){
  for(const text of Object.values(lines))topicByText.set(text,key);
 }
+for(const [id,story] of Object.entries(roomStories))topicByText.set(story[5],['night-glass','rain-drop','window-cat','sun-patch','veranda'].includes(id)?'window':'room');
 function topicFor(text){
  if(text.endsWith(diaryLines.dojo.win)||text.endsWith(diaryLines.dojo.bored))return 'dojo';
  return topicByText.get(text)||'other';
@@ -8460,6 +8857,8 @@ function extraTrial(id){
 }
 function momentCaption(msg){
  const m=s.life.phase,h=s.house;
+ const story=storyCaption(s);
+ if(story)return story;
  if(m==='floorRun')return 'だだだだっ！';
  if(m==='floorSlide')return s.life.time<1?'ずざざざーっ！':'……。';
  if(m==='tatamiTest')return 'すんすん。ちょい、ちょい。';
@@ -9222,6 +9621,7 @@ function signal(id,style){
  const call=id==='call',long=style==='long',quick=style==='repeat';
  const line=call?(long?'おいで〜。':quick?'おいでおいでおいで！':s.name+'、おいで。'):
   (long?'こ〜ら〜。':quick?'こらこらこら！':'こらっ！');
+ if(!call&&stopTease(s,'wait')){flash(line,1);sound(286);return}
  if(!call&&s.life.phase==='tatamiScratch'&&freeRoom(s)&&!s.action){
   roomPhase(s.life,'tatamiLook');
  }else if(freeRoom(s)&&!s.action){
@@ -9362,7 +9762,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.46.0',null);
+const music=makePlayer({dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.47.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -9852,7 +10252,7 @@ function greetingCues(previous){
  }
 }
 const reactionCues={
- floorSlide:[[.04,'softBrush'],[.29,'softBrush']],doorWait:[[.27,'meow'],[1.76,'touch'],[2.45,'touch']],inHall:[[.1,'paws'],[1.48,'paws']],
+ hallClosed:[[.48,'meow'],[3,'meow']], 'curtain-climb':[[2,'meow'],[4,'meow']], 'new-protest':[[1.7,'meow']], 'next-room':[[.4,'meow']],floorSlide:[[.04,'softBrush'],[.29,'softBrush']],doorWait:[[.27,'meow'],[1.76,'touch'],[2.45,'touch']],inHall:[[.1,'paws'],[1.48,'paws']],
  boxWait:[[.22,'sniff'],[.66,'sniff']],boxJump:[[.12,'paws']],inBox:[[.02,'land']],
  turnAway:[[.06,'paws']],pastBox:[[.03,'paws']],
  softStroke:[[.34,'fur'],[1.03,'fur']],headRub:[[.36,'nuzzle'],[1.03,'fur']],
@@ -10161,6 +10561,26 @@ function registerChecks(){
   prepareUntil(v,()=>v.house.unseen);move(v,32,85);
  },'scratchTest','clue');
  group='部屋・窓辺';
+ add('door-return','閉めたらすぐに戻ってくる','右上の扉を開け、廊下に出たら閉めよう。向こうから鳴いたらもう一度タップ。',v=>{
+  v.house.doorPlan='through';v.cat={...doorAt};v.p={x:257,y:148};roomPhase(v.life,'doorWait');
+ });
+ for(const [id,[name,hint]] of Object.entries(roomStories)){
+  group=futureHomes.includes(id)||id.startsWith('new-')?'広い家・引っ越し体験':'部屋・窓辺';
+  add(id,name,hint,v=>{
+   v.residence=gardenStories.includes(id)?'garden':'studio';
+   if(id==='shoji-head')v.house.paper=1;
+   if(id==='tatami-bits')v.house.tatamiMarks=true;
+   if(id==='night-glass')v.clock=21*3600;
+   if(id==='cool-floor')v.clock=13*3600;
+   v.p=tease(id)?{x:215,y:204}:{x:94,y:269};
+   if(id==='cushion'){v.p={x:324,y:152};v.target={x:142,y:248}}
+   startStory(v,id);
+  });
+ }
+ add('kitten-stairs','子猫の階段','一段ずつ、慎重に上がる子猫。',v=>{
+  v.previewAge='kitten';startStory(v,'stair-run');
+ });
+ group='部屋・窓辺';
  add('floor-slide','フローリングでスライディング','助走をつけて急ブレーキ。止まったあとの顔にも注目。',v=>{
   v.residence='studio';v.cat={x:94,y:227};startFloorEvent(v);
  });
@@ -10311,7 +10731,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.46.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.47.0</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -10323,13 +10743,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.46.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.47.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.46.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.47.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -10529,6 +10949,13 @@ function steer(){
 stage.onpointerdown=e=>{
  if(s.thrill||s.life.phase==='wormTrap')return;
  if(press||popup.open||s.flow)return;e.preventDefault();
+ if(s.scene==='room'){
+  const {x,y}=coord(e),m=s.life.phase,control=storyControl(s);
+  if(control&&(m==='curtain-climb'?x>207&&x<275&&y<129:m==='rest'?x>83&&x<118&&y<104:x>=278&&y<111)){
+   activate('story-action');return;
+  }
+  if(outside(m))return;
+ }
  if(s.scent){
   const pt=coord(e);
   for(const [part,[x,y]] of Object.entries(scentSpots)){
@@ -10927,5 +11354,5 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 }).catch(()=>{$('say').textContent='画像を読み込めませんでした。もう一度開いてください。'});
 
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
- navigator.serviceWorker.register('./sw.js?v=0.46.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+ navigator.serviceWorker.register('./sw.js?v=0.47.0',{scope:'./',updateViaCache:'none'}).catch(()=>{});
 </script></html>
