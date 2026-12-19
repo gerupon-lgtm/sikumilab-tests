@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.60.6"><link rel="manifest" href="./manifest.webmanifest?v=0.60.6">
+<link rel="icon" href="./icon.svg?v=0.60.7"><link rel="manifest" href="./manifest.webmanifest?v=0.60.7">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -412,7 +412,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.60.6</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.60.7</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -5479,7 +5479,7 @@ function flehmenMotion(t){
  return {withdraw,lift:withdraw*hold,jaw:smooth(t,b.part,b.open)*hold,
   zoom:smooth(t,b.zoom,b.enlarged)*hold};
 }
-function clutch(a,b,t,hand=false){
+function clutch(a,b,t,hand=false,announce=true){
  const kicking=a.phase==='kick',sign=a.right?-1:1;
  const swing=kicking?Math.sin(a.timer*25):0;
  const bob=kicking?2*swing:Math.sin(t*4);
@@ -5520,7 +5520,7 @@ function clutch(a,b,t,hand=false){
   for(let i=0;i<3;i++)r(foot-16-i*2,14+i*5,7,2,cream);
  }
  g.restore();
- if(hand)return;
+ if(hand||!announce)return;
  if(kicking)bubble('ケリケリッ',x+46*sign,y-84);
  else if(a.timer<.63)bubble('がしっ！',x+43*sign,y-85);
 }
@@ -10373,7 +10373,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.60.6</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.60.7</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -10565,19 +10565,6 @@ function drawLesson(t){
 }
 
 // Paint only the title illustration. No game ticks, simulated inputs or save writes.
-const demoHints=['床をトン。そばに行こう','器をトン。ごはんだよ','頭から背中へ、そっと'];
-function drawTitlePreview(canvas,time){
- const duration=5.5,cycle=7+duration*demoHints.length;
- const elapsed=time%cycle,part=Math.floor((elapsed-7)/duration);
- const demo=part>=0,t=demo?(elapsed-7)%duration:elapsed;
- const hint=popup.querySelector('.demoHint'),logo=popup.querySelector('.homeLogo');
- const alpha=Math.min(smooth(t,0,.38),1-smooth(t,(demo?duration:7)-.38,demo?duration:7));
- canvas.parentElement.style.opacity=time<.4?1:alpha;
- logo.hidden=demo;hint.hidden=!demo;
- if(!demo){drawTitleRoom(s,time,started);return}
- if(hint.lastElementChild.textContent!==demoHints[part])hint.lastElementChild.textContent=demoHints[part];
- withCatStyle(s.coatId,()=>drawDemo(part,t));
-}
 function demoFinger(x,y,age){
  g.save();g.translate(Math.round(x),Math.round(y));
  if(age<.55){
@@ -10590,39 +10577,115 @@ function demoFinger(x,y,age){
  }));
  g.restore();
 }
-function drawDemo(part,t){
- const idle=Math.floor(3*t)%8;
- if(part===0){
-  roomBase(s.residence);dish(54,148,.91,0);
-  const u=smooth(t,1.3,3.55);
-  shadow(250,212,36,6);cat(250,212,idle,.73);
-  human({p:{x:68+117*u,y:187+26*u},life:{phase:'rest'},cat:{x:250},look:true,
-   adoption:s.adoption,catTime:t,target:u>0&&u<1?{x:185}:null});
-  if(t>.5&&t<1.95)demoFinger(185,213+16*(1-smooth(t,.5,1.15)),Math.max(0,t-1.15));
-  if(t>3.65)bubble('にゃっ',248,112);
-  return;
+const demoShots=[
+ {duration:7},
+ {duration:5,hint:'床をトン。そばに行こう',paint:demoWalk},
+ {duration:7,hint:'器をトン。ごはんの時間',paint:demoMeal},
+ {duration:4,hint:'猫をトントン。なでよう',paint:demoDoubleTap},
+ {duration:5,hint:'頭から背中へ、そっと',paint:demoStroke},
+ {duration:6,hint:'猫じゃらしで遊ぼう',paint:demoWand}
+];
+const demoCycle=demoShots.reduce((total,shot)=>total+shot.duration,0);
+function demoFrame(time){
+ let t=time%demoCycle,index=0;
+ while(t>=demoShots[index].duration)t-=demoShots[index++].duration;
+ const shot=demoShots[index],round=Math.floor(time/demoCycle);
+ const hint=index===2&&t>=2.45?'大きな器をもう一度トン':shot.hint;
+ // The double tap flows directly into the close-up.
+ const alpha=Math.min(index===4||time<.4?1:smooth(t,0,.38),
+  index===3?1:1-smooth(t,shot.duration-.38,shot.duration));
+ return {shot,t,hint,alpha,round};
+}
+function drawTitlePreview(canvas,time){
+ const {shot,t,hint,alpha,round}=demoFrame(time);
+ const label=popup.querySelector('.demoHint'),logo=popup.querySelector('.homeLogo');
+ canvas.parentElement.style.opacity=alpha;
+ logo.hidden=!!hint;label.hidden=!hint;
+ if(!hint){drawTitleRoom(s,t,started);return}
+ if(label.lastElementChild.textContent!==hint)label.lastElementChild.textContent=hint;
+ const age=started?ageOf(s)||'adult':'kitten';
+ withCatStyle(s.coatId,()=>shot.paint(t,round,age,growth[age].size));
+}
+function demoWalk(t,round,age,size){
+ roomBase(s.residence);dish(54,148,.91,0);
+ const u=smooth(t,1.3,3.35),reply=t>3.45;
+ shadow(250,212,36*size,6);
+ cat(250,212,reply&&round%3===1?30:Math.floor(3*t)%8,.73*size,false,age);
+ human({p:{x:68+117*u,y:187+26*u},life:{phase:'rest'},cat:{x:250},look:true,
+  adoption:s.adoption,catTime:t,target:u>0&&u<1?{x:185}:null});
+ if(t>.5&&t<1.95)demoFinger(185,213+16*(1-smooth(t,.5,1.15)),Math.max(0,t-1.15));
+ if(reply&&round%3===0)bubble('にゃっ',248,112);
+}
+function demoMeal(t,round,age,size){
+ const zoom=smooth(t,1.35,2.45),scale=1+.68*zoom;
+ const fill=Math.max(0,t-3.22),walkIn=smooth(t,3.75,5.35);
+ const x=245-105*zoom-(86-39*size)*walkIn,y=211-58*zoom;
+ g.save();g.translate(54+32*zoom,148+64*zoom);g.scale(scale,scale);g.translate(-54,-148);
+ roomBase(s.residence);
+ shadow(x,y,32*size,5);
+ const moving=zoom>0&&zoom<1||walkIn>0&&walkIn<1;
+ const bite=walkIn===1&&(round%3!==2||t>6.05);
+ cat(x,y,bite?(t%.46<.16?20:17):moving?8+Math.floor(t*10)%4:Math.floor(3*t)%8,.83*size,false,age);
+ // Use the actual spoon, food and bowl, anchored to the room's dish.
+ g.translate(54,148);g.scale(.91/1.85,.91/1.85);g.translate(-87,-296);
+ drawMeal({meal:'empty',flow:{kind:'pour',t:fill}});
+ g.restore();
+ if(t>.42&&t<1.33)demoFinger(54,148+14*(1-smooth(t,.42,.93)),Math.max(0,t-.93));
+ if(t>2.58&&t<3.6)demoFinger(86,210+16*(1-smooth(t,2.58,3.18)),Math.max(0,t-3.18));
+}
+function demoDoubleTap(t,round,age,size){
+ const zoom=smooth(t,1.95,3.45),scale=1+zoom;
+ g.save();g.translate(224-39*zoom,207+23*zoom);g.scale(scale,scale);g.translate(-224,-207);
+ roomBase(s.residence);dish(54,148,.91,0);
+ shadow(224,207,44*size,5);cat(224,207,Math.floor(t*3)%8,.745*size,false,age);
+ g.restore();
+ if(t>.65&&t<1.95){
+  const first=t-1.25,second=first-.25;
+  const lift=first<0?18*(1-smooth(t,.65,1.25)):second<0?13*Math.sin(Math.PI*first/.25):0;
+  demoFinger(215,207-24*size-lift,Math.max(0,second>=0?second:first));
  }
- g.save();g.translate(0,35);g.scale(1.65,1.65);g.translate(-119,-53);
- roomBase(s.residence);g.restore();
- if(part===1){
-  const u=smooth(t,1.85,3.45),x=277-128*u;
-  shadow(x,215,53,7);
-  cat(x,215,u===1?(t%.46<.16?20:17):u>0?8+Math.floor(t*10)%4:idle,1.12);
-  dish(103,208,1.55,smooth(t,1.25,1.95),smooth(t,1.8,2.15));
-  if(t>.5&&t<1.65)demoFinger(103,203+15*(1-smooth(t,.5,1.15)),Math.max(0,t-1.15));
-  if(t>1.25&&t<2.1)for(let i=0;i<9;i++){
-   const u=(t-1.25-i*.065)/.32;
-   if(u>=0&&u<1)block(83+(i*13)%35,119+72*u*u,8,8,'#ffb349');
-  }
+}
+function demoStroke(t,round,age,size){
+ const z=1.49*size,caught=round%4===1&&t>3.06;
+ g.save();g.translate(185,230);g.scale(2,2);g.translate(-224,-207);roomBase(s.residence);g.restore();
+ if(caught){
+  g.save();g.translate(185-36*z,230-13*z);g.scale(z,z);
+  clutch({right:false,phase:'kick',timer:t-3.06},{x:0,y:0,h:{x:80,y:86}},t,true);
+  g.restore();return;
+ }
+ shadow(185,230,88*size,10);
+ cat(185,230,t>.85?30:Math.floor(t*3)%8,z,false,age);
+ if(t>.55&&t<4.25){
+  const u=(1-Math.cos(Math.max(0,t-.85)*Math.PI*3/3.4))/2;
+  // Follow the forehead and shoulders in sprite coordinates, including kittens.
+  demoFinger(185+z*(-30+48*u),230-z*(55-19*smooth(u,.1,.7)),Math.max(0,t-.85));
+ }
+ if(t>2&&round%3!==2&&round%4!==1)heart(72,104-8*Math.sin(t*3));
+}
+function demoWand(t,round,age,size){
+ roomBase(s.residence);
+ const ignore=round%3===2,jump=ignore?0:smooth(t,2.68,3.23);
+ const shake=36*Math.sin(5*Math.max(0,t-.8))*(1-smooth(t,2.2,2.8))+(ignore?27*Math.sin(4*t)*smooth(t,2.8,3.4):0);
+ const a={...tipFor(132+shake,288),phase:t<.8?'wait':'watch',right:false,timer:t-3.23};
+ const b=shaft(a),direct=wandMode()==='direct',grip=direct?b:b.h;
+ // Keep the chosen grip and its contact point visible in the shorter title canvas.
+ g.save();g.translate(0,wandMode()==='top'?-14:-54);
+ wandBase(a,t,b);
+ if(jump===1){
+  // Keep the caption in screen coordinates above the paws.
+  g.save();g.translate(b.x,b.y);g.scale(size,size);
+  clutch(a,{x:0,y:0,angle:b.angle,h:{x:b.h.x-b.x,y:b.h.y-b.y}},t,false,false);
+  g.restore();
+  if(a.timer<.85)bubble('がしっ！',b.x+68,b.y-86*size+32);
  }else{
-  const stroke=t>.85&&t<4.25;
-  shadow(185,230,89,10);cat(185,230,t>.85?30:idle,1.49);
-  if(stroke){
-   const u=(1-Math.cos((t-.85)*Math.PI*3/3.4))/2;
-   demoFinger(135+85*u,109+37*smooth(u,.1,.64),t-.85);
-  }
-  if(t>2)heart(72,104-8*Math.sin(t*3));
+  const x=254+(b.x+44*size-254)*jump,y=215+(b.y+14-215)*jump;
+  const frame=ignore&&t>2.2?31:jump?22+Math.floor(jump*3):t>.8?16:Math.floor(t*3)%8;
+  shadow(x,y,52*size,8);cat(x,y-43*Math.sin(jump*Math.PI),frame,size,false,age);
+  plume(b);
+  if(ignore&&t>3.3)bubble('……',244,145);
  }
+ if(t>.38&&t<4.25)demoFinger(grip.x,grip.y,Math.max(0,t-.8));
+ g.restore();
 }
 
 function finishedKitchen(k){
@@ -12287,7 +12350,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.60.6',null);
+const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.60.7',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -13385,7 +13448,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.60.6</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.60.7</small>'+
  (trial?btn('check-exit','検証を終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -13397,13 +13460,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.60.6'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.60.7'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.60.6</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.60.7</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -14089,7 +14152,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.60.6';
+ const version='0.60.7';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
