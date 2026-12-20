@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.71.3"><link rel="manifest" href="./manifest.webmanifest?v=0.71.3">
+<link rel="icon" href="./icon.svg?v=0.72.0"><link rel="manifest" href="./manifest.webmanifest?v=0.72.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -484,7 +484,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.71.3</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.72.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -2782,7 +2782,7 @@ const endings={
  selfReturn:'ひとりで戻れます',alone:'離れて見守る食卓',
  through:'ちょっと廊下まで',pass:'開けてほしかっただけ',
  nest:'本体は箱',ignore:'今日は、箱より床',silent:'サイレントニャー',
- stare:'そこに何かいる？',chatter:'窓辺のクラッキング',ankle:'とばっちり',protest:'鳥を返して',
+ pawPause:'行き場を失った前足',stare:'そこに何かいる？',chatter:'窓辺のクラッキング',ankle:'とばっちり',protest:'鳥を返して',
  bliss:'ひと吸いのしあわせ',zen:'無の境地',escape:'あと一歩だったのに',
  duck:'手を伸ばしただけなのに',slipOut:'猫は液体',cuddle:'腕の中のぬくもり',nose:'鼻ちょん',wash:'仕上げは自分で',
  lap:'動けません',belly:'ヘソ天',around:'回り込んだはずが',dashOut:'さっき掃除したところ',grit:'足の裏に一粒',
@@ -3192,7 +3192,7 @@ function finishSniff(s){
 
 // Record poses, not screenshots or input. A replay has no random decisions,
 // no calls to tick(), no live timers, no audio and no writes to the home.
-const frameMax=46;
+const frameMax=46,pawFrames=67;
 function packSpots(list){return (list||[]).flatMap(p=>[Math.round(p.x),Math.round(p.y)])}
 function unpackSpots(points=[]){
  return Array.from({length:points.length/2},(_,i)=>({x:points[i*2],y:points[i*2+1]}));
@@ -3287,7 +3287,7 @@ function witness(s,id){
  if(!id||d.album.some(e=>e.id===id))return;
  let end=id==='flehmen'&&s.house.flehmen?flehmenPose(s):pose(s);
  if(s.kitchen?.alone&&['alone',...outcomes].includes(id))end=pose({...s,scene:'room'});
- const maxFrames=id==='wormRoll'?wormFrames:id==='flehmen'?flehmenMax:frameMax;
+ const maxFrames=id==='pawPause'?pawFrames:id==='wormRoll'?wormFrames:id==='flehmen'?flehmenMax:frameMax;
  const frames=(id==='flehmen'?d.reel:d.reel.filter(f=>f[0]===end[0])).slice(1-maxFrames);
  if(id.startsWith('scent-')&&s.scent){
   // Rebuild this short deterministic take, without a previous attempt or idle frames.
@@ -3334,7 +3334,7 @@ function watchDiary(s,dt,obscured=false){
  d.sample=(d.sample||0)-dt;
  if(d.sample<=0){
   d.sample=Math.max(0,d.sample+.1);d.reel.push(pose(s));
-  const limit=s.life.phase==='wormRoll'?wormFrames:s.life.phase==='relief'&&s.house.afterSniff?flehmenMax:frameMax;
+  const limit=pawPhases.includes(s.life.phase)?pawFrames:s.life.phase==='wormRoll'?wormFrames:s.life.phase==='relief'&&s.house.afterSniff?flehmenMax:frameMax;
   if(d.reel.length>limit)d.reel.splice(0,d.reel.length-limit);
  }
  const l=s.life;
@@ -3879,7 +3879,84 @@ function roomLife(){
  return {phase:'rest',time:0,pause:5.4+Math.random()*2.8,birdIn:firstBird(),previous:'',round:0,right:false,
   wand:{...rack},goal:{...bowl},cooldown:0};
 }
-const activities=[...extraPhases,...housePhases,'rest','notice','window','chatter','watchSky','fetch','carry','offer',
+// Pause on an unfinished step. The album already records phase, time, feet,
+// facing and round, so it can play the same paw and response without rerolling.
+const pawStops=['Walk','Foot','Toy','Blank','Food'];
+const pawEnd={Walk:'Step',Food:'Run',Toy:'Away',Blank:'Lower',Foot:'Lower'};
+const pawDuration={Punch:.83,Watch:1.75,Lick:1.68,Lower:.56,Step:.36,Run:.36,Away:.7};
+const pawPhases=[...pawStops.flatMap(k=>['towardPaw'+k,'heldPaw'+k]),
+ ...Object.keys(pawDuration).map(k=>'heldPaw'+k),'pawSteps','pawRun'];
+// Fixed choices belong only to isolated event trials.
+const pawTrials=new WeakMap();
+function startPawPause(s,kind,duration){
+ const l=s.life,c=s.cat;
+ l.round++;l.pause=duration;l.pawReadyAt=s.catTime+75;
+ const sign=c.x<180?1:-1;
+ if(kind==='Walk')l.goal={x:c.x+sign*47,y:clamp(c.y,176,262)};
+ if(kind==='Food')l.goal={x:(c.x+bowl.x)/2,y:(c.y+bowl.y)/2};
+ if(kind==='Foot')l.goal={x:s.p.x+(s.p.x<180?1:-1)*46,y:s.p.y+3};
+ if(kind==='Toy')l.goal={x:l.wand.x+(l.wand.x<180?1:-1)*34,y:l.wand.y+5};
+ if(kind==='Blank')l.goal={x:clamp(c.x,119,242),y:clamp(c.y,176,245)};
+ roomPhase(l,'towardPaw'+kind);
+}
+function tryPawPause(s,random=Math.random){
+ const l=s.life;
+ if(s.target||s.intro||l.round<2||s.catTime<(l.pawReadyAt??0)||random()>=.11)return false;
+ const pool=['Walk','Blank','Foot'];
+ if(wandOnFloor(s)&&!l.cooldown)pool.push('Toy');
+ if(s.meal==='empty'&&dist(s.cat,bowl)>105)pool.push('Food');
+ startPawPause(s,pool[Math.floor(random()*pool.length)],1.25+2.75*random());
+ return true;
+}
+function pawResponse(s,roll){
+ const grumpy=s.contact?.tone==='cross',play=s.nature==='playful';
+ const close=Math.abs(s.p.y-s.cat.y)<19&&Math.abs(s.p.x-s.cat.x)<43*lifeSize(s)+6;
+ if(close&&roll<(play?.48:grumpy?.38:.18))return 'Punch';
+ if(roll<(s.nature==='sensitive'?.65:.53))return 'Lower';
+ if(roll<(s.nature==='patient'?.63:.78))return 'Lick';
+ return 'Watch';
+}
+function tickPawPause(s,go){
+ const l=s.life,m=l.phase,t=l.time,c=s.cat;
+ if(m.startsWith('towardPaw')){
+  if(!go(l.goal,88))return;
+  const kind=m.slice('towardPaw'.length);
+  if(kind==='Foot')l.right=s.p.x>c.x;
+  if(kind==='Toy')l.right=l.wand.x>c.x;
+  if(kind==='Walk')l.goal={x:l.right?285:75,y:c.y};
+  if(kind==='Blank')l.right=s.p.x>c.x;
+  roomPhase(l,'heldPaw'+kind);
+  return;
+ }
+ if(m==='pawSteps'||m==='pawRun'){
+  const arrived=go(l.goal,m==='pawRun'?171:84);
+  if(t>=.48||arrived)witness(s,'pawPause');
+  if(arrived)restCat(s,3);
+  return;
+ }
+ const kind=m.slice('heldPaw'.length);
+ if(pawStops.includes(kind)){
+  // A look at the owner's feet is the whole joke in the foot variant.
+  const trial=pawTrials.get(s);
+  const near=dist(c,s.p)<43*lifeSize(s)+6&&Math.abs(s.p.y-c.y)<19;
+  if(t>.52&&near&&kind!=='Foot'){
+   l.right=s.p.x>c.x;
+   roomPhase(l,'heldPaw'+(trial||pawResponse(s,Math.random())));
+   pawTrials.delete(s);
+  }else if(t>=l.pause){
+   roomPhase(l,'heldPaw'+pawEnd[kind]);
+  }
+  return;
+ }
+ if(t<pawDuration[kind])return;
+ note(s,diaryLines.gesture.pawPause);
+ if(kind==='Step')roomPhase(l,'pawSteps');
+ else if(kind==='Run'){l.goal={...bowl};roomPhase(l,'pawRun')}
+ else if(kind==='Away'){
+  l.right=!l.right;l.goal={x:clamp(c.x+(l.right?84:-84),55,305),y:218};roomPhase(l,'pawSteps');
+ }else{witness(s,'pawPause');restCat(s,3)}
+}
+const activities=[...pawPhases,...extraPhases,...housePhases,'rest','notice','window','chatter','watchSky','fetch','carry','offer',
  'swat','pounce','zoom','dash','stare','rub','settle','wash','returnBowl','hop','flee','lookBack','approachKnee','stand','peek',
  'toStroke','toNuzzle','toNip','softStroke','headRub','roomNip','afterPetWash','droop','seekOwner','protest','ankle'];
 const touchRoutes={toStroke:'softStroke',toNuzzle:'headRub',toNip:'roomNip'};
@@ -4040,6 +4117,7 @@ function living(s,dt){
   if(empty)next('returnBowl');
   else restCat(s,2.5+Math.random()*4);
  }
+ if(pawPhases.includes(m)){tickPawPause(s,go);return true}
  if(m==='rest'){
   const bird=l.birdIn===0&&l.previous!=='notice';
   const delivery=pendingDeliveries(s)[0];
@@ -4065,6 +4143,7 @@ function living(s,dt){
   if(!offer&&!bird&&!s.target&&!s.intro&&l.previous!=='floor'&&l.round>=2&&Math.random()<.38){
    startStory(s,idleStory(s));return true;
   }
+  if(!offer&&!bird&&tryPawPause(s))return true;
   if(!offer&&!bird&&tryIdleBowl(s))return true;
   if(!offer&&!bird&&!s.target&&!s.intro&&l.previous!=='wormRoll'&&
      c.x>57&&c.x<303&&c.y>155&&c.y<300&&dist(c,s.p)>60&&Math.random()<.16){
@@ -4334,6 +4413,7 @@ const diaryLines={
   hop:'その場でぴょんと跳ねた。',
   flee:'さっと逃げて、離れたところから見ている。',
   knee:'立ち上がって、膝に前足をちょこんとのせた。',
+  pawPause:'片方の前足が、床につく寸前で止まった。',
   stare:'急に走るのをやめて、何もないところを見ていた。',
   approach:'呼んでいないのに、足元にすり寄ってきた。',
   checkpoint:'足首に前足をちょいと引っ掛けた。',
@@ -4830,7 +4910,7 @@ function valid(s){
  const a=s?.toy,c=s?.touch,l=s?.life,f=s?.contact;
  if(f!==undefined&&!(f&&num(f.trust,1)&&num(f.until)&&num(f.onset,200)&&
   choice(f.tone,'','open','quiet','cross')&&typeof f.rewarded==='boolean'))return false;
- if(l!==undefined&&!(l&&activities.includes(l.phase)&&num(l.time)&&num(l.round)&&num(l.pause)&&
+ if(l!==undefined&&!(l&&activities.includes(l.phase)&&num(l.time)&&(l.pawReadyAt===undefined||num(l.pawReadyAt))&&num(l.round)&&num(l.pause)&&
   (l.birdIn===undefined||l.birdIn===-1||num(l.birdIn,180))&&
   num(l.cooldown)&&typeof l.right==='boolean'&&point(l.wand)&&point(l.goal)&&
   choice(l.previous,'','floor','wormRoll','notice','zoom','rub','wash','fetch')))return false;
@@ -5850,8 +5930,63 @@ function roomHand(s){
  r(4,-2,5,1,'#ffebbf');r(6,1,4,1,'#ca754f');
  g.restore();
 }
+// Coordinates are relative to planted feet. Keep the hovering paw clear
+// of the chest and its own shadow even at the kitten's scale.
+function unfinishedStep(s){
+ const {cat:c,life:l,p}=s,t=l.time,m=l.phase.slice('heldPaw'.length),z=roomCatScale;
+ const hold=pawStops.includes(m),near=l.round%2===0;
+ const release=m==='Watch'?1.33:m==='Punch'?.52:m==='Lick'?1.38:.02;
+ const lift=hold?smooth(t,0,.22):1-smooth(t,release,release+.28);
+ const punch=m==='Punch'?smooth(t,.08,.23)-smooth(t,.29,.53):0;
+ const groom=m==='Lick'?smooth(t,0,.35)-smooth(t,1.23,1.54):0;
+ const gaze=m==='Foot'?smooth(t,.67,1.35):m==='Watch'?1:0;
+ const sign=l.right?-1:1;
+ g.save();g.translate(Math.round(c.x),Math.round(c.y));g.scale(sign*z,z);
+ shadow(5,0,37,6);
+ const fur=catStyle.fur,shade=catStyle.shade;
+ // A still body and a small flick at the tip.
+ const tip=5*Math.sin(s.catTime*3.7);
+ for(let edge=0;edge<2;edge++)for(let i=0;i<=22;i++){
+  const u=i/22,x=31+24*Math.sin(u*2.35)+tip*u**4,y=-32-49*u-5*Math.sin(Math.PI*u);
+  const col=edge?tailColour(i):ink;
+  oval(x,y,edge?6:8,edge?6:8,col,col);
+ }
+ const dx=clamp((p.x-c.x)*sign/z+8,-72,-31);
+ const dy=clamp((p.y-c.y)/z-9,-28,-7);
+ const px=-25-17*lift+(dx+42)*punch+5*groom;
+ const py=-5-11*lift+(dy+16)*punch-8*groom;
+ shadow(px,0,8,2);
+ function fore(active,colour){
+  if(!active){limb(-13,-27,-14,-7,8,colour);paw(-16,-5);return}
+  const elbow=-24-12*lift-4*punch;
+  limb(-22,-32,elbow,-18-7*lift,8,colour);
+  limb(elbow,-18-7*lift,px+2,py-3,7,colour);
+  g.save();g.translate(px,py);g.rotate(-.53*lift*(1-punch));paw(0,0);g.restore();
+ }
+ limb(21,-22,14,-7,8,shade);paw(12,-6);
+ fore(!near,shade);
+ oval(5,-33,37,19,fur);oval(-7,-25,21,10,catStyle.bib,catStyle.bib);
+ markCat('sideJump',-41);
+ oval(29,-29,13,16,fur);limb(30,-25,34,-7,8);paw(32,-5);
+ fore(near,fur);
+ oval(-21,-36,15,11,catStyle.bib,catStyle.bib);
+ limb(-35,-37,-9,-37,4,red);oval(-23,-32,3,4,gold);
+ const look=hold?smooth(t,.15,.5):lift;
+ g.save();g.translate(-26-6*groom,-46-3*look+6*groom+3*punch);
+ g.rotate(-.08*look-.13*gaze+.22*groom);
+ face(0,0,groom>.6,0,groom*(1+2*Math.sin(t*16)));
+ if(hold&&l.round%3!==1){g.translate(27,44);slowBlinkFace(replyBlink(t-.36))}
+ g.restore();
+ if(groom>.45)paw(px,py);
+ g.restore();
+}
 function drawLivingCat(s){
  const l=s.life,phase=l.phase,c=s.cat,t=s.catTime,u=l.time;
+ if(phase.startsWith('heldPaw'))return unfinishedStep(s);
+ if(pawPhases.includes(phase)){
+  shadow(c.x,c.y,26*lifeSize(s),5);
+  cat(c.x,c.y,8+Math.floor(t*(phase==='pawRun'?17:10))%4,roomCatScale,l.right);return;
+ }
  if(extraPhases.includes(phase))return momentArt(s);
  if(housePhases.includes(phase))return houseCat(s);
  if(phase==='stand')return standAtKnee(s);
@@ -11384,7 +11519,9 @@ function hud(){
  }
  if(room&&s.life.phase!=='rest'){
   const l=s.life;
-  msg=({hop:'ぴょんっ。',approachKnee:'トトトッ。',stand:'ちょい、ちょい。',flee:'サッ……。',lookBack:'……。',peek:'ん？',notice:'……！',window:'タタタッ',chatter:'カカカッ、カカッ。',watchSky:l.time<1.4?'カカッ……':'カ……。',droop:'……行っちゃった。',seekOwner:'とぼ、とぼ……',
+  msg=pawPhases.includes(l.phase)?(l.phase==='heldPawPunch'&&l.time>.2?'ぺしっ。':
+   l.phase==='heldPawLick'?'ぺろ、ぺろ。':l.phase==='pawRun'?'トトトッ。':
+   l.phase.startsWith('heldPaw')?'……。':'とことこ。'):({hop:'ぴょんっ。',approachKnee:'トトトッ。',stand:'ちょい、ちょい。',flee:'サッ……。',lookBack:'……。',peek:'ん？',notice:'……！',window:'タタタッ',chatter:'カカカッ、カカッ。',watchSky:l.time<1.4?'カカッ……':'カ……。',droop:'……行っちゃった。',seekOwner:'とぼ、とぼ……',
    protest:l.time<1.35?'にゃああぁ……！':'下僕「えっ、私に言われても……」',ankle:l.time<.32?'……':'下僕「なんで私！？」',
    toStroke:'とことこ。',toNuzzle:'とことこ。',toNip:'とことこ。',softStroke:'そっと、なでなで。',headRub:'ぐいっ、すりすり。',roomNip:l.time<.32?'……':'かぷっ！',
    fetch:'とことこ。',carry:'……んにゃ。',offer:'ころん。',swat:'ていっ。',pounce:'たっ！',
@@ -12021,7 +12158,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.71.3</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.72.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -13743,6 +13880,7 @@ function viewEntry(i){
  }
  if(e.thrill)e={...e,frames:Array(Math.ceil((thrillEnd(e.thrill.kind)-thrillStart(e.thrill.kind))*10)).fill(e.frames[0])};
  display('view',heading(endings[e.id])+'<p>'+e.day+'日目の'+esc(e.name)+'　／　初めての目撃</p>'+
+  (e.id==='pawPause'?'<p>何かをしようとしていた気がする。<br>本人も覚えていないかもしれない。</p>':'')+
   '<canvas id="film" width="360" height="360" aria-label="記録したしぐさの再生"></canvas>'+
   '<progress id="elapsed" max="'+e.frames.length+'" value="0"></progress>'+
   row(btn('shootFilm','この一枚を撮影'),(canFilm(stage)?'<button id="filmRecord" data-act="recordFilm">初回を動画に（無音）</button>':''))+
@@ -14102,7 +14240,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.71.3',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.72.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -15028,6 +15166,30 @@ function registerChecks(){
  add('left','関所・左から','歩き出した下僕の足を前足で引っかける。',null,'leftPaw','checkpoint');
  add('right','関所・右から','反対側から足を引っかける。左右の向きを比較。',null,'rightPaw','checkpoint');
  add('again','延長戦・横っ跳び','遊びを切り上げた下僕の前へ横っ跳び。勝負を誘い、待つとじゃらしを取りに行きます。',v=>{v.cat={x:112,y:207};v.p={x:174,y:209};v.life.wand={x:100,y:219};v.greeting=20;move(v,243,258)},'againTest','again');
+ group='行き場を失った前足';
+ for(const [i,[kind,name,hint]] of [
+  ['Walk','歩きかけて、ぴたっ','足を浮かせたままひと休み。そのまま歩き出します。'],
+  ['Foot','足元で目が合って','下僕の足を狙ったのかな？　そっと下ろします。'],
+  ['Toy','おもちゃの前で','猫じゃらしに手を伸ばして、やっぱりやめます。'],
+  ['Blank','何もないところで','片足を浮かせたまま、ぼんやり。近づいても試せます。'],
+  ['Food','ごはんを思い出した！','途中で立ち止まり、器へ小走り。'],
+  ['Lower','近づくと、そっと下ろす','下僕が自動で近づきます。何事もなかったような顔。'],
+  ['Punch','近づくと、猫パンチ','下僕が自動で近づきます。足元に、ぺしっ。'],
+  ['Lick','近づくと、ぺろぺろ','下僕が自動で近づきます。浮かせた手をなめてごまかします。'],
+  ['Watch','近づいても、じーっ','下僕が自動で近づきます。片手は宙に浮いたまま。']
+ ].entries()){
+  add('paw-'+kind.toLowerCase(),name,hint,v=>{
+   v.cat={x:174,y:220};v.p={x:62,y:267};v.life.round=i%2;
+   if(kind==='Foot')v.p={x:102,y:222};
+   if(kind==='Toy')v.life.wand={x:246,y:217};
+   const reaction=!pawStops.includes(kind);
+   startPawPause(v,reaction?'Blank':kind,kind==='Blank'?3.8:2.45);
+   if(reaction){
+    v.life.right=false;v.p={x:38,y:217};
+    pawTrials.set(v,kind);move(v,138,217);
+   }
+  },'','pawPause');
+ }
  group='ソファ・追いかけっこ';
  add('search','捜索BGMの試聴','部屋の曲だけを捜索BGMに切り替えます。猫が隠れる場面は「しっぽが見えてる」で試せます。',v=>{v.searchMusic=true},'searchMusic');
  add('tail','しっぽが見えてる','ソファの下に隠れた猫。近寄ると飛び出す。',null,'tailTest','tail');
@@ -15399,7 +15561,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.71.3</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.72.0</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -15411,13 +15573,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.71.3'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.72.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.71.3</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.72.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -16158,7 +16320,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.71.3';
+ const version='0.72.0';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
