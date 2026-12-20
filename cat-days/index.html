@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.69.4"><link rel="manifest" href="./manifest.webmanifest?v=0.69.4">
+<link rel="icon" href="./icon.svg?v=0.70.0"><link rel="manifest" href="./manifest.webmanifest?v=0.70.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -50,6 +50,16 @@ canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-a
 }
 /* The overlay is outside the captured canvas and never takes a tap. */
 #playfield{position:relative;min-width:0}
+#transferToast:not([hidden]){
+ position:absolute;inset:9px 8px auto;margin:auto;max-width:320px;z-index:2;pointer-events:none;
+ background:#29243bf7;color:#fff5de;border:2px solid #ffbe68;border-radius:12px;
+ padding:7px;text-align:center;font-size:13px;box-shadow:0 3px #110e2280
+}
+#transferToast strong{font-size:16px;color:#ffdb87}
+@media(prefers-reduced-motion:no-preference){
+ #transferToast:not([hidden]){animation:letterIn 6.5s ease-in-out forwards}
+ @keyframes letterIn{0%,100%{opacity:0}4%,94%{opacity:1}}
+}
 #bonusToast:not([hidden]){position:absolute;inset:8px 6px auto;margin:auto;max-width:386px;display:flex;align-items:center;gap:5px;background:#211f3df7;color:#ffdf97;border:2px solid #ffc579;border-radius:12px;box-shadow:0 4px #110e2280;padding:6px;z-index:2;font-size:14px}
 #bonusToast div{flex:1}
 #bonusToast small,.product small,.product strong{display:block}
@@ -264,6 +274,14 @@ button.link{border:0;box-shadow:none;background:none;color:#97e6d8;text-decorati
 #panel .signals:has([data-act="tray"]) button{font-size:clamp(12px,3.5vw,14px)}
 #panel [data-act="day"]{flex-direction:column}
 #panel [data-act="day"] small{font-size:11px}
+#panel .signals [data-act="estate-menu"].transferPending{
+ position:relative;background:#ffcb76;color:#371f25;border:2px solid #fff0bf;
+ box-shadow:inset 0 -3px #cf7443,0 0 6px #ffa34b70;padding-inline:1px;font-weight:800
+}
+#panel .transferPending::after{
+ content:"!";position:absolute;top:-6px;right:-3px;width:15px;height:15px;line-height:15px;
+ border-radius:50%;background:#b12f44;color:white;border:1px solid #fff2ce;font:bold 12px/14px sans-serif
+}
 #panel .signals button:disabled{opacity:.46;cursor:default;box-shadow:none}
 button:enabled:active{background:#49466c}
 
@@ -444,11 +462,12 @@ button:enabled:active{background:#49466c}
 <nav id="checkBar" hidden aria-label="イベント確認"></nav>
 <div id="playfield">
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
+<aside id="transferToast" role="status" hidden><strong>転勤の打診が届きました</strong><br>下の「転勤の話」で確認できます</aside>
 <aside id="bonusToast" aria-live="polite" hidden></aside>
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.69.4</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.70.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -7552,9 +7571,10 @@ function drawHomeSection(id,index){
  }
  block(0,0,8,178,'#5c3741');r(0,178,8,14,gold);
 }
+const boxFront=-11,hidingBoxY=234;
 function packedBox(x,y,sealed=false){
  block(x-31,y-30,62,45,'#ad5e32');block(x-29,y-29,58,17,sealed?'#ffbc6b':'#643842');
- block(x-31,y-11,62,28,'#ed9951');
+ block(x-31,y+boxFront,62,28,'#ed9951');
  if(sealed)r(x-5,y-28,10,43,'#ffe49c');
  else for(const d of [-1,1])block(x+(d<0?-43:27),y-24,17,10,'#ffc777');
  r(x+11,y-5,14,11,cream);
@@ -7597,6 +7617,37 @@ function drawLure(j,owner,spot){
  }
  if(id==='snack')for(let i=0;i<3;i++)oval(x-6+i*5,y+i%2*4,3,3,gold);
 }
+// Keep the chest behind the same edge that masks the lower half of the face.
+function hidingPose(spot,lift,reply){
+ const edge=spot.y===224?hidingBoxY+boxFront:spot.y+4;
+ const rise=Math.min(1,lift)*(spot.y===224?37:32);
+ const head=Math.round(edge+14-rise-reply);
+ return {edge,head,chest:head+22};
+}
+function drawHidingCat(v,spot,lift,listening){
+ const j=v.relocation,x=spot.x,base=spot.y;
+ const reply=j.reply?6*smooth(j.t,0,.16)*(1-smooth(j.t,.76,1.05)):0;
+ const {edge,head,chest}=hidingPose(spot,lift,reply);
+ if(base!==224)block(x-27,base-12,54,16,ink);
+ g.save();g.beginPath();g.rect(x-44,edge-64,71,64);g.clip();
+ const wag=listening&&v.nature==='playful'?14:4;
+ const tip=edge-16+5*Math.sin(v.catTime*wag);
+ limb(x-10,edge+2,x-26,edge-6,4);
+ limb(x-26,edge-6,x-30,tip,4);
+ if(head-16<edge){
+  oval(x,chest,14,20,catStyle.fur);
+  oval(x-1,chest-4,9,14,catStyle.bib,catStyle.bib);
+  g.translate(x,head);g.scale(.54,.54);
+  face(0,0,false,-.1,0,0,listening&&v.nature==='patient'?.86:0);
+ }
+ g.restore();
+ // Rest the paws on the lip as the shoulders come into view.
+ const reach=smooth(edge-head,12,19);
+ if(reach>0)for(const side of [-1,1]){
+  g.save();g.translate(x+side*10,edge-1);g.scale(.66*reach,.66*reach);
+  paw(0,0);g.restore();
+ }
+}
 function drawHousing(v){
  const j=v.relocation,m=j.stage,t=j.t,id=homeId(v),h=dwelling(v),left=cameraLeft(v);
  if(m==='return'&&t>=.35){
@@ -7614,7 +7665,7 @@ function drawHousing(v){
  });
  if(oldSteps.includes(m)||['unpack','search','shy','explore'].includes(m)){
   packedBox(141,232,m!=='pack');
-  if(!['pack','tape','ready','depart','unpack'].includes(m)&&spot.y===224)packedBox(spot.x,234);
+  if(!['pack','tape','ready','depart','unpack'].includes(m)&&spot.y===224)packedBox(spot.x,hidingBoxY);
  }
  if(oldSteps.includes(m)&&!['pack','tape'].includes(m)||m==='unpack')carrierArt(184,238,inside);
  if(j.blanket){block(spot.x+25,spot.y+10,65,20,'#ee6675');r(spot.x+31,spot.y+14,53,3,cream)}
@@ -7623,13 +7674,8 @@ function drawHousing(v){
    const peek=m==='bait'?smooth(t,.08,.75)*(j.attempt.won?1:.55):m==='miss'?.55*(1-smooth(t,0,.48)):0;
    const listening=m==='lure'&&t%8>3.5;
    const lift=Math.max(j.calm/100,peek,listening?(v.nature==='sensitive'?.73:.46):0);
-   const base=spot.y;
-   if(base!==224)block(x-27,base-12,54,16,ink);
-   limb(x+16,base,x+37,base-14+7*Math.sin(v.catTime*(listening&&v.nature==='playful'?14:4)),4);
-   if(lift>.05||j.reply){
-    g.save();g.beginPath();g.rect(x-25,base-60,50,base===224?40:65);g.clip();g.translate(x,base+(base===224?-3:12)-lift*34-(j.reply?8:0));g.scale(.54,.54);face(0,0,false,-.1,0,0,listening&&v.nature==='patient'?.86:0);g.restore();
-   }
-   if(j.reply==='snack')for(let i=0;i<3;i++)r(x+38+i*5,base+18-i%2*6,4,4,gold);
+   drawHidingCat(v,spot,lift,listening);
+   if(j.reply==='snack')for(let i=0;i<3;i++)r(spot.x+38+i*5,spot.y+18-i%2*6,4,4,gold);
   }else{
    const atBox=m==='pack'&&Math.abs(x-141)<3,step=8+Math.floor(v.catTime*13)%4;
    const climb=floorLift(h,j.cat);
@@ -11019,7 +11065,7 @@ function roomActions(){
  if(outside(s.life.phase))return row(control?btn('story-action',control,'mint'):'<button disabled>廊下の様子を見る</button>');
 
  if(s.life.phase==='wormTrap')return row('<button disabled>手が離せない…</button>');
- const signals='<div class="row signals">'+btn('hey','こら！')+btn('call','おいで')+btn('finger','指をさしだす')+(offerVacuum()?btn('tray','掃除機','mint'):'')+(s.intro?'':btn('estate-menu',wallet(s).offer?'転勤の話':'住まい','mint'))+'</div>';
+ const signals='<div class="row signals">'+btn('hey','こら！')+btn('call','おいで')+btn('finger','指をさしだす')+(offerVacuum()?btn('tray','掃除機','mint'):'')+(s.intro?'':wallet(s).offer?btn('estate-menu','転勤の話','transferPending'):btn('estate-menu','住まい','mint'))+'</div>';
  if(cleanTrayView(s))return row('<button disabled>お掃除完了</button>');
  if(s.chore)return row(gripButton(),btn('putAway',s.chore==='scoop'?'あとで続ける':s.chore==='mop'?'床拭きをやめる':'掃除機をしまう','mint'));
  if(inLap(s))return row(btn('standUp','立ち上がる','mint'),btn('book','手帳を読む'));
@@ -11120,7 +11166,9 @@ function hud(){
  }
  badge.disabled=!!s.flow;
  paintPawFlight(s,frame,badge);
- bonusToast(performance.now());
+ const noticeTime=performance.now();
+ if(!transferToast(noticeTime))bonusToast(noticeTime);
+ else $('bonusToast').hidden=true;
  $('name').disabled=!!s.quiz||!room||!!s.flow||!!s.relocation;
  $('name').textContent=(trial?'検証・':'')+s.name;
  const time=s.day+'日目 '+(s.scene==='kitchen'&&s.kitchen.night&&!trial?'深夜':[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(n=>String(n).padStart(2,'0')).join(':'));
@@ -11427,7 +11475,7 @@ function help(){
   topic('引っ越しと家計',
    '<b>猫グッズ</b>　初めてのお迎えで１つ無料。「住まい」→「お迎えのお祝い」からも受け取れます。お知らせを閉じても受け取り期限はありません。',
    '「住まい」→「猫グッズ」でタワー・寝床・おもちゃを各１つ設置。段ボールが届くと自動で開封・設置します。買い替えると前の品は手放します。猫が気に入るのは、届いた箱かも？',
-   '「住まい」で手持ちと家賃を確認。毎朝の収入'+homeIncome+'コインから家賃が引かれます。転勤の打診中は「転勤の話」から。「今回は断る」を選んでも不利益はありません。',
+   '「住まい」で手持ちと家賃を確認。毎朝の収入'+homeIncome+'コインから家賃が引かれます。転勤の打診が届くと、部屋の下にある「住まい」が「転勤の話」に変わります。保留中は「！」が目印です。「今回は断る」を選んでも不利益はありません。',
    '「引っ越し先を探す」で無料の内見へ。転居費は新居に到着したときに支払います。出発前なら取り消せます。食事や台所の片付けが途中なら、済ませてから出発しましょう。',
    '荷造りを終えたら猫をキャリーへ。猫じゃらし、餌、ちゅーる、またたびのほか「他の誘い方」で指や声も試せます。性格や食べっぷりがヒント。急ぐなら「強制捕獲」も選べます。',
    '新居で「キャリーを開ける」を押し、床をタップするか「音の方へ」で猫を探します。「毛布を置く」となでられます。慣れてきたら「ここで暮らす」でお世話に戻ります。')+
@@ -11567,8 +11615,29 @@ function deliveryCaption(v,msg){
  return goodsCatalog[p.id][1]+'を置いた。';
 }
 
+// Only the decision belongs in the save. A pending letter gets one reminder
+// on a fresh launch, not every time the player returns to the room.
+const transferNotices=new WeakMap();
+function transferToast(now){
+ const el=$('transferToast'),offer=wallet(s).offer;
+ if(!el)return false;
+ let notice=transferNotices.get(s);
+ const available=offer&&(trial||started&&!fromTitle)&&!popup.open&&!document.hidden&&
+  ownerRoom(s)&&!s.intro&&!s.quiz&&!s.relocation&&!s.thrill&&!s.chore&&!cleanTrayView(s)&&
+  !s.house.flehmen&&!readingResume(s)&&!s.diary.discovery&&!s.diary.stamp&&!dojoOffer(s)&&
+  !recording&&!inLap(s)&&!outside(s.life.phase)&&s.life.phase!=='wormTrap'&&activeBonus?.home!==s;
+ if(available&&notice?.offer!==offer&&!press&&now>=until){
+  notice={offer,until:now+6500};
+  transferNotices.set(s,notice);
+ }
+ const visible=!!available&&notice?.offer===offer&&now<notice.until;
+ el.hidden=!visible;
+ return visible;
+}
 function housingMenu(){
  const b=wallet(s),h=dwelling(s),why=housingBlock(s);
+ if(b.offer)transferNotices.set(s,{offer:b.offer,until:0});
+ $('transferToast').hidden=true;
  const ledger='<div class="ledger"><b>'+h.name+'</b><strong>'+b.coins+' コイン</strong></div>'+
   '<p>翌朝の収入 ＋'+homeIncome+'　家賃 −'+h.rent+'　差引 ＋'+(homeIncome-h.rent)+'</p>'+
   '<small>引っ越し '+b.count+' 回'+(b.lastRent?'　今朝の家賃 −'+b.lastRent:'')+'　食事とお世話は無料です。</small>';
@@ -11758,7 +11827,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.69.4</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.70.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -13833,7 +13902,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.69.4',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.70.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -14778,7 +14847,7 @@ function registerChecks(){
    const j=v.relocation;j.cat=homeSpot(v);relocatePhase(j,'lure');
   });
  }
- add('moving-offer','転勤を受ける・断る','「転勤の話」から物件を内見するか、今回は断ります。',v=>{v.budget={...wallet(v),offer:1}});
+ add('moving-offer','転勤を受ける・断る','お知らせが消えても「！」付きの「転勤の話」から物件を内見したり、断ったりできます。',v=>{v.budget={...wallet(v),offer:1}});
  add('moving-arrival','新居で猫を探す','２階まで足音を追い、慣れる様子を見守ります。',v=>{
   beginRelocation(v,'house','own');relocatePhase(v.relocation,'depart');arriveHome(v);
  });
@@ -15101,7 +15170,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.69.4</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.70.0</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -15113,13 +15182,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.69.4'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.70.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.69.4</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.70.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -15846,7 +15915,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.69.4';
+ const version='0.70.0';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
