@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.67.0"><link rel="manifest" href="./manifest.webmanifest?v=0.67.0">
+<link rel="icon" href="./icon.svg?v=0.68.0"><link rel="manifest" href="./manifest.webmanifest?v=0.68.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -431,7 +431,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.67.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.68.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -874,7 +874,8 @@ function tickBall(s){
 
 // 下僕、そこ！  Keep the layout and settled contact in the save. A tap is
 // accepted only in the open phase; a resumed hit never rolls for review again.
-const moleScenes=['ready','watchHoles','pop','moleHit','review','verdict','objection','award','point','end'];
+const catFalseStartScenes=['catEarly','catInquiry','catClear'];
+const moleScenes=[...catFalseStartScenes,'ready','watchHoles','pop','moleHit','review','verdict','objection','award','point','end'];
 const moleKinds=['mouse','block','carry','pin','face'];
 const moleSlots=[0,1,2];
 function newMole(speed=1,plan=''){
@@ -898,6 +899,11 @@ function nextMole(a,forced='',random=Math.random,nature=''){
  b.fumble=kind==='mouse'&&random()<(playful?.24:careful?.04:.1);
  b.chase=kind==='mouse'&&random()<(playful?.32:.16);
  b.double=kind==='mouse'&&(a.streak||0)>=2;
+ // One roll per preview, preserved on reload. Never repeat on the replay.
+ if(!forced&&!catFalseStartScenes.includes(a.phase)){
+  const roll=random();
+  if(roll<.05)b.falseStart=roll<.005?'inquiry':'plain';
+ }
  a.wait=[1.38,1.1,.87][a.speed]+random()*.26;
  a.miss=false;
  matchPhase(a,'watchHoles');
@@ -916,6 +922,7 @@ function hitMole(a,i,random=Math.random){
  b.tap=i;b.at=a.t;
  // No target has appeared yet. Even the reserved hole costs just one point.
  if(a.phase==='watchHoles'){
+  delete b.falseStart;
   b.result='early';a.miss=false;matchPhase(a,'moleHit');return;
  }
  b.result=i===b.target&&b.kind!=='face'&&a.t>=moleLimit(a)-1/30?'tie':molePaw(b,i)?'paw':i!==b.target?'empty':
@@ -925,7 +932,14 @@ function hitMole(a,i,random=Math.random){
 }
 function tickMole(s){
  const a=s.match,b=a.mole;
- if(a.phase==='watchHoles'&&a.t>=a.wait)matchPhase(a,'pop');
+ if(a.phase==='watchHoles'&&b.falseStart&&a.t>=a.wait*.65)matchPhase(a,'catEarly');
+ else if(a.phase==='catEarly'&&a.t>=3.4){
+  if(b.falseStart==='inquiry')matchPhase(a,'catInquiry');
+  else nextMole(a,'',Math.random,s.nature);
+ }
+ else if(a.phase==='catInquiry'&&a.t>=2)matchPhase(a,'catClear');
+ else if(a.phase==='catClear'&&a.t>=2.5)nextMole(a,'',Math.random,s.nature);
+ else if(a.phase==='watchHoles'&&a.t>=a.wait)matchPhase(a,'pop');
  else if(a.phase==='pop'&&a.t>=moleLimit(a)){
   if(b.kind==='face'){nextMole(a,'',Math.random,s.nature);return}
   b.result=b.kind==='carry'?'carry':'late';
@@ -944,6 +958,11 @@ function validMole(a){
  if(!b||a.ball!==undefined||a.held||a.early||a.plan==='bored'||!moleKinds.includes(b.kind)||
     !moleSlots.includes(b.reserved)||!moleSlots.includes(b.target)||b.reserved===b.target||
     !(b.tap===-1||moleSlots.includes(b.tap)))return false;
+ if(b.falseStart!==undefined||catFalseStartScenes.includes(a.phase)){
+  return ['plain','inquiry'].includes(b.falseStart)&&
+   (['watchHoles','catEarly'].includes(a.phase)||b.falseStart==='inquiry'&&['catInquiry','catClear'].includes(a.phase))&&
+   b.result===''&&b.tap===-1&&b.at===undefined&&!a.miss;
+ }
  if(['ready','watchHoles','pop'].includes(a.phase))return b.result===''&&b.tap===-1&&!a.miss&&
    (a.phase!=='ready'||!a.me&&!a.cat&&!a.reviewed);
  if(reviewing(a)||a.phase==='award'){
@@ -9422,7 +9441,8 @@ function drawMole(s,drawSulk){
  const contact=m==='moleHit'?t:m==='point'?t+.5:0;
  const rise=live?smooth(t,0,.13):1,down=smooth(contact,1.47,2.04);
  const early=b.result==='early';
- const active=!ready&&!watch&&!end&&!early,target=moleX[b.target];
+ const jumped=catFalseStartScenes.includes(m);
+ const active=!jumped&&!ready&&!watch&&!end&&!early,target=moleX[b.target];
  const carry=b.result==='carry',faceUp=b.kind==='face'&&active;
  const drift=Math.sin(clock*3);
  function text(str,x,y,size,color=cream,width=330){
@@ -9473,7 +9493,8 @@ function drawMole(s,drawSulk){
  const wind=live&&!faceUp?Math.sin(race*39)*Math.sin(Math.PI*Math.min(1,race/moleStrike(a))):0;
  const approach=active&&!faceUp&&!carry?smooth(race,0,.28)*(1-smooth(contact,.78,1.35)):0;
  const homeX=180+dir*(24+44*approach)+4*wind;
- const motion=moleMotion(a,homeX,race,contact,active),pin=b.result==='pin';
+ const slap=m==='catEarly'?smooth(t,0,.16)*(1-smooth(t,.86,1.25)):0;
+ const motion=jumped?moleLean(homeX,moleX[b.reserved],dir<0?-1:1,slap,0,false):moleMotion(a,homeX,race,contact,active),pin=b.result==='pin';
  const headX=carry?homeX+(target-homeX)*reach+(450-target)*travel:motion.headX;
  // Unwind any duck or paw withdrawal from the instant of the false start.
  const anticipation=watch?1:early?1-smooth(contact,0,.27):0;
@@ -9503,7 +9524,7 @@ function drawMole(s,drawSulk){
   if(i===moleHint(a)){
    block(x-15,163,30,28,gold);text('！',x,178,21,ink);
   }
-  if(reserved){
+  if(reserved&&!jumped){
    block(x-34,169,68,23,gold);text('予約済み',x,181,13,ink);
    for(let j=0;j<5;j++)r(x-9+2*j,193+2*j,18-j*4,2,gold);
   }
@@ -9543,11 +9564,28 @@ function drawMole(s,drawSulk){
   sleeve(x,y,1.45,1.15);
  }
  if(motion.amount>0){
-  for(const side of b.double?[-1,1]:[motion.side]){
-   const {sx,sy,ex,ey,x,y}=moleArm(motion,side,b.double);
+  const both=b.double&&!jumped;
+  for(const side of both?[-1,1]:[motion.side]){
+   const {sx,sy,ex,ey,x,y}=moleArm(motion,side,both);
    limb(sx,sy,ex,ey,12);limb(ex,ey,x,y,10);
    g.save();g.translate(x,y);g.scale(1.45,1.45);paw(0,0);g.restore();
   }
+ }
+ if(jumped){
+  if(m==='catEarly'&&t<1.24){
+   const x=moleX[b.reserved];
+   if(t>.12&&t<.86)for(const d of [-1,1]){
+    r(x+d*28-2,222,5,5,gold);r(x+d*34-2,214,5,5,gold);
+   }
+   text('バシッ！',180,329,22,gold);
+  }else{
+   const inquiry=m==='catInquiry',clear=m==='catClear';
+   const label=inquiry?'猫による審議'+ '・'.repeat(1+Math.floor(t*3)%3):clear?'問題なし':'猫のフライング！';
+   block(75,213,210,40,clear?'#12695e':ink);
+   text(label,180,234,18,gold,198);
+   text(inquiry?'審議中':m==='catEarly'&&b.falseStart==='inquiry'?'お手つき？':'得点なし　仕切り直し',180,329,17,gold);
+  }
+  return;
  }
  if(live){
   const remaining=1-t/moleLimit(a);
@@ -11560,7 +11598,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.67.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.68.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -12872,6 +12910,9 @@ function matchCues(phase){
  if(phase==='intro'&&a.phase!=='intro')stopIntroCalls();
  if(phase===a.phase)return;
  if(a.mole&&a.phase==='pop')sound(710);
+ if(a.phase==='catEarly')handEffect('slap');
+ if(a.phase==='catInquiry')handEffect('swish');
+ if(a.phase==='catClear')sound(880);
  if(a.phase==='moleHit')handEffect(a.mole.result==='early'?'early':a.miss?'safe':'slap');
  if(a.phase==='warn')sound(710);
  if(a.phase==='review')handEffect('swish');
@@ -13100,7 +13141,7 @@ function ballCaption(a){
 }
 
 const moleX=[67,180,293];
-const moleHelp='３点先取。「ゆっくり」は押せる穴とボタンに黄色の「！」が出ます。猫の前足が届く前に先取り。２連勝すると両手で狙ってきます。猫が見つめる印の穴は予約済み。ネズミが出たら穴か下のボタンをタップ。予告中に押すとフライングで猫に１点。PCは左から１・２・３。先着１点、同時は猫の１点。前足を叩くと猫に２点、空振りは猫に１点。猫の顔は見送り、手を狙われたら前足が引くまで待ちます。';
+const moleHelp='３点先取。「ゆっくり」は押せる穴とボタンに黄色の「！」が出ます。猫の前足が届く前に先取り。２連勝すると両手で狙ってきます。猫が見つめる印の穴は予約済み。ネズミが出たら穴か下のボタンをタップ。予告中に押すとフライングで猫に１点。猫が先に飛び出したら、審議が入っても双方０点で仕切り直し。PCは左から１・２・３。先着１点、同時は猫の１点。前足を叩くと猫に２点、空振りは猫に１点。猫の顔は見送り、手を狙われたら前足が引くまで待ちます。';
 function moleInput(i){
  const a=s.match;
  if(popup.open||!a?.mole)return;
@@ -13112,6 +13153,13 @@ function moleCaption(a){
  const b=a.mole;
  if(a.phase==='ready')return '下僕、そこ！　３点先取\n'+(a.speed===0?'黄色の「！」が出たらネズミをタップ。':'ネズミをタップ。前足を叩くと猫に２点。');
  if(a.phase==='end')return (a.me===3?'下僕':s.name)+'の勝ち！';
+ if(a.phase==='catEarly'){
+  if(a.t<.85)return s.name+'、フライング！';
+  if(b.falseStart==='inquiry')return '下僕「お手つきだよね？」';
+  return a.t<2?'下僕「……今のは？」':s.name+'「……」';
+ }
+ if(a.phase==='catInquiry')return '猫による審議……';
+ if(a.phase==='catClear')return a.t<1?'判定「問題なし」':'下僕「ですよね。」';
  if(a.phase==='watchHoles')return 'まだ待って！　'+['左','中央','右'][b.reserved]+'は猫が予約中。';
  if(a.phase==='pop'){
   if(b.fumble&&a.t>=moleStrike(a))return '猫が空振り！　今がチャンス！';
@@ -13612,7 +13660,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.67.0',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.68.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -14753,6 +14801,8 @@ function registerChecks(){
  }
  for(const [kind,title,hint] of [
   ['play','下僕、そこ！','速さを選んで３点先取の対戦。猫の視線がヒント。'],
+  ['cat-early','猫のフライング','押さずに待つと、猫が先にバシッ！　得点は変わらず仕切り直します。'],
+  ['cat-inquiry','猫のフライングと審議','押さずに見てみよう。猫がお手つきしたのに、判定は……？'],
   ['early','フライングでお手つき','「まだ待って！」の間に、どの穴でも下のボタンでも押してみよう。猫に１点。待てば通常どおり対戦できます。'],
   ['mouse','ネズミを先取り','ネズミが出たら中央をタップ。'],
   ['paw','予約した穴の前足','左の前足を叩くと、猫に２点。'],
@@ -14771,6 +14821,8 @@ function registerChecks(){
   const a=v.match=newMole(0,review?'review':'finish');
   nextMole(a,kind==='wait'?'pin':moleKinds.includes(kind)?kind:'mouse',()=>.1);
   a.mole.chase=a.mole.fumble=false;
+  if(kind==='cat-early')a.mole.falseStart='plain';
+  if(kind==='cat-inquiry')a.mole.falseStart='inquiry';
   if(kind==='early')a.wait=2;
   if(!review&&!['tie','carry','pin'].includes(kind))return;
   matchPhase(a,'pop');
@@ -14859,7 +14911,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.67.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.68.0</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -14871,13 +14923,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.67.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.68.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.67.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.68.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -15600,7 +15652,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.67.0';
+ const version='0.68.0';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
