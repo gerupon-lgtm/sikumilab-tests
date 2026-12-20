@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.69.2"><link rel="manifest" href="./manifest.webmanifest?v=0.69.2">
+<link rel="icon" href="./icon.svg?v=0.69.3"><link rel="manifest" href="./manifest.webmanifest?v=0.69.3">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -147,6 +147,10 @@ footer:has(#suspend[hidden]){grid-template-columns:148px minmax(0,1fr) 58px}
 #badge{height:100%;justify-content:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 dialog{width:min(94vw,412px);max-height:90dvh;background:#24223b;border:2px solid #e5b67a;border-radius:15px;color:#fff2d5;padding:18px;overscroll-behavior:contain;box-shadow:0 10px 80px #0006}
+@media (prefers-reduced-motion:no-preference){
+ dialog[open],dialog[open]::backdrop{animation:dialogIn 150ms ease-out}
+}
+@keyframes dialogIn{from{opacity:0}to{opacity:1}}
 dialog::backdrop{background:#101024ac}
 dialog button{width:100%;margin:4px 0}
 .carrierRecord{display:flex;justify-content:space-between;font-size:14px;padding:6px 4px}
@@ -431,7 +435,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.69.2</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.69.3</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -10394,7 +10398,7 @@ function display(k,html){
  stopThriller();
  clearMedia(k);
  viewing=null;
- if(!welcoming(k)||!welcoming(menu))music.stop(!welcoming(menu),k==='estate'?.18:.045);
+ if(!welcoming(k)||!welcoming(menu))music.stop(!welcoming(menu),k==='estate'?.18:musicRelease);
  if(!popup.open&&k!=='title')stopBuzz();
  menu=k;keys.clear();tapSeries=null;pendingTap=null;releasePointer();popup.innerHTML=html;
  if(k==='title')popup.querySelector?.('button')?.setAttribute('autofocus','');
@@ -11700,7 +11704,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.69.2</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.69.3</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -13671,34 +13675,27 @@ function makePlayer(lengths,version,embedded){
   task.catch(()=>{if(cache.get(id)===task)cache.delete(id)});
   return task;
  }
- function fade(track,at,seconds){
-  const {source,gain}=track;
-  const p=gain.gain;
-  if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(at);
-  else{const v=p.value;p.cancelScheduledValues(at);p.setValueAtTime(v,at)}
-  p.linearRampToValueAtTime(0,at+seconds);
-  source.stop(at+seconds+.005);
- }
  function retire(at,seconds){
   if(!current)return;
   tails.add(current);
-  fade(current,at,seconds);
+  fadeMusic(current,at,seconds);
   current=null;
  }
  let quietAt=0;
- function stop(remember=true,seconds=.045){
+ function stop(remember=true,seconds=musicRelease){
   if(!remember)saved=null;
   wanted='';pending=false;
   if(!current)return quietAt;
   const now=audio.currentTime;
-  // A scheduled downbeat must not sound while fading a previous track.
-  if(current.begin>now)seconds=0;
-  quietAt=now+seconds+.005;
-  if(remember)saved={id:current.id,pos:Math.max(0,now+seconds-current.origin)%current.period};
-  // A paired handoff may already be scheduled. Silence the outgoing voice too.
-  for(const track of tails)fade(track,now,seconds);
+  // Cancel only the pending downbeat. The audible track still needs its release.
+  const pendingBeat=current.begin>now;
+  quietAt=now;
+  for(const track of [...tails,current]){
+   if(track.begin>now)track.source.stop(now);
+   else quietAt=Math.max(quietAt,fadeMusic(track,now,seconds));
+  }
   tails.clear();
-  fade(current,now,seconds);
+  if(remember)saved={id:current.id,pos:pendingBeat?0:(now+seconds-current.origin)%current.period};
   current=null;
   return quietAt;
  }
@@ -13745,7 +13742,7 @@ function makePlayer(lengths,version,embedded){
    gain.gain.linearRampToValueAtTime(volume,attackEnd);
    source.start(begin,offset+pos);
    // Fade the previous track as the new one comes in.
-   retire(begin,Math.max(.045,attack));
+   retire(begin,paired?.045:Math.max(musicRelease,attack));
    current=Object.assign(track,{begin,attackEnd,origin:begin-pos,level:volume});
    pending=false;saved=null;
   }).catch(()=>{
@@ -13754,6 +13751,22 @@ function makePlayer(lengths,version,embedded){
  }
  return {play,stop,voice:fetchTrack,get track(){return current?.id||''},
   get origin(){return current?.origin??null}};
+}
+
+const musicRelease=.15;
+function fadeMusic(track,at=audio.currentTime,seconds=musicRelease){
+ const p=track.gain.gain;
+ // Anchor the ramp at the button press, even after a long steady note.
+ if(at>audio.currentTime&&p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(at);
+ else{
+  const level=p.value;
+  p.cancelScheduledValues(at);
+  p.setValueAtTime(level,at);
+ }
+ p.linearRampToValueAtTime(0,at+seconds);
+ const end=at+seconds+.005;
+ track.source.stop(end);
+ return end;
 }
 
 // One output for both the speakers and the optional game's audio track.
@@ -13766,7 +13779,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.69.2',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.69.3',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -13774,7 +13787,8 @@ function effectsEnabled(){return settings.sound&&settings.effects!==false}
 let thrillCue=null,impactSource=null;
 const heardImpact=new WeakSet();
 function stopThriller(){
- thrillCue?.source?.stop();thrillCue=null;
+ if(thrillCue?.source)fadeMusic(thrillCue);
+ thrillCue=null;
  impactSource?.stop();impactSource=null;
 }
 function syncThriller(owner,when=audio?.currentTime??0){
@@ -13787,18 +13801,19 @@ function syncThriller(owner,when=audio?.currentTime??0){
   if(at<.16)impactSource=touchSound({race:'lid',toy:'swat',nap:'touch'}[kind],0,!!owner.e,when);
  }
  if(!settings.sound||settings.bgm===false||document.hidden||!audio?.decodeAudioData||owner.t>=thrillMusicEnd+pause-thrillPause){
-  thrillCue?.source?.stop();thrillCue=null;return;
+  if(thrillCue?.source)fadeMusic(thrillCue);
+  thrillCue=null;return;
  }
  // Decode in the gap but never start the cue before the reflex is visible.
  const track=(owner.e?.thrill||owner).track==='classic'?'thriller':'Smooth-Steps';
  if(at<pause){music.voice(track).catch(()=>{});return}
  if(thrillCue?.owner===owner)return;
- thrillCue?.source?.stop();
+ if(thrillCue?.source)fadeMusic(thrillCue);
  const cue=thrillCue={owner};
  music.voice(track).then(buffer=>{
   const offset=owner.t-pause-(track==="Smooth-Steps"?thrillImpact:0);
   if(thrillCue!==cue||offset>=buffer.duration)return;
-  const src=cue.source=audio.createBufferSource(),gain=audio.createGain();
+  const src=cue.source=audio.createBufferSource(),gain=cue.gain=audio.createGain();
   gain.gain.value=.66;src.buffer=buffer;src.connect(gain);gain.connect(gameOutput());
   src.start(0,offset);
  }).catch(()=>{});
@@ -13810,10 +13825,13 @@ const raceTiming=()=>[0,1,2].includes(settings.raceTiming)?settings.raceTiming:1
 const raceTime=n=>(n.lap-1)*8.4+n.t;
 const raceStarts=new WeakSet();
 let raceCue=null;
-function stopRaceMusic(when=0){
+function stopRaceMusic(when){
  const cue=raceCue;
  raceCue=null;
- for(const source of cue?.sources||[])source.stop(when);
+ for(const part of cue?.sources||[]){
+  if(when!==undefined||part.begin>audio.currentTime)part.source.stop(when??audio.currentTime);
+  else fadeMusic(part);
+ }
 }
 function syncRaceMusic(n){
  const enabled=settings.sound&&settings.bgm!==false&&!document.hidden&&!popup.open&&audio?.decodeAudioData;
@@ -13854,7 +13872,7 @@ function syncRaceMusic(n){
    gain.gain.setValueAtTime(.59,finish-fade);
    gain.gain.linearRampToValueAtTime(0,finish);
    source.start(when,pos,end-pos);
-   cue.sources.push(source);
+   cue.sources.push({source,gain,begin:when});
    cue.until=finish;
   }
  }).catch(()=>{if(cue===raceCue)cue.failed=true});
@@ -13866,14 +13884,18 @@ const titleMusicLevel=.42*10**(4.3/20);
 // A transaction cue belongs to the confirmation, never to a saved delivery.
 const goodsCues=[];
 function stopGoodsCue(){
- for(const cue of goodsCues.splice(0))cue.source?.stop();
+ for(const cue of goodsCues.splice(0)){
+  if(!cue.source)continue;
+  if(cue.begin>audio.currentTime)cue.source.stop();
+  else fadeMusic(cue);
+ }
 }
 function nextGoodsCue(){
  const cue=goodsCues[0];
  if(!cue?.buffer||cue.source||openingSource)return;
  if(!effectsEnabled()||document.hidden){stopGoodsCue();return}
  try{
-  const source=cue.source=audio.createBufferSource(),gain=audio.createGain();
+  const source=cue.source=audio.createBufferSource(),gain=cue.gain=audio.createGain();
   source.buffer=cue.buffer;gain.gain.value=titleMusicLevel;
   source.connect(gain);gain.connect(gameOutput());
   source.onended=()=>{
@@ -13883,7 +13905,8 @@ function nextGoodsCue(){
   };
   // Stop pending loop loads too. Start at sample zero after the last fade.
   const quiet=music.stop(true,.18);
-  source.start(Math.max(quiet,audio.currentTime)+.015);
+  cue.begin=Math.max(quiet,audio.currentTime)+.015;
+  source.start(cue.begin);
  }catch{goodsCues.shift();nextGoodsCue()}
 }
 async function playGoodsCue(free){
@@ -14012,7 +14035,7 @@ function unlockScore(){
  try{audio??=new AudioContext();audio.resume().catch(()=>{})}catch{}
 }
 function stopScore(){
- try{currentScore?.src?.stop()}catch{}
+ if(currentScore?.src)fadeMusic({source:currentScore.src,gain:currentScore.gain})
  currentScore=null;
 }
 function syncScore(f){
@@ -14025,7 +14048,8 @@ function syncScore(f){
   const a=scoreSamples(f.kind),b=audio.createBuffer(1,a.length,cueRate);
   b.copyToChannel(a,0);
   const src=cue.src=audio.createBufferSource();
-  src.buffer=b;src.connect(gameOutput());src.start(0,f.t);
+  cue.gain=audio.createGain();
+  src.buffer=b;src.connect(cue.gain);cue.gain.connect(gameOutput());src.start(0,f.t);
  }catch{} // Sound is optional. The visual sequence always runs.
 }
 
@@ -14079,10 +14103,11 @@ function syncCrunch(s){
 }
 
 // Only the initial title arms this cue. A suspended context gets one gesture retry.
-let openingPending=false,openingSource=null,openingDownbeat=0,openingRequested=0;
+let openingGain=null,openingPending=false,openingSource=null,openingDownbeat=0,openingRequested=0;
 function stopOpening(){
  openingPending=false;
- try{openingSource?.stop()}catch{}
+ if(openingSource&&openingGain)fadeMusic({source:openingSource,gain:openingGain});
+ openingGain=null;
  openingSource=null;
 }
 async function playOpening(gesture=false){
@@ -14102,11 +14127,11 @@ async function playOpening(gesture=false){
   const buffer=await music.voice('opening');
   if(openingSource!==src)return;
   if(document.hidden||!settings.sound||settings.bgm===false){stopOpening();return}
-  const gain=audio.createGain();
+  const gain=openingGain=audio.createGain();
   gain.gain.value=titleMusicLevel;
   src.buffer=buffer;src.connect(gain);gain.connect(gameOutput());
   src.onended=()=>{
-   if(openingSource===src){openingSource=null;nextGoodsCue()}
+   if(openingSource===src){openingSource=openingGain=null;nextGoodsCue()}
    src.disconnect();gain.disconnect();
   };
   const start=audio.currentTime;
@@ -15022,7 +15047,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.69.2</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.69.3</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -15034,13 +15059,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.69.2'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.69.3'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.69.2</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.69.3</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -15763,7 +15788,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.69.2';
+ const version='0.69.3';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
