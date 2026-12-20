@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.64.5"><link rel="manifest" href="./manifest.webmanifest?v=0.64.5">
+<link rel="icon" href="./icon.svg?v=0.65.0"><link rel="manifest" href="./manifest.webmanifest?v=0.65.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -431,7 +431,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.5</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.65.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -9174,7 +9174,7 @@ function grump(x,y){
 function moleMotion(a,homeX,race,contact,active){
  const b=a.mole,pin=b.result==='pin';
  const target=moleX[b.target],side=target<180?-1:1;
- const rest={headX:homeX,lean:0,amount:0};
+ const rest={headX:homeX,lean:0,amount:0,extra:0};
  if(!active||b.kind==='face'||b.result==='carry')return rest;
  const lure=t=>.68*smooth(t,0,.22)*(1-smooth(t,.38,.56));
  if(pin){
@@ -10326,6 +10326,11 @@ function startTrial(state,showCard=false,check=null){
  if(!trial){if(!fromTitle)save();normal=s}
  switchTrial();trial=JSON.stringify(state);s=state;setCheck(check);close();
  if(!s.flow)draw(s);
+ const spec=deliveryChecks[check?.id];
+ if(spec){
+  pendingChecks.set(s,{spec,left:1.6});
+  flash(spec[0]+'　まもなく届きます。',1.6);
+ }
  if(check&&isPurring(s))startPurr();
  if(check&&s.match)prepareMatchVoice();
  if(showCard)card();
@@ -11142,7 +11147,10 @@ function goodsAction(id){
  // This is still the same room after the transactional save. Let close()
  // apply the normal guard to its newly exposed controls.
  panelOwner=s;
- shopItem='';close();draw(s);flash(goodsCatalog[item][1]+'を置いた。',2.5);hud();
+ shopItem='';close();draw(s);announceGoods(item,grant);
+}
+function announceGoods(item,grant){
+ flash(goodsCatalog[item][1]+'を置いた。',2.5);hud();
  playGoodsCue(!!grant);
 }
 
@@ -11337,7 +11345,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.5</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.65.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -13379,7 +13387,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.5',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.65.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -14129,6 +14137,23 @@ function kitchenCheck(v,id){
  }
 }
 const checks=[];
+const deliveryChecks={
+ 'goods-gift':['お迎えのお祝い','small','welcome','tower-up'],
+ 'goods-shop':['グッズ購入','mat','','mat-knead'],
+ 'goods-carton':['グッズより段ボール','mouse','','goods-box']
+};
+const pendingChecks=new WeakMap();
+function tickDeliveryCheck(v,dt){
+ const preview=pendingChecks.get(v);
+ if(!preview||(preview.left-=dt)>0)return;
+ pendingChecks.delete(v);
+ const [,item,grant,story]=preview.spec;
+ if(v.scene!=='room'||v.life.phase!=='rest')return;
+ v.life.pause=0;
+ if(!installGoods(v,item,grant,()=>story==='goods-box'?0:1))return;
+ v.deliveries[0].story=story;
+ announceGoods(item,grant);
+}
 function registerChecks(){
  let group;
  function add(id,name,hint,setup,base='',entry=''){
@@ -14312,6 +14337,13 @@ function registerChecks(){
    v.p=tease(id)?{x:215,y:204}:{x:94,y:269};
    if(id==='cushion'){v.p={x:324,y:152};v.target={x:142,y:248}}
    startStory(v,id);
+  });
+ }
+ group='猫グッズ';
+ for(const [id,[name,item,grant]] of Object.entries(deliveryChecks)){
+  add(id,name,goodsCatalog[item][1]+(grant?'を受け取って':'を購入して')+'、猫の反応まで自動で進みます。音・BGM・効果音をオンにしてね。',v=>{
+   if(!grant)v.claimedBonuses=['welcome'];
+   v.p={x:94,y:269};
   });
  }
  group='広い家・引っ越し体験';
@@ -14585,7 +14617,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.5</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.65.0</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -14597,13 +14629,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.64.5'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.65.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.5</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.65.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -15187,6 +15219,7 @@ function loop(now){
    if(openingSource&&!openingDownbeat&&audio.currentTime-openingRequested>3)stopOpening();
    if(goodsCues.length||openingSource)dt=Math.min(dt,Math.max(0,.18-s.flow.t));
   }
+  if(currentCheck)tickDeliveryCheck(s,dt);
   while(dt>0){const step=Math.min(dt,.04);tick(s,step,!!press?.catTap);dt-=step}
   if(s.quiz&&quizCall(s.quiz)>previousCall)touchSound('meow');
   if(s.quiz?.phase==='affection'&&s.life.phase==='headRub'&&previousLife!=='headRub')touchSound('nuzzle',1);
@@ -15320,7 +15353,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.64.5';
+ const version='0.65.0';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
