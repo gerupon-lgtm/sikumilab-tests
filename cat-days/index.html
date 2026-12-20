@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.63.1"><link rel="manifest" href="./manifest.webmanifest?v=0.63.1">
+<link rel="icon" href="./icon.svg?v=0.63.2"><link rel="manifest" href="./manifest.webmanifest?v=0.63.2">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -420,7 +420,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.63.1</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.63.2</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -4964,9 +4964,18 @@ function flehmenFace(jaw){
  if(h>=5)r(-4,7+h,2,1,'#eb868c');
 }
 
+// Odd-width pixel rows leave a single, centered point on each canine.
+function canine(rect,x,y,small=false){
+ x=Math.round(x);y=Math.round(y);
+ if(!small)rect(x-2,y,5,2,cream);
+ rect(x-1,y+(small?0:2),3,2,cream);
+ rect(x,y+(small?2:4),1,small?1:2,cream);
+}
+
 function biteFace(dx,gentle){
-   oval(149-dx,226,9,gentle?3:6,ink);
-   r(142-dx,223,4,5,'#fff1d9');r(153-dx,223,4,5,'#fff1d9');
+ const x=Math.round(149-dx);
+ oval(x,226,9,gentle?3:6,ink);
+ for(const side of [-1,1])canine(r,x+side*5,gentle?224:222,gentle);
 }
 
 function upwardEyes(){
@@ -4999,7 +5008,8 @@ function angryFace(rect){
 function matchMouth(x,y,open,box,rect){
  x=Math.round(x);y=Math.round(y);
  if(open){
-  box(x-8,y-2,17,12,ink,3);box(x-5,y+3,11,5,'#e77476',2);rect(x-5,y-1,2,4,cream);rect(x+4,y-1,2,4,cream)
+  box(x-8,y-2,17,12,ink,3);box(x-5,y+3,11,5,'#e77476',2);
+  for(const side of [-1,1])canine(rect,x+side*5,y-1,true);
  }else{
   rect(x-8,y,16,3,ink);rect(x-5,y+3,10,2,ink);rect(x-4,y+3,8,1,'#ff9a8c')
  }
@@ -7766,7 +7776,7 @@ function drawNapClose(s){
   const bite=kind==='bite',withdraw=smooth(t,bite?.48:.66,1.34);
   const x=bite?118:right?360-p.x:p.x,y=bite?191:p.y;
   sleeve(x+140*withdraw,y-158*withdraw,-.72,1.75);
-  if(bite&&t<.46){spark(120,192,9);r(120,193,3,6,cream)}
+  if(bite&&t<.46){spark(120,192,9);canine(r,121,193)}
  }
  g.restore();
  if(kind==='tail'&&tailHits.some(at=>t>=at&&t<at+.34))
@@ -8370,6 +8380,10 @@ function pawAlert(x,y,t){
  }
  g.restore();
 }
+// Only the toe of each sock is visible below the hem.
+function sockPeek(side,kick,wiggle){
+ return 7+Math.round(side===1?3*kick+wiggle:kick);
+}
 function blanketFeet(s){
  const {p,life:l}=s;
  if(dist(p,fixtures.seat)>=20)return;
@@ -8383,12 +8397,12 @@ function blanketFeet(s){
  g.save();g.translate(x,y+25);g.scale(1,cover);g.translate(-x,-y-25);
  // The seated owner faces the viewer. Both socks point down the bed.
  for(const side of [-1,1]){
-  const foot=x+side*12,tip=y+40+Math.round(side===1?9*kick+2*wiggle:2*kick);
+  const foot=x+side*12,tip=y+24+sockPeek(side,kick,wiggle);
   g.save();g.translate(foot,tip);g.scale(side,1);
   r(-6,y+20-tip,12,tip-y-23,ink);
   block(-6,-9,15,10,cream);
   r(-4,y+22-tip,8,tip-y-24,cream);
-  r(-4,-13,8,2,'#d85757');r(-4,-9,8,2,'#d85757');
+  r(-4,-6,8,2,'#d85757');
   r(-3,-4,9,3,'#f6ae8d');
   g.restore();
  }
@@ -8410,20 +8424,20 @@ function blanketFeet(s){
 }
 // The opening sits below the near shoulder. Mirror the whole reach, including
 // the toes, with the direction in which the cat greeted the player.
-function boxReach(right,t){
+function boxReach(right,t,size=1){
  const side=right?1:-1,cycle=t%1.65;
  const reach=smooth(cycle,.12,.48)*(1-smooth(cycle,.8,1.32));
  const hook=Math.sin(Math.PI*smooth(cycle,.43,.96));
- return {side,hole:side*12,dx:side*(4+18*reach),dy:3+8*reach-5*hook};
+ return {side,hole:side*12,dx:side*(2+8*reach)*size,dy:(1+4*reach-4*hook)*size};
 }
-function boxPaw(x,y,right,t){
- const {side,hole,dx,dy}=boxReach(right,t);
+function boxPaw(x,y,right,t,size){
+ const {side,hole,dx,dy}=boxReach(right,t,size);
  const ox=x+hole,oy=y-5;
  oval(ox,oy,11,9,'#42253a','#ac5936');
  oval(ox,oy,9,7,ink,ink);
- limb(ox,oy,ox+dx,oy+dy,6);
+ limb(ox,oy,ox+dx,oy+dy,5*size);
  g.save();g.translate(ox+dx,oy+dy);g.rotate(Math.atan2(dy,dx)-Math.PI/2);
- paw(0,0);g.restore();
+ g.scale(.78*size,.78*size);paw(0,0);g.restore();
  pawAlert(x+side*12,y-78,t);
 }
 function momentArt(s){
@@ -8434,7 +8448,7 @@ function momentArt(s){
   cat(x,y-8,16,roomCatScale,l.right);
   if(m==='boxMole')parcel(s.house,true);
   else for(const bx of [104,176,248])block(bx-30,227,60,21,'#e39950');
-  boxPaw(x,y,l.right,t);return;
+  boxPaw(x,y,l.right,t,lifeSize(s));return;
  }
  if(m==='sofaMole'){
   const u=108-61*smooth(t,0,1.25);
@@ -8716,7 +8730,7 @@ function arena(){
   matchMouth(mx,my,!closed,box,rect);hand(hx,hy,d);
   if(closed){
    box(Math.round(mx-1),Math.round(my-4),9,7,catStyle.muzzle,2); rect(Math.round(mx-6),Math.round(my-3),10,2,ink);
-   rect(Math.round(mx-4),Math.round(my-1),2,3,'#ffffff');rect(Math.round(mx-5),Math.round(my+4),8,2,ink)
+   canine(rect,mx-3,my-1,true);rect(Math.round(mx-5),Math.round(my+4),8,2,ink)
   }
  }else{
   hand(hx,hy,d);
@@ -10799,7 +10813,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.63.1</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.63.2</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -12826,7 +12840,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.63.1',null);
+const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.63.2',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -13975,7 +13989,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.63.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.63.2</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -13987,13 +14001,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.63.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.63.2'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.63.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.63.2</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -14700,7 +14714,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.63.1';
+ const version='0.63.2';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.

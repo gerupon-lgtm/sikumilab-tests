@@ -1,5 +1,5 @@
 'use strict';
-const version='0.63.1', prefix='sikumilab-cat-days-', current=prefix+version;
+const version='0.63.2', prefix='sikumilab-cat-days-', current=prefix+version;
 const base=self.registration.scope;
 const entry=new URL('index.html?v='+version,base).href;
 const assets=['icon.svg','manifest.webmanifest','music/race-A.mp3','music/race-B.mp3','music/room.mp3','music/opening.mp3','music/welcome.mp3','music/pet.mp3','music/toy.mp3','music/search.mp3','music/dojo.mp3','music/ready.mp3','music/fight.mp3','music/lose.mp3','music/win.mp3','music/thriller.mp3','music/Smooth-Steps.mp3'].map(p=>new URL(p+'?v='+version,base).href);
