@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.64.1"><link rel="manifest" href="./manifest.webmanifest?v=0.64.1">
+<link rel="icon" href="./icon.svg?v=0.64.2"><link rel="manifest" href="./manifest.webmanifest?v=0.64.2">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -431,7 +431,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.1</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.2</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -877,12 +877,12 @@ function tickBall(s){
 const moleScenes=['ready','watchHoles','pop','moleHit','review','verdict','objection','award','point','end'];
 const moleKinds=['mouse','block','carry','pin','face'];
 const moleSlots=[0,1,2];
-function newMole(speed=0,plan=''){
+function newMole(speed=1,plan=''){
  return {...newMatch(speed,plan),mole:{kind:'mouse',reserved:0,target:1,tap:-1,result:''}};
 }
-const moleRanges=[[1.35,1.95],[.95,1.4],[.55,.95]];
+const moleRanges=[[1.125,1.675],[.75,1.175],[.45,.8]];
 // Accept in-progress rounds saved before the difficulty adjustment.
-const legacyMoleMin=[.9,.55,.35];
+const savedMoleRanges=[[.9,1.95],[.55,1.4],[.35,.95]];
 function moleHint(a){
  if(a.speed!==0||a.phase!=='pop'||a.mole.kind==='face'||a.mole.kind==='pin'&&a.t<.56||a.t>=moleLimit(a)-1/30)return -1;
  return a.mole.target;
@@ -934,7 +934,7 @@ function tickMole(s){
 function validMole(a){
  const b=a.mole;
  if(a.streak!==undefined&&(!Number.isInteger(a.streak)||a.streak<0||a.streak>a.me))return false;
- if(b?.delay!==undefined&&(!Number.isFinite(b.delay)||b.delay<legacyMoleMin[a.speed]||b.delay>moleRanges[a.speed][1]||
+ if(b?.delay!==undefined&&(!Number.isFinite(b.delay)||b.delay<savedMoleRanges[a.speed][0]||b.delay>savedMoleRanges[a.speed][1]||
     ![b.fumble,b.chase,b.double].every(x=>typeof x==='boolean')))return false;
  if(b?.at!==undefined&&(!Number.isFinite(b.at)||b.at<0||b.at>3))return false;
  if(!b||a.ball!==undefined||a.held||a.early||a.plan==='bored'||!moleKinds.includes(b.kind)||
@@ -8889,7 +8889,6 @@ function floorPose(c,l){
 // Adapted from our 0.9.1 dojo. Only the arena is shared. The room supplies
 // the cat, player, score, actions, menus, audio and persistence.
 function drawMatch(s){
- if(s.match.mole&&!reviewing(s.match)&&s.match.phase!=='award')return drawMole(s);
  const a=s.match,catName=s.name,room=home,demo=false,scene=a.phase==='ready'?'menu':a.phase==='reviewDive'?'pounce':a.phase;
  const {me:L,cat:R,kind,t:elapsed,miss,early,open:progress}=a;
  const clock=s.catTime,deadline=matchTime(a),normalReturn=1.42,hopTime=matchHop,idleLimit=10,resultDuration=3.45;
@@ -9017,16 +9016,10 @@ function arena(){
  const jump=scene==='hop',ready=scene==='stalk',menu=scene==='menu',end=scene==='end',pounce=scene==='pounce',bite=kind==='bite';
  let z=247,y=347,n=Math.floor(clock*3)%8,j=0,d=progress,u=0,hx=0,hy=249+Math.round(2*Math.sin(clock*4)),touch=false,closed=false;
  if(menu){d=.5-.5*Math.cos(3.4*clock);z=250}
- const sulk=end&&L===3,turned=sulk&&t>.96;
+ const sulk=end&&L===3;
  if(end){
   d=0;z=249;n=30;
-  if(sulk){
-   const step=cap((t-.96)/.66);
-   z+=42*ease(step);
-   n=step>0&&step<1?8+Math.floor(step*8):0;
-   j=step>0&&step<1?5*Math.abs(Math.sin(step*Math.PI*2)):0;
-   hx-=28*ease(t/.45);
-  }
+  if(sulk)hx-=28*ease(t/.45);
  }
  if(ready){z=247-8*ease(t/.4);n=t<.23?2:16+Math.round(1.5+1.5*Math.sin(14*t))}
  if(scene==='warn'){z=239;n=20+Math.round(.5+.5*Math.sin(30*t))}
@@ -9060,8 +9053,8 @@ function arena(){
   matchMouth(mx,my,!closed,box,rect);
  }else{
   hand(hx,hy,d);
-  if(sulk&&n===0)angryCat(z,y,turned,t);
-  else sprite(0,n,z,y,!turned,j);
+  if(sulk)drawSulk(z,y,t);
+  else sprite(0,n,z,y,true,j);
  }
  let cy=202+Math.round(2*Math.sin(clock*4));
  if(menu){bubble('下僕の手',86,cy,cream);bubble(catName,z,cy,cream)}
@@ -9085,9 +9078,6 @@ function arena(){
   if(R===3){
    if(demo||!showingResult())bubble(catName+'の勝ち！',180,188,gold,true);
    for(let i=0;i<6;i++)heart(43+52*i,268-(t*33+i*23)%52,1+i%2,i%2?red:'#e84b62')
-  }else{
-   bubble(t<.96?'むすっ！':t<2.25?'ぷいっ！':'……ふんっ',Math.min(285,z),222,cream);
-   grump(z+(turned?6:-5),y-10+Math.round(3*Math.sin(9*t)));
   }
  }
 }
@@ -9098,6 +9088,14 @@ function resultToast(won,t){
  paw(76,y+30,2,accent);paw(284,y+30,2,accent);
  label(won?'YOU WIN!':'YOU LOSE!',180,y+30,28,accent);
  g.restore();
+}
+function drawSulk(x,y,t,aside=false){
+ const step=cap((t-.96)/.66),turned=t>.96;
+ x+=42*ease(step);
+ if(step>0&&step<1)sprite(0,8+Math.floor(step*8),x,y,false,5*Math.abs(Math.sin(step*Math.PI*2)));
+ else angryCat(x,y,turned,t);
+ bubble(t<.96?'むすっ！':t<2.25?'ぷいっ！':'……ふんっ',aside?63:Math.min(285,x),y-(aside?70:125),cream);
+ grump(x+(turned?6:-5),y-10+Math.round(3*Math.sin(9*t)));
 }
 function angryCat(x,y,turned,t){
  // Keep the paws planted. Pivot the striped tip at the bend in the tail.
@@ -9117,6 +9115,7 @@ function grump(x,y){
  pic(['  #  #  ','  #  #  ','###  ###','        ','###  ###','  #  #  ','  #  #  '],a,b,2,'#f34a4b')
 }
 
+ if(a.mole&&!reviewing(a)&&scene!=='award')return drawMole(s,drawSulk);
  g.save();g.translate(0,-52);arena();g.restore();
  r(0,0,360,65,ink);label(a.mole?'下僕':'下僕の手',73,16,15,cream);label(catName,287,16,15,cream,'center',800,132);
  for(let i=0;i<3;i++)for(let side=0;side<=1;side++){
@@ -9172,7 +9171,7 @@ function moleArm(m,side,double){
  const bend=side*(14-6*m.amount);
  return {sx,sy,ex:(sx+x)/2+bend,ey:(sy+y)/2-3,x,y};
 }
-function drawMole(s){
+function drawMole(s,drawSulk){
  const a=s.match,b=a.mole,t=a.t,m=a.phase,clock=s.catTime;
  const ready=m==='ready',watch=m==='watchHoles',live=m==='pop',end=m==='end';
  const contact=m==='moleHit'?t:m==='point'?t+.5:0;
@@ -9278,7 +9277,8 @@ function drawMole(s){
   g.restore();
  }
  if(end){
-  cat(180,245,Math.floor(clock*3)%8,1.16);
+  if(a.me===3)drawSulk(164,254,t,true);
+  else cat(180,245,Math.floor(clock*3)%8,1.16);
   block(52,96,256,44,ink);
   text((a.me===3?'下僕':s.name)+'の勝ち！',180,118,22,gold,238);
   text(a.me+'  対  '+a.cat,180,329,19);return;
@@ -11285,7 +11285,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.1</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.2</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -13322,7 +13322,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.1',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.2',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -14391,8 +14391,8 @@ function registerChecks(){
  ])add('mole-'+kind,title,hint,v=>{
   beginPet(v,'quiet');enterMatch(v);
   const review=kind==='review'||kind==='objection';
-  const a=v.match=newMole(0,kind==='play'?'':review?'review':'finish');
-  if(kind==='play')return;
+  if(kind==='play'){v.match=newMole();return}
+  const a=v.match=newMole(0,review?'review':'finish');
   nextMole(a,kind==='wait'?'pin':moleKinds.includes(kind)?kind:'mouse',()=>.1);
   a.mole.chase=a.mole.fumble=false;
   if(!review&&!['tie','carry','pin'].includes(kind))return;
@@ -14402,6 +14402,13 @@ function registerChecks(){
   if(review)a.me=a.cat=2;
   hitMole(a,a.mole.target);
   if(kind==='objection')tickMatch(v,2.61);
+ });
+ add('mole-sulk','負けて、ぷいっ！','下僕が３点目を先取。猫の表情としっぽに注目。',v=>{
+  beginPet(v,'quiet');enterMatch(v);
+  const a=v.match=newMole();
+  a.me=2;a.cat=1;
+  nextMole(a,'mouse',()=>.5);matchPhase(a,'pop');a.t=.62;
+  hitMole(a,a.mole.target,()=>.5);
  });
  group='ごはん';
  add('pour','器にごはんを出す','ご飯を注ぐところから、押印とカリカリの音まで。',v=>checkMeal(v,'pour'));
@@ -14475,7 +14482,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.1</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.2</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -14487,13 +14494,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.64.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.64.2'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.2</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -15200,7 +15207,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.64.1';
+ const version='0.64.2';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
