@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.64.3"><link rel="manifest" href="./manifest.webmanifest?v=0.64.3">
+<link rel="icon" href="./icon.svg?v=0.64.4"><link rel="manifest" href="./manifest.webmanifest?v=0.64.4">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -431,7 +431,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.3</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.4</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -10007,6 +10007,7 @@ const btn=(id,label,style='')=>'<button data-act="'+id+'" class="'+style+'">'+la
 const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
 const heading=t=>'<h2>'+t+'</h2>';
 function stopShortSounds(){
+ stopGoodsCue();
  stopIntroCalls();
  for(const src of shortSounds)src.stop();
  shortSounds.clear();
@@ -10461,6 +10462,7 @@ function activate(id,style=''){
  if(['bgm','effects'].includes(id)){
   settings[id]=settings[id]===false;
   if(id==='bgm'&&!settings.bgm)stopOpening();
+  if(!effectsEnabled())stopGoodsCue();
   try{localStorage.setItem(config,JSON.stringify(settings))}catch{}
   return settingsPage()
  }
@@ -10484,10 +10486,19 @@ function activate(id,style=''){
   }
   const home=adoptKitten(draftName,choiceId,playerGender);
   const gift=$('welcomeGift')?.value;
-  if(gift)installGoods(home,gift,'welcome');
+  const received=gift&&installGoods(home,gift,'welcome');
   beginFlow(home,'dawn');
-  if(started)return startTrial(home);
-  s=home;fromTitle=false;started=true;save();return tutorial()}
+  if(started){
+   startTrial(home);
+   if(received)playGoodsCue(true);
+   return;
+  }
+  s=home;fromTitle=false;started=true;
+  const saved=save(!!received);
+  tutorial();
+  if(received&&saved)playGoodsCue(true);
+  return;
+ }
  case 'deferKitchen':
   if(s.scene!=='kitchen'||!popup.open)return;
   if(!trial){fromTitle=false;resume(s,Date.now())}
@@ -11132,6 +11143,7 @@ function goodsAction(id){
  // apply the normal guard to its newly exposed controls.
  panelOwner=s;
  shopItem='';close();draw(s);flash(goodsCatalog[item][1]+'を置いた。',2.5);hud();
+ playGoodsCue(!!grant);
 }
 
 function housingMenu(){
@@ -11325,7 +11337,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.3</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.4</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -13362,7 +13374,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.3',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.4',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -13459,13 +13471,39 @@ function syncRaceMusic(n){
 // Audition room master was 4.3 dB below room.mp3. Welcome already
 // includes the approved 1.5 dB cut, so both new masters share this gain.
 const titleMusicLevel=.42*10**(4.3/20);
+// A transaction cue belongs to the confirmation, never to a saved delivery.
+let goodsCue=null;
+function stopGoodsCue(){
+ const cue=goodsCue;goodsCue=null;
+ if(cue?.source)cue.source.stop();
+}
+async function playGoodsCue(free){
+ stopGoodsCue();
+ if(!effectsEnabled()||document.hidden)return;
+ unlockScore();
+ if(!audio)return;
+ const cue=goodsCue={};
+ try{
+  const buffer=await music.voice(free?'goods-gift':'goods-shop');
+  if(goodsCue!==cue)return;
+  if(!effectsEnabled()||document.hidden){stopGoodsCue();return}
+  const source=cue.source=audio.createBufferSource(),gain=audio.createGain();
+  source.buffer=buffer;gain.gain.value=titleMusicLevel;
+  source.connect(gain);gain.connect(gameOutput());
+  source.onended=()=>{
+   if(goodsCue===cue)goodsCue=null;
+   source.disconnect();gain.disconnect();
+  };
+  source.start(audio.currentTime);
+ }catch{if(goodsCue===cue)goodsCue=null}
+}
 function welcoming(page){
  return page==='meet'||page==='naming'||(page==='tutorial'&&s.flow?.kind==='dawn');
 }
 function syncMusic(){
  if(popup.open&&welcoming(menu)){
   if(!settings.sound||settings.bgm===false||document.hidden||!audio)music.stop(false);
-  else if(!openingSource||openingDownbeat)music.play('welcome',titleMusicLevel,openingSource?openingDownbeat:0);
+  else if(!openingSource||openingDownbeat)music.play('welcome',titleMusicLevel*(goodsCue?.source ? .35 : 1),openingSource?openingDownbeat:0);
   return;
  }
  if(s.thrill?.t>=thrillImpact){
@@ -13497,7 +13535,7 @@ function syncMusic(){
   id=lastCare;
  }else lastCare='';
  let level={room:.42,search:.54,toy:.39,pet:.42}[id];
- if(flow||s.diary?.stamp?.up&&canStamp(s)||s.meal==='eat'||isPurring(s))level*=.42;
+ if(goodsCue?.source||flow||s.diary?.stamp?.up&&canStamp(s)||s.meal==='eat'||isPurring(s))level*=.42;
  // A quick Continue can unlock both tracks on the same tap.
  if(id==='room'&&openingSource&&!openingDownbeat)return;
  music.play(id,level,id==='room'&&openingSource?openingDownbeat:0);
@@ -14522,7 +14560,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.3</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.4</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -14534,13 +14572,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.64.3'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.64.4'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.3</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.4</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -14973,6 +15011,7 @@ $('file').onchange=async e=>{
  try{if(f.size>saveLimit)throw Error();preview(await f.text())}catch{errorPage('このファイルは読み込めません。')}
 };
 function pause(){
+ stopGoodsCue();
  stopThriller();
  if(recording)finishClip(false);
  if(viewing)viewing.at=0;
@@ -15247,7 +15286,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.64.3';
+ const version='0.64.4';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
