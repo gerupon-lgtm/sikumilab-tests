@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.63.5"><link rel="manifest" href="./manifest.webmanifest?v=0.63.5">
+<link rel="icon" href="./icon.svg?v=0.64.0"><link rel="manifest" href="./manifest.webmanifest?v=0.64.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -50,6 +50,16 @@ canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;touch-a
 }
 /* The overlay is outside the captured canvas and never takes a tap. */
 #playfield{position:relative;min-width:0}
+#bonusToast:not([hidden]){position:absolute;inset:8px 6px auto;margin:auto;max-width:386px;display:flex;align-items:center;gap:5px;background:#211f3df7;color:#ffdf97;border:2px solid #ffc579;border-radius:12px;box-shadow:0 4px #110e2280;padding:6px;z-index:2;font-size:14px}
+#bonusToast div{flex:1}
+#bonusToast small,.product small,.product strong{display:block}
+#bonusToast small{color:#fff2d5;font-size:12px}
+#bonusToast button{font-size:14px;min-height:44px;padding:5px 8px}
+.estate .product{display:flex;gap:12px;align-items:center;text-align:left;justify-content:flex-start;padding:6px 10px;font-size:16px}
+.product canvas{flex:none;width:66px;height:auto;aspect-ratio:auto;image-rendering:pixelated;pointer-events:none}
+.product strong{color:#ffdb87;font-size:14px}
+.product small{font-size:13px;color:#f4e6d3;line-height:1.45;margin:4px 0}
+.estate .product:disabled{opacity:.78}
 #albumToast{position:absolute;inset:clamp(6px,2.4%,12px) 0 auto;width:min(286px,calc(100% - 18px));margin:auto;pointer-events:none}
 .collection{display:flex;align-items:center;gap:10px;color:#fff2d1;background:#1b1b35;border:2px solid #74d9be;border-radius:8px;padding:6px 11px 7px 9px;box-shadow:0 0 0 2px #111129,0 4px #111129b0,inset 0 -3px #103943;line-height:1.25}
 .albumIcon{width:40px;height:40px;flex:none}
@@ -417,10 +427,11 @@ button:enabled:active{background:#49466c}
 <nav id="checkBar" hidden aria-label="イベント確認"></nav>
 <div id="playfield">
 <canvas width="360" height="360" id="stage" aria-label="家の中。左上に器、右下に机。床を押して移動"></canvas>
+<aside id="bonusToast" aria-live="polite" hidden></aside>
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.63.5</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -1221,6 +1232,154 @@ function validHousing(s){
   typeof j.right==='boolean'&&typeof j.blanket==='boolean'&&['','call','wait','finger','snack','blanket','stroke'].includes(j.reply);
 }
 
+// Household belongings and grants live on the save, not on a cat or a room.
+const goodsGroups={tower:'キャットタワー',bed:'寝床',toy:'おもちゃ'};
+const goodsCatalog={
+ small:['tower','キャットタワー（小）',6,'ひと跳びで登れる低い台'],
+ medium:['tower','キャットタワー（中）',12,'台を渡って、ひと休み'],
+ large:['tower','キャットタワー（大）',18,'高いところから見張り番'],
+ pole:['tower','天井突っ張り型タワー',24,'柱をよじ登っててっぺんへ'],
+ mat:['bed','ねこ座布団',4,'ふみふみして、丸くなる'],
+ basket:['bed','猫ベッド',8,'ふかふかの縁にあごをのせる'],
+ dome:['bed','ドーム型ベッド',12,'もぐって、ひょっこり'],
+ mouse:['toy','ねずみのおもちゃ',3,'追いかけたり、くわえたり'],
+ motor:['toy','電動ねずみ',7,'急に向きを変えるねずみ'],
+ auto:['toy','自動おもちゃ',11,'くるくる回る羽根を狙う']
+};
+// Stable IDs are receipts. New choice grants join the same inbox and toast queue.
+const bonusCatalog={
+ welcome:{name:'お迎えのお祝い',choices:['small','mat','mouse']}
+};
+function pendingBonuses(v){
+ return Object.keys(bonusCatalog).filter(id=>!v.claimedBonuses?.includes(id)&&(bonusCatalog[id].eligible?.(v)??true));
+}
+function availableGrant(v,item){
+ return pendingBonuses(v).find(k=>bonusCatalog[k].choices.includes(item))||'';
+}
+function validGoods(v){
+ const {goods,claimedBonuses:claimed,delivery}=v;
+ if(claimed!==undefined&&(!Array.isArray(claimed)||new Set(claimed).size!==claimed.length||
+    !claimed.every(k=>typeof k==='string'&&/^[a-z][a-z0-9-]{0,47}$/.test(k))))return false;
+ if(goods!==undefined&&(!goods||typeof goods!=='object'||Array.isArray(goods)||
+    !Object.entries(goods).every(([slot,id])=>typeof id==='string'&&Object.hasOwn(goodsCatalog,id)&&goodsCatalog[id][0]===slot)))return false;
+ if(delivery!==undefined&&(!delivery||typeof delivery.box!=='boolean'||!Object.values(goods||{}).includes(delivery.id)))return false;
+ const event=goodsEvents[v.life?.phase];
+ return !event||(event.item?goods?.[event.slot]===event.item:Object.keys(goods||{}).length>0);
+}
+function goodsReason(v,id,grant=''){
+ if(!Object.hasOwn(goodsCatalog,id))return '商品を選び直してください。';
+ const [slot,,cost]=goodsCatalog[id];
+ if(grant&&(!pendingBonuses(v).includes(grant)||!bonusCatalog[grant].choices.includes(id)))return 'このお祝いは選べません。';
+ if(v.goods?.[slot]===id)return '設置中';
+ if(goodsEvents[v.life?.phase]?.item&&goodsEvents[v.life.phase].slot===slot)return '猫が遊び終わるまで待ってね。';
+ if(!grant&&wallet(v).coins<cost)return 'あと'+(cost-wallet(v).coins)+'コイン';
+ return '';
+}
+function installGoods(v,id,grant='',random=Math.random){
+ if(goodsReason(v,id,grant))return false;
+ const [slot,name,cost]=goodsCatalog[id];
+ const old=v.goods?.[slot];
+ if(grant)v.claimedBonuses=[...(v.claimedBonuses||[]),grant];
+ else v.budget={...wallet(v),coins:wallet(v).coins-cost};
+ v.goods={...v.goods,[slot]:id};
+ // Decide at delivery so a save/reload cannot reroll the cat's reaction.
+ v.delivery={id,box:random()<(v.nature==='sensitive'?.42:.28)};
+ note(v,(grant?bonusCatalog[grant].name+'で':cost+'コインで')+(old?goodsCatalog[old][1]+'を'+name+'に買い替えた。':name+'を置いた。'));
+ return true;
+}
+const goodsEvents=Object.create(null);
+function goodsEvent(key,item,name,hint,line,duration=5){
+ const slot=goodsCatalog[item][0];
+ const [x,y]=key==='goods-box'?[151,204]:slot==='tower'?[225,147]:slot==='bed'?[198,274]:[177,202];
+ goodsEvents[key]={slot,item:key==='goods-box'?null:item};
+ return [name,hint,x,y,duration,line];
+}
+const goodsStories={
+ 'tower-up':goodsEvent('tower-up','small','小さなタワーにぴょん','一番上までひと跳び。','小さなタワーをひと跳びで制覇した。'),
+ 'tower-down':goodsEvent('tower-down','small','タワーから着地','おしりを振って、すとん。','タワーから音もなく飛び降りた。'),
+ 'tower-watch':goodsEvent('tower-watch','small','下僕を見下ろす','見晴らしのいい場所から、じーっ。','タワーの上から下僕の動きを監視していた。',6),
+ 'tower-step':goodsEvent('tower-step','medium','二段目でひと休み','中型タワーの台を一段ずつ。','二段目で満足そうに目を閉じた。',6),
+ 'tower-high':goodsEvent('tower-high','large','高いところで見張り番','大型タワーから部屋を見渡す。','高い台から右も左も確認した。',7),
+ 'tower-pole':goodsEvent('tower-pole','pole','柱をよじよじ','突っ張り型タワーを駆け上がる。','柱をよじ登って、てっぺんを取った。',7),
+ 'mat-curl':goodsEvent('mat-curl','mat','座布団で丸くなる','寝心地を確かめて、すやすや。','ねこ座布団の真ん中で丸くなった。'),
+ 'mat-knead':goodsEvent('mat-knead','mat','座布団をふみふみ','右、左、交互に前足を動かす。','前足で座布団をふみふみした。'),
+ 'mat-first':goodsEvent('mat-first','mat','ねこ座布団を先取り','下僕が座る前に滑り込む。','下僕より先にねこ座布団に座った。'),
+ 'bed-chin':goodsEvent('bed-chin','basket','ふかふかのあごのせ','猫ベッドの縁を枕にする。','猫ベッドの縁にあごを預けた。'),
+ 'bed-peek':goodsEvent('bed-peek','dome','ドームからひょっこり','もぐったあとに顔をのぞかせる。','ドーム型ベッドから顔だけ出した。'),
+ 'mouse-chase':goodsEvent('mouse-chase','mouse','ねずみを追いかける','ちょいっと転がして追いかける。','自分で転がしたねずみを追いかけた。'),
+ 'mouse-carry':goodsEvent('mouse-carry','mouse','ねずみをくわえて運ぶ','大切なおもちゃをくわえてお散歩。','ねずみのおもちゃをくわえて歩いた。'),
+ 'mouse-lost':goodsEvent('mouse-lost','mouse','ソファの下に入っちゃった','家具の下に消えたねずみを探す。','家具の下にねずみを入れて、下僕を見た。',6),
+ 'mouse-motor':goodsEvent('mouse-motor','motor','電動ねずみに翻弄される','切り返しにびっくり。','電動ねずみに振り回された。',6),
+ 'toy-spin':goodsEvent('toy-spin','auto','回る羽根に猫パンチ','自動おもちゃの羽根を狙い撃ち。','くるくる回る羽根を捕まえた。'),
+ 'goods-box':goodsEvent('goods-box','small','気に入ったのは段ボール','新品を横目に、配送用の箱へ。','届いたグッズよりも段ボールが気に入った。',6)
+};
+function chooseGoods(id,random=Math.random){
+ const keys=Object.keys(goodsEvents).filter(k=>goodsEvents[k].item===id);
+ return keys[Math.floor(random()*keys.length)];
+}
+function tryGoods(v,random=Math.random){
+ if(!v.goods||v.target||v.intro||v.house.reply)return false;
+ const parcel=v.delivery;
+ if(parcel){
+  delete v.delivery;
+  startStory(v,parcel.box?'goods-box':chooseGoods(parcel.id,random));return true;
+ }
+ if(v.life.previous==='floor')return false;
+ const options=[];
+ for(const [slot,id] of Object.entries(v.goods)){
+  const favorite=({playful:'toy',patient:'bed',sensitive:'tower'})[v.nature]===slot;
+  const age=ageOf(v),young=age==='kitten'&&slot==='toy'||age==='young'&&slot==='tower'||age==='adult'&&slot==='bed';
+  const weight=2+(favorite?3:0)+(young?2:0);
+  for(let i=0;i<weight;i++)options.push(id);
+ }
+ if(!options.length||random()>=Math.min(.36,.04*options.length))return false;
+ startStory(v,chooseGoods(options[Math.floor(random()*options.length)],random));return true;
+}
+const towerLevels={small:1,medium:2,large:3,pole:4};
+function towerRise(id,t,end){
+ const levels=towerLevels[id],step=levels===1?34:levels===2?29:levels===3?25:23;
+ const up=Math.max(0,Math.min(t-.35,end-t-.25));
+ const pace=levels===1?.7:levels===2?.57:levels===3?.49:.39;
+ const n=Math.min(levels,up/pace),u=n%1;
+ return step*(Math.floor(n)+smooth(u,0,1))+Math.sin(u*Math.PI)*(levels===4?3:9);
+}
+function goodsTick(v,m,t,dt,go){
+ const e=goodsEvents[m],c=v.cat,l=v.life,end=goodsStories[m][4];
+ if(m==='goods-box'){
+  c.y=204-28*Math.sin(Math.PI*smooth(t,.6,1.24))-24*Math.sin(Math.PI*smooth(t,4.7,5.35));
+  l.right=t<.55;return;
+ }
+ if(e.slot==='tower'){
+  const down=m==='tower-down';
+  c.y=147-towerRise(e.item,t,down?3.35:end);
+  if(down)c.x=225-47*(smooth(t,2.4,3.1)-smooth(t,3.7,4.95));
+  l.right=down?t>3.65:m==='tower-watch'?v.p.x>c.x:m==='tower-high'?t>2&&t<3.8:false;
+ }else if(m==='mat-first'){
+
+  l.right=true;
+ }else if(e.slot==='bed')l.right=false;
+ else if(m==='mouse-lost'){
+  if(t>.45&&t<4)go(88,122,132);
+  if(t>=4)go(177,202,124);
+ }else if(m==='mouse-carry'){
+  if(t<=.45)l.right=true;
+  if(t>.45&&t<2.55)go(264,202,66);
+  else if(t>=2.55)go(177,202,66);
+  if(t>4)l.right=true;
+ }else if(m==='mouse-chase'||m==='mouse-motor'){
+  const motor=m==='mouse-motor';
+  go(t<.58?177:t<1.85?251:t<3.2?motor?118:152:motor&&t<4.37?256:177,202,motor?122:93);
+ }else l.right=true;
+}
+function goodsCaption(v){
+ const {phase:m,time:t}=v.life;
+ if(m==='goods-box')return t<1?'新しいグッズ、気に入るかな？':t<3.6?'すっぽり。':'下僕「……そっち？」';
+ if(m==='tower-watch')return '上から、じーっ。';
+ if(m==='mat-first'&&t>1)return '下僕「はい、どうぞ……。」';
+ if(m==='mouse-lost'&&t>1.7&&t<4)return '下僕「また取ってほしいの？」';
+ return goodsStories[m][0];
+}
+
 // The first stop is reached on foot. Only the time spent at the stop counts.
 const roomStories={
  'dish-ask':['ごはんを催促','器のそばで振り返ります。',87,159,3.6,'空の器の前で、こちらを見て鳴いた。'],
@@ -1253,7 +1412,8 @@ const roomStories={
  'new-pillow':['見慣れたクッション','匂いを確認すると、緊張が解けて丸くなる。',185,237,5,'いつものクッションでやっと眠れた。'],
  'new-boxes':['荷解きの箱をはしご','空になった箱から次の箱へ。',104,240,5,'荷解きするそばから次々と箱に入った。'],
  'new-protest':['空箱を片付けないで','箱を持ち上げた下僕に抗議する。',162,237,5,'空箱を片付けようとしたら抗議された。'],
- 'new-race':['新居に慣れた大運動会','数日後。今度は堂々と新しい部屋を駆け回る。',59,287,5,'引っ越して数日。新居で初めての大運動会。']
+ 'new-race':['新居に慣れた大運動会','数日後。今度は堂々と新しい部屋を駆け回る。',59,287,5,'引っ越して数日。新居で初めての大運動会。'],
+ ...goodsStories
 };
 const futureHomes=['hall-run','stair-hide','stair-run','balcony-watch','next-room'];
 const gardenStories=['shoji-poke','shoji-head','tatami-bits','tatami-edge','fusuma','cushion','kotatsu','veranda'];
@@ -1314,8 +1474,10 @@ function storyTick(s,dt){
   if(Math.abs(c.x-x)>1)l.right=c.x<x;
   return walk(c,{x,y},speed,dt);
  };
- if(!l.time&&!go(x,y,120))return;
+ if(m==='mat-first'&&!s.target)walk(s.p,{x:252,y:276},68,dt);
+ if(!l.time&&!go(x,y,m==='mat-first'?189:120))return;
  const t=l.time+=dt;
+ if(goodsEvents[m])goodsTick(s,m,t,dt,go);
  if(tease(m)){
   const at=teaseAt(s);
   if(m==='sofa-tease')l.right=false;
@@ -1407,6 +1569,7 @@ function storyCaption(s){
  if(m==='inHall'&&canCloseHall(s.life))return '廊下へ出た。扉を閉めてみる？';
  if(!Object.hasOwn(roomStories,m))return '';
  if(!t)return 'とことこ。';
+ if(goodsEvents[m])return goodsCaption(s);
  if(tease(m))return t<teaseAt(s)?'ちらっ。前足が止まった。':m==='shoji-poke'?'ぷすっ。……目が合った。':'バリバリッ！';
  if(m==='curtain-climb')return t<1.8?'よじよじ。':t<6.85?'降りられないみたい。':'すとん。';
  if(m==='shoji-head')return t<2.25?'すんすん……。':'びりっ。こんにちは。';
@@ -3559,7 +3722,7 @@ function living(s,dt){
  if(m==='rest'){
   const bird=l.birdIn===0&&l.previous!=='notice';
   if(t<l.pause)return false;
-  if(trySofaHide(s))return true;
+  if(tryGoods(s)||trySofaHide(s))return true;
   const choices=idleChoices(s);
   // Keep an invitation within reach even on a morning without birds.
   const offer=choices.includes('fetch')&&(empty?l.round===1:l.round===0);
@@ -4319,7 +4482,7 @@ function validPlay(a,num,point){
 }
 function valid(s){
  if(!validCoat(s?.coatId))return false;
- if(!validHousing(s)||!validQuiz(s))return false;
+ if(!validHousing(s)||!validQuiz(s)||!validGoods(s))return false;
  const adoption=s?.adoption;
  if(adoption!==undefined&&(!adoption||typeof adoption.id!=='string'||!Object.hasOwn(kittens,adoption.id)||
   (adoption.chosenCoat===undefined?kittens[adoption.id].coat!==s.coatId:
@@ -5426,7 +5589,7 @@ function paintRoom(s){
  if(trapClose(s))return drawTrapClose(s);
  const {cat:c,p,meal:m,catTime:t,prior,age}=s;
  const skid=s.life.phase==='rug-skid'?21*(smooth(s.life.time,.65,1.12)-smooth(s.life.time,2.3,3)):0;
- roomBase(s.residence,skid);hallway(s.life.phase==='hallClosed'?{door:'shut'}:s.house);parcel(s.house);storyRoom(s);
+ roomBase(s.residence,skid);hallway(s.life.phase==='hallClosed'?{door:'shut'}:s.house);parcel(s.house);drawGoods(s);storyRoom(s);
  if(s.house.tatamiMarks)for(let i=0;i<3;i++){
   r(tatamiAt.x-23+i*2,tatamiAt.y-5+i*3,9,1,'#997740');
   r(tatamiAt.x-24+i*2,tatamiAt.y-4+i*3,7,1,'#fff0a2');
@@ -7211,7 +7374,7 @@ function drawHousing(v){
  const inside=['ready','depart','unpack'].includes(m),walking=dist(j.target,j.owner)>1;
  g.save();g.translate(-Math.round(left),0);
  h.rooms.forEach((name,i)=>{
-  g.save();g.translate(360*i,0);drawHomeSection(id,i);g.restore();
+  g.save();g.translate(360*i,0);drawHomeSection(id,i);if(!i&&j.reason==='tour')drawGoods(v);g.restore();
  });
  if(oldSteps.includes(m)||['unpack','search','shy','explore'].includes(m)){
   packedBox(141,232,m!=='pack');
@@ -7267,6 +7430,140 @@ function drawHousing(v){
  const shade=m==='depart'?smooth(t,.25,1.4):m==='unpack'?1-smooth(t,0,.9):m==='return'?smooth(t,0,.35):0;
  if(shade){g.globalAlpha=shade;r(0,0,360,360,ink)}
  g.restore();
+}
+
+function goodsTower(id,x,y){
+ const n=towerLevels[id],step=[0,34,29,25,23][n];
+ shadow(x,y+1,30,5);
+ block(x-27,y-6,54,10,'#a5653e');r(x-24,y-5,48,4,'#f7c083');
+ const top=n===4?0:y-n*step;
+ block(x-7,top,14,y-top,'#e7a45e');
+ for(let k=top+3;k<y-6;k+=5)r(x-5,k,10,2,'#fff0be');
+ if(n===4)block(x-16,0,32,7,'#985334');
+ for(let i=1;i<=n;i++){
+  const dx=i===n?0:i%2?-8:8,ty=y-step*i;
+  block(x-24+dx,ty,48,10,'#ad6545');r(x-21+dx,ty+2,42,3,'#ffc38b');
+  block(x-25+dx,ty-4,50,8,i===n?'#2a998e':'#e88856');
+  r(x-21+dx,ty-3,42,2,i===n?'#98e4cb':'#ffcf84');
+ }
+ r(x+17,y-step+10,2,9,ink);oval(x+18,y-step+21,4,4,gold);
+}
+function goodsBed(id,x,y){
+ shadow(x,y+5,36,6);
+ if(id==='mat'){
+  block(x-33,y-15,66,22,'#b4395c');block(x-31,y-17,62,19,'#ec7181','#963856');
+  r(x-26,y-14,52,2,'#ffc59e');
+  for(const d of [-1,1])for(const j of [-1,1])r(x+d*29-2,y+j*8-7,4,4,gold);
+ }else{
+  if(id==='dome'){
+   oval(x,y-21,32,28,'#5089ac');oval(x,y-16,24,20,'#37243f');
+   for(const d of [-1,1])block(x+17*d-5,y-50,10,9,'#89cada');
+  }else oval(x,y-9,34,17,'#288277');
+  oval(x,y-3,33,12,id==='dome'?'#609bbb':'#40ad99');
+  oval(x,y-5,26,7,cream,'#bd724a');
+ }
+}
+function toyMouse(x,y,motor,right){
+ g.save();g.translate(Math.round(x),Math.round(y));g.scale(right?-1:1,1);
+ r(6,-3,9,2,'#973749');r(13,-6,2,4,'#973749');
+ oval(0,-4,10,6,motor?'#4fb1c7':'#9291bc');oval(-3,-9,4,4,'#ff96a3');
+ r(-7,-6,2,2,ink);r(-11,-4,3,3,'#d3385c');
+ if(motor){r(2,-7,4,3,gold);r(2,0,5,3,ink)}
+ g.restore();
+}
+function goodsToy(v){
+ const id=v.goods.toy,m=v.life.phase,t=v.life.time,c=v.cat,live=t&&goodsEvents[m]?.slot==='toy';
+ if(id==='auto'){
+  const a=live?Math.min(t,4.3)*4.5:0;
+  const x=207+19*Math.cos(a),y=190+10*Math.sin(a);
+  oval(207,201,14,6,aqua);block(203,186,8,16,'#f79862');
+  limb(207,188,x,y,2);oval(x,y,6,4,'#fa6483');return;
+ }
+ let x=200,y=202;
+ if(live){
+  if(m==='mouse-carry'&&t>.35&&t<4.45)return;
+  if(m==='mouse-lost'){
+   const u=smooth(t,.2,1.42)-smooth(t,3.65,5.24);
+   if(u>.93)return;
+   x-=144*u;y-=105*u;
+  }else if(m!=='mouse-carry'){
+   const motor=id==='motor',a=smooth(t,.23,1.32),b=smooth(t,1.72,2.98);
+   x+=75*a-(motor?161:140)*b;
+   x+=motor?150*smooth(t,3.05,4.28)-64*smooth(t,4.39,5.62):65*smooth(t,3.36,4.65);
+  }
+ }
+ toyMouse(x,y,id==='motor',live&&v.life.right);
+}
+function drawGoods(v){
+ const items=v.goods;
+ if(!items)return;
+ if(items.tower)goodsTower(items.tower,225,147);
+ if(items.bed)goodsBed(items.bed,198,274);
+ if(items.toy)goodsToy(v);
+ if(v.life.phase==='goods-box'){
+  block(122,171,58,37,'#824631');
+  for(const x of [113,170])block(x,168,20,9,'#ecac63');
+  block(122,186,58,22,'#e79e53');r(146,188,10,18,'#ffdf9a');
+ }
+}
+function goodsCat(v){
+ const {phase:m,time:t,right}=v.life,{x,y}=v.cat,z=roomCatScale;
+ const end=goodsStories[m][4],walkFrame=8+Math.floor(t*11)%4;
+ const still=(frame=0,lift=0)=>cat(x,y-lift,frame,z,right);
+ if(m==='goods-box'){
+  const inside=smooth(t,.93,1.45)-smooth(t,4.51,5.08);
+  g.save();
+  if(inside>0){g.beginPath();g.rect(0,0,360,186);g.clip()}
+  still(inside>.9?0:inside?10:0,inside*7);
+  g.restore();
+  if(t>.9&&t<5.1){
+   block(122,186,58,22,'#e79e53');r(146,188,10,18,'#ffdf9a');
+   r(128,192,11,8,cream);
+  }
+  return;
+ }
+ if(goodsEvents[m].slot==='tower'){
+  const peak=towerRise(v.goods.tower,end/2,end);
+  const atTop=147-y>peak-.5;
+  if(m==='tower-down'&&t>2&&t<2.4)still(19,-2*Math.sin(t*35));
+  else if(m==='tower-down'&&t>3.7)still(walkFrame);
+  else still(atTop?(m==='tower-step'?5:0):y<147?10:19);
+  if(atTop&&m==='tower-watch')bubble('じーっ',x+45,y-43);
+  return;
+ }
+ if(['mat-knead','mat-curl','bed-chin'].includes(m)){
+  const knead=m==='mat-knead',chin=m==='bed-chin';
+  g.save();g.translate(x,y);g.scale(z/.56,z/.56);g.translate(-scratchBowl.x,-scratchBowl.y+4);
+  bowlPose({phase:knead?'knead':'bowlSleep',time:knead?t:Math.min(t,end-t),right:false},{kind:knead?'knead':'nap'});
+  g.restore();
+  if(chin)block(x-30,y-4,60,10,'#40ad99');
+ }else if(m==='bed-peek'){
+  const inside=smooth(t,.3,1.12)-smooth(t,3.84,4.7);
+  if(inside<.99)still(17);
+  if(inside>0){
+   g.save();g.globalAlpha=inside;goodsBed('dome',198,274);
+   const u=smooth(t,1.55,2.08)-smooth(t,3.1,3.6);
+   if(u>0){g.beginPath();g.rect(176,238,44,33);g.clip();g.translate(x,y+11-29*u);g.scale(z,z);face(0,0,false,.14)}
+   g.restore();
+  }
+ }else if(goodsEvents[m].slot==='bed'){
+  const settle=smooth(t,.42,1.3)-smooth(t,end-1.1,end-.3);
+  still(settle>.6?5:0,settle*2);
+  if(m==='mat-first'&&t>1&&t<3)bubble('♪',x,y-60);
+ }else if(m==='toy-spin'){
+  const tap=Math.max(0,Math.sin(4.5*t-Math.PI/2));
+  still(tap>.3?16:19);
+  if(tap>.3){g.save();g.translate(x+20*z,y-6);g.scale(z,z);limb(0,0,14*tap,-10*tap,5);paw(14*tap,-10*tap);g.restore()}
+ }else{
+  const lost=m==='mouse-lost'&&t>1.6&&t<4;
+  still(lost?17:t<.48||t>end-.5?19:walkFrame);
+  if(lost&&t>2.2)bubble('…？',x+23,y-55);
+  if(m==='mouse-carry'&&t>.35&&t<4.45){
+   const lift=smooth(t,.35,.68)-smooth(t,4.12,4.45);
+   g.save();g.translate(200+(x+(right?1:-1)*30*z-200)*lift,y-33*z*lift);
+   g.scale(1-.4*lift,1-.4*lift);toyMouse(0,0,false,right);g.restore();
+  }
+ }
 }
 
 // Scenery below the cat, then foreground folds, paws and reflections.
@@ -7384,6 +7681,7 @@ function storyCat(s){
   shadow(x,y,23,4);cat(x,y-up,frame,z,facing);
  };
  if(!t)return base(stride);
+ if(goodsEvents[m])return goodsCat(s);
  if(m==='dish-ask'){
   const call=t>.85&&t<1.65||t>2.2&&t<3.2;
   base(call?2:0,call?2:0,t>.65&&s.p.x>x);
@@ -7809,7 +8107,8 @@ function bowlPose(l,response){
  const nap=l.phase==='bowlSleep',t=l.time;
  const tuck=nap?smooth(t,.04,1.16):0;
  const breath=tuck*bowlBreath(t);
- const active=!nap&&scratchStroke(t)>=0&&t<3.5;
+ const knead=response?.kind==='knead';
+ const active=knead?t>.35&&t<4.5:!nap&&scratchStroke(t)>=0&&t<3.5;
  const beat=(t%scratchCycle)/scratchBeat,cycle=beat*Math.PI;
  const sway=active?Math.sin(cycle):0;
  const hip=20+6*sway-7*tuck,top=-35+3*sway+9*tuck+breath;
@@ -7834,10 +8133,10 @@ function bowlPose(l,response){
   if(d===1&&response?.lift>0)continue;
   const p=(beat+(d===1?1:0))%2;
   const pull=active?Math.sin((p-.5)*Math.PI):0;
-  const x=-23+d*11+13*pull+10*tuck;
+  const x=-23+d*11+(knead?2:13)*pull+10*tuck;
   const y=-4+d*4+4*pull-(active&&p>1?8*Math.sin((p-1)*Math.PI):0);
   limb(-12+d*8,-26+7*tuck,x,y,7);paw(x,y);
-  if(active&&p<.68){
+  if(active&&!knead&&p<.68){
    for(const k of [-1,1])r(x-11,y+3*k,7,2,'#fff2cd');
    r(x-15,y-5,3,3,gold);
   }
@@ -10039,6 +10338,7 @@ function activate(id,style=''){
  }
  if(id==='gripMenu')return gripMenu();
  if(menu==='gripMenu'&&id.startsWith('grip-'))return chooseGrip(id.slice(5));
+ if(id.startsWith('goods-')||id.startsWith('bonus-'))return goodsAction(id);
  if(checkAction(id))return;
  if(id.startsWith('quiz-')){
   if(!popup.open&&pickQuiz(s,Number(id.slice(5)))){unlockScore();sound(630);save();hud()}
@@ -10136,7 +10436,10 @@ function activate(id,style=''){
   if(!draftName||draftName.length>8){
    $('nameError').textContent='名前を１〜８文字で入力してください。';$('catname').focus?.();return;
   }
-  const home=adoptKitten(draftName,choiceId,playerGender);beginFlow(home,'dawn');
+  const home=adoptKitten(draftName,choiceId,playerGender);
+  const gift=$('welcomeGift')?.value;
+  if(gift)installGoods(home,gift,'welcome');
+  beginFlow(home,'dawn');
   if(started)return startTrial(home);
   s=home;fromTitle=false;started=true;save();return tutorial()}
  case 'deferKitchen':
@@ -10348,6 +10651,7 @@ function hud(){
  }
  badge.disabled=!!s.flow;
  paintPawFlight(s,frame,badge);
+ bonusToast(performance.now());
  $('name').disabled=!!s.quiz||!room||!!s.flow||!!s.relocation;
  $('name').textContent=(trial?'検証・':'')+s.name;
  const time=s.day+'日目 '+(s.scene==='kitchen'&&s.kitchen.night&&!trial?'深夜':[Math.floor(s.clock/3600)%24,Math.floor(s.clock/60)%60].map(n=>String(n).padStart(2,'0')).join(':'));
@@ -10649,6 +10953,8 @@ function help(){
    '３競技とも判定中は終了できません。猫による審議が始まったら、判定後に「異議あり！」で再審議。「見送る」か５秒待つと判定が確定します。',
    '<b>'+esc(s.name)+'クイズ</b>　食事の前後、部屋でのんびりしていると突然の三択。次の行動、隠れ場所、飛びつく物、お願い、鳴く回数、好きな食べ物や昨日の出来事を当てましょう。鳴く回数は吹き出しでも分かります。正解すると愛猫理解度が１上がり、たまに甘えに来ます。')+
   topic('引っ越しと家計',
+   '<b>猫グッズ</b>　初めてのお迎えで１つ無料。「住まい」→「お迎えのお祝い」からも受け取れます。お知らせを閉じても受け取り期限はありません。',
+   '「住まい」→「猫グッズ」でタワー・寝床・おもちゃを各１つ設置。買い替えると前の品は手放します。猫が気に入るのは、届いた箱かも？',
    '「住まい」で手持ちと家賃を確認。毎朝の収入'+homeIncome+'コインから家賃が引かれます。転勤の打診中は「転勤の話」から。「今回は断る」を選んでも不利益はありません。',
    '「引っ越し先を探す」で無料の内見へ。転居費は新居に到着したときに支払います。出発前なら取り消せます。食事や台所の片付けが途中なら、済ませてから出発しましょう。',
    '荷造りを終えたら猫をキャリーへ。猫じゃらし、餌、ちゅーる、またたびのほか「他の誘い方」で指や声も試せます。性格や食べっぷりがヒント。急ぐなら「強制捕獲」も選べます。',
@@ -10671,6 +10977,114 @@ function help(){
   (trial?row(btn('retry','やり直す'),btn('exit','お試しを終了')) :'')+'</div>');
 }
 
+function welcomeGift(){
+ return '<label>お迎え祝い<select id="welcomeGift" aria-label="お迎えのお祝い">'+
+  '<option value="">あとで選ぶ</option>'+bonusCatalog.welcome.choices.map(id=>'<option value="'+id+'">'+goodsCatalog[id][1]+'</option>').join('')+
+  '</select></label><small>好きなグッズを１つ無料で設置。あとから「住まい」でも選べます。</small>';
+}
+// Presentation state is deliberately separate from the receipts in the save.
+// Dismissal silences a grant for this launch only. The inbox remains available.
+const shownBonuses=new WeakMap();
+let activeBonus=null;
+function bonusToast(now){
+ const el=$('bonusToast');
+ if(!el)return;
+ const safe=started&&!trial&&!fromTitle&&!popup.open&&!blocked&&!s.intro&&ownerRoom(s)&&!s.quiz&&!s.relocation&&
+  !s.thrill&&!s.chore&&!s.house.flehmen&&!readingResume(s)&&!s.diary.discovery&&!s.diary.stamp&&!dojoOffer(s)&&!recording;
+ if(activeBonus&&(activeBonus.home!==s||now>=activeBonus.until||!pendingBonuses(s).includes(activeBonus.id)))activeBonus=null;
+ if(!safe){el.hidden=true;return}
+ if(!activeBonus&&!press&&!s.action&&!s.target&&s.life.phase==='rest'&&now>=until){
+  const shown=shownBonuses.get(s)||new Set();
+  const id=pendingBonuses(s).find(k=>!shown.has(k));
+  if(id){
+   shown.add(id);shownBonuses.set(s,shown);
+   activeBonus={id,home:s,until:now+12000};
+   el.innerHTML='<div><b>'+bonusCatalog[id].name+'</b><small>無料で１つ選べます</small></div>'+
+    btn('bonus-open','選んで置く','sun')+btn('bonus-later','あとで');
+  }
+ }
+ el.hidden=!activeBonus;
+}
+function bonusLinks(){
+ return pendingBonuses(s).map(id=>btn('bonus-pick-'+id,bonusCatalog[id].name+'　無料で選ぶ','sun')).join('');
+}
+let shopGroup='tower',shopGrant='',shopItem='';
+function shopArt(id){
+ const old=g;
+ try{
+  g=$('sample-'+id).getContext('2d');g.imageSmoothingEnabled=false;
+  if(goodsCatalog[id][0]==='tower'){
+   g.translate(39,90);g.scale(.76,.76);g.translate(0,-147);goodsTower(id,0,147);
+  }else if(goodsCatalog[id][0]==='bed')goodsBed(id,39,65);
+  else{
+   g.translate(40,52);g.scale(1.55,1.55);g.translate(-204,-195);
+   goodsToy({goods:{toy:id},life:{phase:'rest',time:0}});
+  }
+ }finally{g=old}
+}
+function shop(group='tower',grant=''){
+ if(grant&&!pendingBonuses(s).includes(grant))return housingMenu();
+ shopGroup=group;shopGrant=grant;shopItem='';
+ const ids=grant?bonusCatalog[grant].choices:Object.keys(goodsCatalog).filter(id=>goodsCatalog[id][0]===group);
+ const list=ids.map(id=>{
+  const use=grant||availableGrant(s,id);
+  const [slot,name,cost,details]=goodsCatalog[id],why=goodsReason(s,id,use);
+  return '<button class="product" data-act="goods-view-'+id+'"'+(why?' disabled':'')+'>'+
+   '<canvas width="78" height="98" id="sample-'+id+'" aria-hidden="true"></canvas><span><b>'+name+'</b><small>'+details+'</small>'+
+   '<strong>'+(why||((use?'お祝いで無料':cost+' コイン')+(s.goods?.[slot]?'　入れ替え':'　設置')))+'</strong></span></button>';
+ }).join('');
+ const tabs=Object.entries(goodsGroups).map(([k,label])=>btn('goods-group-'+k,k==='tower'?'タワー':label,k===group?'mint':''));
+ display('goods','<section class="estate">'+heading(grant?bonusCatalog[grant].name:'猫グッズ')+
+  (grant?'<p>１つ選んで部屋に置こう。選ばなかった品もあとで購入できます。</p>':
+   '<div class="ledger">手持ち <b>'+wallet(s).coins+' コイン</b></div>'+bonusLinks()+row(...tabs))+
+  list+'<small>各種類１つまで。入れ替え前の品は手放します。引っ越し先にも持っていけます。</small>'+
+  btn('estate-menu','住まいと家計へ','link')+btn('back',grant?'あとで選ぶ':'部屋に戻る')+'</section>');
+ for(const id of ids)shopArt(id);
+}
+function showProduct(id){
+ const use=shopGrant||availableGrant(s,id);
+ if(goodsReason(s,id,use))return;
+ shopItem=id;
+ const [slot,name,cost,details]=goodsCatalog[id],old=s.goods?.[slot];
+ display('goodsConfirm','<section class="estate">'+heading(old?'グッズを入れ替える？':'部屋に置く？')+
+  '<div class="product"><canvas width="78" height="98" id="sample-'+id+'" aria-hidden="true"></canvas><span><b>'+name+'</b><small>'+details+'</small></span></div>'+
+  (old?'<p>今の「'+goodsCatalog[old][1]+'」を手放します。もう一度使うには再購入が必要です。</p>':'')+
+  (use?'<p>'+bonusCatalog[use].name+'を使います。コインは減りません。</p>':
+   '<p>'+cost+' コインで購入</p><div class="ledger">残高 <strong>'+wallet(s).coins+' → '+(wallet(s).coins-cost)+' コイン</strong></div>')+
+  btn('goods-commit',use?'無料で受け取って設置':old?'購入して入れ替える':'購入して設置','sun')+
+  btn('goods-cancel','選び直す')+'</section>');
+ shopArt(id);
+}
+function goodsAction(id){
+ if(!ownerRoom(s)||s.intro||s.relocation||s.quiz||s.thrill||fromTitle&&!trial)return;
+ if(id==='bonus-later'||id==='bonus-open'){
+  if(popup.open||activeBonus?.home!==s)return;
+  const gift=activeBonus.id;activeBonus=null;$('bonusToast').hidden=true;
+  if(id==='bonus-open')return shop('tower',gift);
+  flash('「住まい」からいつでも受け取れます。',3);return;
+ }
+ if(!popup.open)return;
+ if(id==='goods-shop'&&menu==='estate')return shop();
+ if(id.startsWith('bonus-pick-')&&['estate','goods'].includes(menu))return shop('tower',id.slice(11));
+ if(menu==='goods'){
+  if(id.startsWith('goods-group-')&&Object.hasOwn(goodsGroups,id.slice(12)))return shop(id.slice(12));
+  if(id.startsWith('goods-view-'))return showProduct(id.slice(11));
+ }
+ if(menu!=='goodsConfirm')return;
+ if(id==='goods-cancel')return shop(shopGroup,shopGrant);
+ if(id!=='goods-commit'||!shopItem||blocked&&!trial)return;
+ const item=shopItem,grant=shopGrant||availableGrant(s,item);
+ const next={...s,log:s.log.slice()};
+ if(!installGoods(next,item,grant))return shop(shopGroup,grant);
+ const prior=s;s=next;
+ if(!trial&&!save(true)){
+  s=prior;
+  return display('goodsError',heading('保存を確認できませんでした')+'<p>'+esc(problem)+'。記録を読み直して残高と設置状況をご確認ください。</p>'+btn('back','戻る'));
+ }
+ const shown=shownBonuses.get(prior);if(shown)shownBonuses.set(s,shown);
+ shopItem='';close();draw(s);flash(goodsCatalog[item][1]+'を置いた。',2.5);hud();
+}
+
 function housingMenu(){
  const b=wallet(s),h=dwelling(s),why=housingBlock(s);
  const ledger='<div class="ledger"><b>'+h.name+'</b><strong>'+b.coins+' コイン</strong></div>'+
@@ -10679,6 +11093,7 @@ function housingMenu(){
  const letter=b.offer?'<section class="letter"><b>転勤の打診が届いています</b><p>勤務地の近くに２件、空きがあります。断っても不利益はありません。</p>'+
   row(btn('estate-transfer','候補を見る','sun'),btn('estate-decline','今回は断る'))+'</section>':'';
  display('estate','<section class="estate">'+heading('住まいと家計')+ledger+letter+
+  bonusLinks()+btn('goods-shop','猫グッズ　購入・買い替え','mint')+
   (why?'<p>'+why+'</p>':btn('estate-tour','今の家を歩く　'+h.rooms.length+'区画','mint'))+
   btn('estate-own','引っ越し先を探す','sun')+
   '<small>猫が走れる広さや、隠れ場所を見比べられます。内見は無料です。</small>'+btn('back','部屋に戻る','link')+'</section>');
@@ -10790,7 +11205,7 @@ function welcomeScreen(id,content){
  popup.querySelector?.('button')?.focus({preventScroll:true});
 }
 function drawTitleRoom(v,time,occupied){
-   roomBase(v.residence);dish(54,148,.91,0);
+   roomBase(v.residence);drawGoods(v);dish(54,148,.91,0);
    // A folded blanket waits for the new arrival.
    block(115,206,134,47,'#b04346');block(118,203,128,41,'#f8876d');
    for(let x=127;x<238;x+=13)r(x,233,6,3,cream);
@@ -10861,7 +11276,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.63.5</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -10887,7 +11302,7 @@ function nameKitten(id){
   '<label>名前<input id="catname" maxlength="8" autocomplete="off" value="'+esc(draftName||'もなか')+'"></label>'+
   '<label>下僕の性別<select id="playerGender">'+[['','決めずに進む'],['male','男性'],['female','女性']].map(([v,label])=>
    '<option value="'+v+'"'+(v===playerGender?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
-  '<div id="nameError" role="alert"></div>'+(started?'<small>'+trialNotice+'</small>':'')+btn('begin',started?'お迎えを試す':'この子を迎える','sun')+btn('meet','子猫を選び直す','link')+'</div>');
+  welcomeGift()+'<div id="nameError" role="alert"></div>'+(started?'<small>'+trialNotice+'</small>':'')+btn('begin',started?'お迎えを試す':'この子を迎える','sun')+btn('meet','子猫を選び直す','link')+'</div>');
  $('playerGender').onchange=e=>{playerGender=e.target.value;welcomeFrame=-1};
 }
 function drawWelcome(now){
@@ -12888,7 +13303,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.63.5',null);
+const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -13762,9 +14177,12 @@ function registerChecks(){
   v.house.doorPlan='through';v.cat=doorStand(v);v.p={x:257,y:148};roomPhase(v.life,'doorWait');
  });
  for(const [id,[name,hint]] of Object.entries(roomStories)){
-  group=futureHomes.includes(id)||id.startsWith('new-')?'広い家・引っ越し体験':'部屋・窓辺';
+  group=goodsEvents[id]?'猫グッズ':futureHomes.includes(id)||id.startsWith('new-')?'広い家・引っ越し体験':'部屋・窓辺';
   add(id,name,hint,v=>{
    v.residence=gardenStories.includes(id)?'garden':'studio';
+   if(goodsEvents[id]){
+    const {slot,item}=goodsEvents[id];v.goods={[slot]:item||'small'};
+   }
    if(id==='shoji-head')v.house.paper=1;
    if(id==='tatami-bits')v.house.tatamiMarks=true;
    if(id==='night-glass')v.clock=21*3600;
@@ -13774,6 +14192,7 @@ function registerChecks(){
    startStory(v,id);
   });
  }
+ group='広い家・引っ越し体験';
  add('kitten-stairs','子猫の階段','一段ずつ、慎重に上がる子猫。',v=>{
   v.previewAge='kitten';startStory(v,'stair-run');
  });
@@ -14037,7 +14456,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.63.5</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.0</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -14049,13 +14468,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.63.5'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.64.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.63.5</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -14762,7 +15181,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.63.5';
+ const version='0.64.0';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
