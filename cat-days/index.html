@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.64.2"><link rel="manifest" href="./manifest.webmanifest?v=0.64.2">
+<link rel="icon" href="./icon.svg?v=0.64.3"><link rel="manifest" href="./manifest.webmanifest?v=0.64.3">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -431,7 +431,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.2</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.3</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -1262,13 +1262,24 @@ function pendingBonuses(v){
 function availableGrant(v,item){
  return pendingBonuses(v).find(k=>bonusCatalog[k].choices.includes(item))||'';
 }
+// Older saves have a single pending delivery. Keep it until its story finishes.
+function pendingDeliveries(v){
+ return v.deliveries??(v.delivery?[v.delivery]:[]);
+}
 function validGoods(v){
  const {goods,claimedBonuses:claimed,delivery}=v;
  if(claimed!==undefined&&(!Array.isArray(claimed)||new Set(claimed).size!==claimed.length||
     !claimed.every(k=>typeof k==='string'&&/^[a-z][a-z0-9-]{0,47}$/.test(k))))return false;
  if(goods!==undefined&&(!goods||typeof goods!=='object'||Array.isArray(goods)||
     !Object.entries(goods).every(([slot,id])=>typeof id==='string'&&Object.hasOwn(goodsCatalog,id)&&goodsCatalog[id][0]===slot)))return false;
- if(delivery!==undefined&&(!delivery||typeof delivery.box!=='boolean'||!Object.values(goods||{}).includes(delivery.id)))return false;
+ if(v.deliveries!==undefined&&(!Array.isArray(v.deliveries)||delivery!==undefined))return false;
+ if(delivery!==undefined&&!delivery)return false;
+ const queue=pendingDeliveries(v),installed=Object.values(goods||{});
+ if(queue.length>installed.length||!queue.every(p=>p&&typeof p.box==='boolean'&&installed.includes(p.id)&&
+    (p.story===undefined||typeof p.story==='string'&&(p.box?p.story==='goods-box':goodsEvents[p.story]?.item===p.id)))||
+    new Set(queue.map(p=>p.id)).size!==queue.length)return false;
+ const left=v.life?.cartonLeft;
+ if(left!==undefined&&(!Number.isFinite(left)||left<0||left>cartonLinger))return false;
  const event=goodsEvents[v.life?.phase];
  return !event||(event.item?goods?.[event.slot]===event.item:Object.keys(goods||{}).length>0);
 }
@@ -1289,7 +1300,11 @@ function installGoods(v,id,grant='',random=Math.random){
  else v.budget={...wallet(v),coins:wallet(v).coins-cost};
  v.goods={...v.goods,[slot]:id};
  // Decide at delivery so a save/reload cannot reroll the cat's reaction.
- v.delivery={id,box:random()<(v.nature==='sensitive'?.42:.28)};
+ // A traded-in item cannot be played with. Keep all other arrivals in order.
+ v.deliveries=pendingDeliveries(v).filter(p=>p.id!==old);
+ delete v.delivery;
+ v.deliveries.push({id,box:random()<(v.nature==='sensitive'?.42:.28)});
+ if(v.life.phase==='rest')v.life={...v.life,pause:Math.max(v.life.pause,v.life.time+2.6)};
  note(v,(grant?bonusCatalog[grant].name+'で':cost+'コインで')+(old?goodsCatalog[old][1]+'を'+name+'に買い替えた。':name+'を置いた。'));
  return true;
 }
@@ -1325,10 +1340,11 @@ function chooseGoods(id,random=Math.random){
 }
 function tryGoods(v,random=Math.random){
  if(!v.goods||v.target||v.intro||v.house.reply)return false;
- const parcel=v.delivery;
+ const parcel=pendingDeliveries(v)[0];
  if(parcel){
-  delete v.delivery;
-  startStory(v,parcel.box?'goods-box':chooseGoods(parcel.id,random));return true;
+  // The same reaction is retried after interruptions, including across saves.
+  parcel.story??=parcel.box?'goods-box':chooseGoods(parcel.id,random);
+  startStory(v,parcel.story);return true;
  }
  if(v.life.previous==='floor')return false;
  const options=[];
@@ -1340,6 +1356,21 @@ function tryGoods(v,random=Math.random){
  }
  if(!options.length||random()>=Math.min(.36,.04*options.length))return false;
  startStory(v,chooseGoods(options[Math.floor(random()*options.length)],random));return true;
+}
+function finishDelivery(v,story){
+ const queue=pendingDeliveries(v);
+ if(queue[0]?.story!==story)return;
+ delete v.delivery;
+ if(queue.length>1)v.deliveries=queue.slice(1);
+ else delete v.deliveries;
+}
+const cartonLinger=1.65;
+function tickCarton(l,dt){
+ if(l.phase==='goods-box')l.cartonLeft=cartonLinger;
+ else if(l.cartonLeft!==undefined){
+  l.cartonLeft-=dt;
+  if(l.cartonLeft<=0)delete l.cartonLeft;
+ }
 }
 const towerLevels={small:1,medium:2,large:3,pole:4};
 function towerRise(id,t,end){
@@ -1353,6 +1384,7 @@ function goodsTick(v,m,t,dt,go){
  const e=goodsEvents[m],c=v.cat,l=v.life,end=goodsStories[m][4];
  if(m==='goods-box'){
   c.y=204-28*Math.sin(Math.PI*smooth(t,.6,1.24))-24*Math.sin(Math.PI*smooth(t,4.7,5.35));
+  c.x=151-55*smooth(t,4.7,5.35);
   l.right=t<.55;return;
  }
  if(e.slot==='tower'){
@@ -1535,6 +1567,7 @@ function storyTick(s,dt){
   delete h.helping;note(s,diaryLines.room.rescue);restCat(s,3);return;
  }
  if(tease(m))h.invitation='watch';else note(s,line);
+ if(goodsEvents[m])finishDelivery(s,m);
  if(m==='new-boxes'&&!s.target&&offerMole(s,'moveMole'))return;
  if(m==='hall-run'){roomPhase(l,'floorRun');l.right=true}
  else restCat(s,3);
@@ -4454,6 +4487,7 @@ function advanceHome(s,dt){
  if(s.scene!=='room')return;
  if(s.afterToy>0)s.afterToy=Math.max(0,s.afterToy-dt);
  s.age+=dt;s.cue=Math.max(0,s.cue-dt);
+ tickCarton(s.life,dt);
  if(s.life.phase==='lapDown'){momentTick(s,dt);return}
  if(roomDodge(s,dt))return;
  if(!s.action&&s.life.phase==='rest')visitCleanTray(s);
@@ -7506,10 +7540,13 @@ function drawGoods(v){
  if(items.tower)goodsTower(items.tower,225,147);
  if(items.bed)goodsBed(items.bed,198,274);
  if(items.toy)goodsToy(v);
- if(v.life.phase==='goods-box'){
+ if(v.life.phase==='goods-box'||v.life.cartonLeft){
+  g.save();
+  if(v.life.phase!=='goods-box')g.globalAlpha*=smooth(v.life.cartonLeft,0,.75);
   block(122,171,58,37,'#824631');
   for(const x of [113,170])block(x,168,20,9,'#ecac63');
   block(122,186,58,22,'#e79e53');r(146,188,10,18,'#ffdf9a');
+  g.restore();
  }
 }
 function goodsCat(v){
@@ -11091,6 +11128,9 @@ function goodsAction(id){
   return display('goodsError',heading('保存を確認できませんでした')+'<p>'+esc(problem)+'。記録を読み直して残高と設置状況をご確認ください。</p>'+btn('back','戻る'));
  }
  const shown=shownBonuses.get(prior);if(shown)shownBonuses.set(s,shown);
+ // This is still the same room after the transactional save. Let close()
+ // apply the normal guard to its newly exposed controls.
+ panelOwner=s;
  shopItem='';close();draw(s);flash(goodsCatalog[item][1]+'を置いた。',2.5);hud();
 }
 
@@ -11285,7 +11325,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.2</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.3</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -13322,7 +13362,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.2',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.3',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -14482,7 +14522,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.2</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.3</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -14494,13 +14534,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.64.2'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.64.3'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.2</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.3</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -15207,7 +15247,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.64.2';
+ const version='0.64.3';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
