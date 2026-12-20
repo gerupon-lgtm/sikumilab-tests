@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.66.0"><link rel="manifest" href="./manifest.webmanifest?v=0.66.0">
+<link rel="icon" href="./icon.svg?v=0.67.0"><link rel="manifest" href="./manifest.webmanifest?v=0.67.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -431,7 +431,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.66.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.67.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -911,9 +911,13 @@ function moleLimit(a){
 }
 function molePaw(b,i){return i===b.reserved||b.kind==='block'&&i!==b.target}
 function hitMole(a,i,random=Math.random){
- if(a.phase!=='pop'||!moleSlots.includes(i))return;
+ if(!moleSlots.includes(i)||!['watchHoles','pop'].includes(a.phase))return;
  const b=a.mole;
  b.tap=i;b.at=a.t;
+ // No target has appeared yet. Even the reserved hole costs just one point.
+ if(a.phase==='watchHoles'){
+  b.result='early';a.miss=false;matchPhase(a,'moleHit');return;
+ }
  b.result=i===b.target&&b.kind!=='face'&&a.t>=moleLimit(a)-1/30?'tie':molePaw(b,i)?'paw':i!==b.target?'empty':
   b.kind==='face'?'face':b.kind==='pin'&&a.t<.56?'pin':'first';
  a.miss=b.result==='first';
@@ -949,6 +953,8 @@ function validMole(a){
  if(b.result==='first')return b.tap===b.target&&b.kind!=='face'&&(a.miss||a.reviewed&&['award','end'].includes(a.phase));
  if(a.miss)return false;
  if(b.tap===-1)return b.kind!=='face'&&b.result===(b.kind==='carry'?'carry':'late');
+ if(b.result==='early')return b.at!==undefined&&b.at<a.wait&&a.me<3&&
+  (a.phase==='moleHit'||a.cat>0&&['point','end'].includes(a.phase));
  if(b.result==='tie')return b.tap===b.target&&b.kind!=='face';
  if(molePaw(b,b.tap))return b.result==='paw';
  if(b.tap!==b.target)return b.result==='empty';
@@ -9415,7 +9421,8 @@ function drawMole(s,drawSulk){
  const ready=m==='ready',watch=m==='watchHoles',live=m==='pop',end=m==='end';
  const contact=m==='moleHit'?t:m==='point'?t+.5:0;
  const rise=live?smooth(t,0,.13):1,down=smooth(contact,1.47,2.04);
- const active=!ready&&!watch&&!end,target=moleX[b.target];
+ const early=b.result==='early';
+ const active=!ready&&!watch&&!end&&!early,target=moleX[b.target];
  const carry=b.result==='carry',faceUp=b.kind==='face'&&active;
  const drift=Math.sin(clock*3);
  function text(str,x,y,size,color=cream,width=330){
@@ -9468,12 +9475,15 @@ function drawMole(s,drawSulk){
  const homeX=180+dir*(24+44*approach)+4*wind;
  const motion=moleMotion(a,homeX,race,contact,active),pin=b.result==='pin';
  const headX=carry?homeX+(target-homeX)*reach+(450-target)*travel:motion.headX;
- const duck=watch&&b.kind==='face'?smooth(t,a.wait-.3,a.wait):0;
+ // Unwind any duck or paw withdrawal from the instant of the false start.
+ const anticipation=watch?1:early?1-smooth(contact,0,.27):0;
+ const peekTime=early?b.at:t;
+ const duck=b.kind==='face'?anticipation*smooth(peekTime,a.wait-.3,a.wait):0;
  const headY=116+drift+duck*96+34*motion.lean+motion.extra*.38+(carry?105*(reach-lift)+4*Math.sin(travel*36):0);
  if(!faceUp&&!end){
   oval(headX+7*wind,headY+46,51,39,catStyle.fur);oval(headX,headY+48,31,34,catStyle.bib);
   if(!carry&&!motion.lean)gaze(headX,headY,dir,1.65);
-  const tuck=watch?smooth(t,a.wait-.26,a.wait):active?1:0;
+  const tuck=active?1:anticipation*smooth(peekTime,a.wait-.26,a.wait);
   if(!motion.lean)for(const dx of [-43,43])paw(headX+dx,155+24*tuck);
  }
  // Box lid, recessed holes and individual key labels.
@@ -9498,7 +9508,8 @@ function drawMole(s,drawSulk){
    for(let j=0;j<5;j++)r(x-9+2*j,193+2*j,18-j*4,2,gold);
   }
   text(['左','中央','右'][i],x,282,13,ink);
-  if(end)continue;
+  if(early&&b.tap===i)text('×',x,230,29,'#ff8e84');
+  if(end||early)continue;
   g.save();g.beginPath();g.rect(x-52,148,104,108);g.clip();
   const y=237+75*(1-rise+down+(carry&&i===b.reserved?reach:0));
   if(ready&&i===1)mouse(x,223+3*drift,1.25);
@@ -9542,8 +9553,8 @@ function drawMole(s,drawSulk){
   const remaining=1-t/moleLimit(a);
   r(22,314,316,7,ink);r(23,315,Math.max(0,314*remaining),5,remaining>.3?'#92ffe4':gold);
  }
- const result=b.result==='first'?'下僕 ＋１':b.result==='paw'?'猫 ＋２':'猫 ＋１';
- text(ready?'ネズミを先にタップ！':watch?'猫の視線に注目':live?(faceUp?'見送り！':b.kind==='pin'&&t<.56?'待って！':'いま！'):result,contact&&b.tap===1?88:180,live?337:329,17,gold);
+ const result=early?'お手つき！ 猫 ＋１':b.result==='first'?'下僕 ＋１':b.result==='paw'?'猫 ＋２':'猫 ＋１';
+ text(ready?'ネズミを先にタップ！':watch?'出る前に押すとお手つき！':live?(faceUp?'見送り！':b.kind==='pin'&&t<.56?'待って！':'いま！'):result,contact&&b.tap===1?88:180,live?337:329,17,gold,contact&&b.tap===1?144:330);
 }
 
 // Same 360px coordinates for touch targets, film frames and live play.
@@ -11549,7 +11560,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.66.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.67.0</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -12861,7 +12872,7 @@ function matchCues(phase){
  if(phase==='intro'&&a.phase!=='intro')stopIntroCalls();
  if(phase===a.phase)return;
  if(a.mole&&a.phase==='pop')sound(710);
- if(a.phase==='moleHit')handEffect(a.miss?'safe':'slap');
+ if(a.phase==='moleHit')handEffect(a.mole.result==='early'?'early':a.miss?'safe':'slap');
  if(a.phase==='warn')sound(710);
  if(a.phase==='review')handEffect('swish');
  if(a.phase==='award')handEffect('caught');
@@ -12975,7 +12986,7 @@ function matchPanel(a){
  if(a.mole){
   const live=a.phase==='pop';
   return '<div class="row molePads">'+['左','中央','右'].map((name,i)=>
-   '<button id="molePad'+i+'" data-act="hole-'+i+'" '+(live?'class="mint"':'disabled')+'>'+name+'</button>').join('')+'</div>'+
+   '<button id="molePad'+i+'" data-act="hole-'+i+'" '+(live?'class="mint"':a.phase==='watchHoles'?'':'disabled')+'>'+name+'</button>').join('')+'</div>'+
    row(matchLocked(a)?'<button disabled>判定中…終了不可</button>':btn('leave','切り上げる'),btn('menu','ひとやすみ'));
  }
  if(a.ball)return '<button id="ballPad" data-act="ballInput" class="holdPad"></button>'+
@@ -13089,10 +13100,10 @@ function ballCaption(a){
 }
 
 const moleX=[67,180,293];
-const moleHelp='３点先取。「ゆっくり」は押せる穴とボタンに黄色の「！」が出ます。猫の前足が届く前に先取り。２連勝すると両手で狙ってきます。猫が見つめる印の穴は予約済み。ネズミが出たら穴か下のボタンをタップ。PCは左から１・２・３。先着１点、同時は猫の１点。前足を叩くと猫に２点、空振りは猫に１点。猫の顔は見送り、手を狙われたら前足が引くまで待ちます。';
+const moleHelp='３点先取。「ゆっくり」は押せる穴とボタンに黄色の「！」が出ます。猫の前足が届く前に先取り。２連勝すると両手で狙ってきます。猫が見つめる印の穴は予約済み。ネズミが出たら穴か下のボタンをタップ。予告中に押すとフライングで猫に１点。PCは左から１・２・３。先着１点、同時は猫の１点。前足を叩くと猫に２点、空振りは猫に１点。猫の顔は見送り、手を狙われたら前足が引くまで待ちます。';
 function moleInput(i){
  const a=s.match;
- if(popup.open||!a?.mole||a.phase!=='pop')return;
+ if(popup.open||!a?.mole)return;
  const before=a.phase;
  hitMole(a,i);
  if(a.phase!==before){unlockScore();matchCues(before);hud()}
@@ -13101,7 +13112,7 @@ function moleCaption(a){
  const b=a.mole;
  if(a.phase==='ready')return '下僕、そこ！　３点先取\n'+(a.speed===0?'黄色の「！」が出たらネズミをタップ。':'ネズミをタップ。前足を叩くと猫に２点。');
  if(a.phase==='end')return (a.me===3?'下僕':s.name)+'の勝ち！';
- if(a.phase==='watchHoles')return 'じーっ……　'+['左','中央','右'][b.reserved]+'は猫が予約中。';
+ if(a.phase==='watchHoles')return 'まだ待って！　'+['左','中央','右'][b.reserved]+'は猫が予約中。';
  if(a.phase==='pop'){
   if(b.fumble&&a.t>=moleStrike(a))return '猫が空振り！　今がチャンス！';
   if(b.double)return '両手で来る！　ネズミをタップ！';
@@ -13109,6 +13120,7 @@ function moleCaption(a){
   if(b.kind==='pin'&&a.t<.56)return '手を狙っている！　待って……';
   return b.kind==='block'?'両前足でふさいだ！　ネズミはどこ？':'ネズミをタップ！';
  }
+ if(b.result==='early')return 'フライング！　お手つきで猫に１点。';
  if(b.result==='first'&&b.chase)return '下僕が先！　今度は手を狙ってる。';
  return {first:'下僕が先！　１点獲得。',tie:'同時！　猫に１点。',empty:'空振り！　猫に１点。',paw:'前足にタッチ！　猫に２点。',late:'猫が先！　猫に１点。',carry:'ネズミをくわえて、すたすた。猫に１点。',face:'それは猫の顔！　猫に１点。',pin:'手を押さえられた！　猫に１点。'}[b.result];
 }
@@ -13600,7 +13612,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.66.0',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.67.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -14741,6 +14753,7 @@ function registerChecks(){
  }
  for(const [kind,title,hint] of [
   ['play','下僕、そこ！','速さを選んで３点先取の対戦。猫の視線がヒント。'],
+  ['early','フライングでお手つき','「まだ待って！」の間に、どの穴でも下のボタンでも押してみよう。猫に１点。待てば通常どおり対戦できます。'],
   ['mouse','ネズミを先取り','ネズミが出たら中央をタップ。'],
   ['paw','予約した穴の前足','左の前足を叩くと、猫に２点。'],
   ['tie','同時にタッチ','同時に叩いたら猫の１点です。'],
@@ -14758,6 +14771,7 @@ function registerChecks(){
   const a=v.match=newMole(0,review?'review':'finish');
   nextMole(a,kind==='wait'?'pin':moleKinds.includes(kind)?kind:'mouse',()=>.1);
   a.mole.chase=a.mole.fumble=false;
+  if(kind==='early')a.wait=2;
   if(!review&&!['tie','carry','pin'].includes(kind))return;
   matchPhase(a,'pop');
   if(kind==='carry'){tickMatch(v,moleLimit(a));return}
@@ -14845,7 +14859,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.66.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.67.0</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -14857,13 +14871,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.66.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.67.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.66.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.67.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -15586,7 +15600,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.66.0';
+ const version='0.67.0';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
