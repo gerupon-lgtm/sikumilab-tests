@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.64.4"><link rel="manifest" href="./manifest.webmanifest?v=0.64.4">
+<link rel="icon" href="./icon.svg?v=0.64.5"><link rel="manifest" href="./manifest.webmanifest?v=0.64.5">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -431,7 +431,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.4</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.5</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -10007,7 +10007,6 @@ const btn=(id,label,style='')=>'<button data-act="'+id+'" class="'+style+'">'+la
 const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
 const heading=t=>'<h2>'+t+'</h2>';
 function stopShortSounds(){
- stopGoodsCue();
  stopIntroCalls();
  for(const src of shortSounds)src.stop();
  shortSounds.clear();
@@ -10041,7 +10040,7 @@ function display(k,html){
  stopThriller();
  clearMedia(k);
  viewing=null;
- if(!welcoming(k)||!welcoming(menu))music.stop(!welcoming(menu));
+ if(!welcoming(k)||!welcoming(menu))music.stop(!welcoming(menu),k==='estate'?.18:.045);
  if(!popup.open&&k!=='title')stopBuzz();
  menu=k;keys.clear();tapSeries=null;pendingTap=null;releasePointer();popup.innerHTML=html;
  if(k==='title')popup.querySelector?.('button')?.setAttribute('autofocus','');
@@ -10146,7 +10145,7 @@ function toggleMaster(){
  try{localStorage.setItem(config,JSON.stringify(settings))}catch{}
  updateSoundSwitch();
  if(!settings.sound){
-  stopOpening();currentStamp=null;music.stop();stopScore();stopCrunch();
+  stopGoodsCue();stopOpening();currentStamp=null;music.stop();stopScore();stopCrunch();
   stopShortSounds();
  }else unlockScore();
  if(!popup.open){
@@ -10296,6 +10295,7 @@ function lab(){
  row(btn('bite','ガブッ'),btn('wrestle','手を抱えてケリケリ'))+btn('sudden','催促したのに…')+btn('back','戻る'))
 }
 function switchTrial(){
+ stopGoodsCue();
  keys.clear();releasePointer();pendingTap=tapSeries=signalDown=signalLast=riseIntent=null;
  lastCare=roomCue=lastEvent='';music.stop(false);stopBuzz();
 }
@@ -11337,7 +11337,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.4</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.5</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -13298,17 +13298,22 @@ function makePlayer(lengths,version,embedded){
   fade(current,at,seconds);
   current=null;
  }
- function stop(remember=true){
+ let quietAt=0;
+ function stop(remember=true,seconds=.045){
   if(!remember)saved=null;
   wanted='';pending=false;
-  if(!current)return;
+  if(!current)return quietAt;
   const now=audio.currentTime;
-  if(remember)saved={id:current.id,pos:Math.max(0,now-current.origin)%current.period};
+  // A scheduled downbeat must not sound while fading a previous track.
+  if(current.begin>now)seconds=0;
+  quietAt=now+seconds+.005;
+  if(remember)saved={id:current.id,pos:Math.max(0,now+seconds-current.origin)%current.period};
   // A paired handoff may already be scheduled. Silence the outgoing voice too.
-  for(const track of tails)fade(track,now,.045);
+  for(const track of tails)fade(track,now,seconds);
   tails.clear();
-  fade(current,now,.045);
+  fade(current,now,seconds);
   current=null;
+  return quietAt;
  }
  function play(id,level,earliest=0){
   if(!id||!audio?.decodeAudioData){stop();return}
@@ -13374,7 +13379,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.4',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.5',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -13472,38 +13477,52 @@ function syncRaceMusic(n){
 // includes the approved 1.5 dB cut, so both new masters share this gain.
 const titleMusicLevel=.42*10**(4.3/20);
 // A transaction cue belongs to the confirmation, never to a saved delivery.
-let goodsCue=null;
+const goodsCues=[];
 function stopGoodsCue(){
- const cue=goodsCue;goodsCue=null;
- if(cue?.source)cue.source.stop();
+ for(const cue of goodsCues.splice(0))cue.source?.stop();
+}
+function nextGoodsCue(){
+ const cue=goodsCues[0];
+ if(!cue?.buffer||cue.source||openingSource)return;
+ if(!effectsEnabled()||document.hidden){stopGoodsCue();return}
+ try{
+  const source=cue.source=audio.createBufferSource(),gain=audio.createGain();
+  source.buffer=cue.buffer;gain.gain.value=titleMusicLevel;
+  source.connect(gain);gain.connect(gameOutput());
+  source.onended=()=>{
+   source.disconnect();gain.disconnect();
+   if(goodsCues[0]!==cue)return;
+   goodsCues.shift();nextGoodsCue();
+  };
+  // Stop pending loop loads too. Start at sample zero after the last fade.
+  const quiet=music.stop(true,.18);
+  source.start(Math.max(quiet,audio.currentTime)+.015);
+ }catch{goodsCues.shift();nextGoodsCue()}
 }
 async function playGoodsCue(free){
- stopGoodsCue();
  if(!effectsEnabled()||document.hidden)return;
  unlockScore();
  if(!audio)return;
- const cue=goodsCue={};
+ // Cancel a scheduled welcome downbeat before the clip is decoded.
+ music.stop(true,.18);
+ const cue={requested:audio.currentTime};
+ goodsCues.push(cue);
  try{
-  const buffer=await music.voice(free?'goods-gift':'goods-shop');
-  if(goodsCue!==cue)return;
-  if(!effectsEnabled()||document.hidden){stopGoodsCue();return}
-  const source=cue.source=audio.createBufferSource(),gain=audio.createGain();
-  source.buffer=buffer;gain.gain.value=titleMusicLevel;
-  source.connect(gain);gain.connect(gameOutput());
-  source.onended=()=>{
-   if(goodsCue===cue)goodsCue=null;
-   source.disconnect();gain.disconnect();
-  };
-  source.start(audio.currentTime);
- }catch{if(goodsCue===cue)goodsCue=null}
+  cue.buffer=await music.voice(free?'goods-gift':'goods-shop');
+ }catch{
+  const i=goodsCues.indexOf(cue);
+  if(i>=0)goodsCues.splice(i,1);
+ }
+ nextGoodsCue();
 }
 function welcoming(page){
  return page==='meet'||page==='naming'||(page==='tutorial'&&s.flow?.kind==='dawn');
 }
 function syncMusic(){
+ if(goodsCues.length){nextGoodsCue();if(goodsCues.length)return}
  if(popup.open&&welcoming(menu)){
   if(!settings.sound||settings.bgm===false||document.hidden||!audio)music.stop(false);
-  else if(!openingSource||openingDownbeat)music.play('welcome',titleMusicLevel*(goodsCue?.source ? .35 : 1),openingSource?openingDownbeat:0);
+  else if(!openingSource||openingDownbeat)music.play('welcome',titleMusicLevel,openingSource?openingDownbeat:0);
   return;
  }
  if(s.thrill?.t>=thrillImpact){
@@ -13526,6 +13545,7 @@ function syncMusic(){
  if(flow==='dusk'||flow==='dawn'){
   lastCare='';music.stop(false);return;
  }
+ if((flow==='focus'||flow==='pour')&&effectsEnabled()){music.stop();return}
  let id=['sniff','hug'].includes(s.scene)?'pet':s.scene==='toy'||s.scene==='pet'?s.scene:
   (s.scene==='search'||(s.life&&isHidden(s))||(trial&&s.searchMusic&&s.scene==='room'))?'search':'room';
  if(id==='pet'||id==='toy'){
@@ -13535,7 +13555,11 @@ function syncMusic(){
   id=lastCare;
  }else lastCare='';
  let level={room:.42,search:.54,toy:.39,pet:.42}[id];
- if(goodsCue?.source||flow||s.diary?.stamp?.up&&canStamp(s)||s.meal==='eat'||isPurring(s))level*=.42;
+ if(s.diary?.stamp?.up&&effectsEnabled()&&canStamp(s)){
+  const relative=s.diary.stamp.t-rankBeat(s.diary);
+  if(relative>=-.24&&relative<2.85){music.stop(true,.16);return}
+ }
+ if(flow||s.meal==='eat'||isPurring(s))level*=.42;
  // A quick Continue can unlock both tracks on the same tap.
  if(id==='room'&&openingSource&&!openingDownbeat)return;
  music.play(id,level,id==='room'&&openingSource?openingDownbeat:0);
@@ -13606,6 +13630,7 @@ function stopScore(){
 }
 function syncScore(f){
  if(currentScore?.flow===f)return;
+ if(f&&(goodsCues.length||openingSource))return;
  stopScore();
  if(!f||f.kind==='back'||!effectsEnabled()||!audio)return;
  const cue=currentScore={flow:f};
@@ -13667,7 +13692,7 @@ function syncCrunch(s){
 }
 
 // Only the initial title arms this cue. A suspended context gets one gesture retry.
-let openingPending=false,openingSource=null,openingDownbeat=0;
+let openingPending=false,openingSource=null,openingDownbeat=0,openingRequested=0;
 function stopOpening(){
  openingPending=false;
  try{openingSource?.stop()}catch{}
@@ -13686,7 +13711,7 @@ async function playOpening(gesture=false){
   openingPending=false;
   if(gesture)audio.resume().catch(()=>{});
   const src=openingSource=audio.createBufferSource();
-  openingDownbeat=0;
+  openingDownbeat=0;openingRequested=audio.currentTime;
   const buffer=await music.voice('opening');
   if(openingSource!==src)return;
   if(document.hidden||!settings.sound||settings.bgm===false){stopOpening();return}
@@ -13694,11 +13719,11 @@ async function playOpening(gesture=false){
   gain.gain.value=titleMusicLevel;
   src.buffer=buffer;src.connect(gain);gain.connect(gameOutput());
   src.onended=()=>{
-   if(openingSource===src)openingSource=null;
+   if(openingSource===src){openingSource=null;nextGoodsCue()}
    src.disconnect();gain.disconnect();
   };
   const start=audio.currentTime;
-  openingDownbeat=start+3.2;
+  openingDownbeat=start+buffer.duration+.015;
   src.start(start);
  }catch{stopOpening()}
 }
@@ -14560,7 +14585,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.4</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.5</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -14572,13 +14597,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.64.4'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.64.5'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.4</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.5</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -15153,6 +15178,15 @@ function loop(now){
   const raceBefore=s.scene==='kitchen'&&s.kitchen?.run,priorRaceTime=raceBefore?.t;
   const kitchenBefore=s.scene==='kitchen'?s.kitchen.phase:'';
   const previousFinger=s.finger,priorStamp=s.diary.stamp,priorTime=priorStamp?.t||0,priorHug=s.diary.hug?.t||0;
+  // Keep the morning card visible without skipping the first note when
+  // the tutorial was dismissed before the opening or gift cue finished.
+  if(s.flow?.kind==='dawn'&&audio?.state==='running'){
+   // A network failure must never hold the morning screen indefinitely.
+   const cue=goodsCues[0];
+   if(cue&&!cue.buffer&&audio.currentTime-cue.requested>3)stopGoodsCue();
+   if(openingSource&&!openingDownbeat&&audio.currentTime-openingRequested>3)stopOpening();
+   if(goodsCues.length||openingSource)dt=Math.min(dt,Math.max(0,.18-s.flow.t));
+  }
   while(dt>0){const step=Math.min(dt,.04);tick(s,step,!!press?.catTap);dt-=step}
   if(s.quiz&&quizCall(s.quiz)>previousCall)touchSound('meow');
   if(s.quiz?.phase==='affection'&&s.life.phase==='headRub'&&previousLife!=='headRub')touchSound('nuzzle',1);
@@ -15286,7 +15320,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.64.4';
+ const version='0.64.5';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
