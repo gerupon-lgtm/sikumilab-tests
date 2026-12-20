@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.64.0"><link rel="manifest" href="./manifest.webmanifest?v=0.64.0">
+<link rel="icon" href="./icon.svg?v=0.64.1"><link rel="manifest" href="./manifest.webmanifest?v=0.64.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -431,7 +431,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.64.1</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -877,10 +877,16 @@ function tickBall(s){
 const moleScenes=['ready','watchHoles','pop','moleHit','review','verdict','objection','award','point','end'];
 const moleKinds=['mouse','block','carry','pin','face'];
 const moleSlots=[0,1,2];
-function newMole(speed=1,plan=''){
+function newMole(speed=0,plan=''){
  return {...newMatch(speed,plan),mole:{kind:'mouse',reserved:0,target:1,tap:-1,result:''}};
 }
-const moleRanges=[[.9,1.4],[.55,.95],[.35,.65]];
+const moleRanges=[[1.35,1.95],[.95,1.4],[.55,.95]];
+// Accept in-progress rounds saved before the difficulty adjustment.
+const legacyMoleMin=[.9,.55,.35];
+function moleHint(a){
+ if(a.speed!==0||a.phase!=='pop'||a.mole.kind==='face'||a.mole.kind==='pin'&&a.t<.56||a.t>=moleLimit(a)-1/30)return -1;
+ return a.mole.target;
+}
 function nextMole(a,forced='',random=Math.random,nature=''){
  // Choose once so reloads and animation frames never reroll a race.
  const playful=nature==='playful',careful=nature==='sensitive';
@@ -928,7 +934,7 @@ function tickMole(s){
 function validMole(a){
  const b=a.mole;
  if(a.streak!==undefined&&(!Number.isInteger(a.streak)||a.streak<0||a.streak>a.me))return false;
- if(b?.delay!==undefined&&(!Number.isFinite(b.delay)||b.delay<moleRanges[a.speed][0]||b.delay>moleRanges[a.speed][1]||
+ if(b?.delay!==undefined&&(!Number.isFinite(b.delay)||b.delay<legacyMoleMin[a.speed]||b.delay>moleRanges[a.speed][1]||
     ![b.fumble,b.chase,b.double].every(x=>typeof x==='boolean')))return false;
  if(b?.at!==undefined&&(!Number.isFinite(b.at)||b.at<0||b.at>3))return false;
  if(!b||a.ball!==undefined||a.held||a.early||a.plan==='bored'||!moleKinds.includes(b.kind)||
@@ -9246,6 +9252,9 @@ function drawMole(s){
   const x=moleX[i],reserved=!ready&&!end&&i===b.reserved;
   oval(x,245,49,31,'#ffcb7c','#ac5936');oval(x,240,47,29,'#703944');
   oval(x,235,44,22,ink,ink);
+  if(i===moleHint(a)){
+   block(x-15,163,30,28,gold);text('！',x,178,21,ink);
+  }
   if(reserved){
    block(x-34,169,68,23,gold);text('予約済み',x,181,13,ink);
    for(let j=0;j<5;j++)r(x-9+2*j,193+2*j,18-j*4,2,gold);
@@ -10779,7 +10788,7 @@ function hud(){
  s.scene==='food'?row(btn('leave','戻る'),btn('serve',empty?'器に出す':'器に足す','sun')):
  s.scene==='toy'?row(gripButton(),btn('leave','片づける')):
  s.touch.phase==='content'?row(btn('leave','そっと手を引く','mint')):
- row(btn('leave','部屋に戻る'),petLocked(s.touch)?'':btn('finger',s.finger?'指を引く':'指をさしだす','mint'),!s.finger&&!petLocked(s.touch)?btn('scent','匂いをかぐ','sun'):'')+(canHug?row(btn('hug','抱っこ'),btn('dojo','ねこぱんち'),canSniff?btn('sniff','猫吸い\nあと '+rank.available+' 回','sniff'):sniffHelp)+row(btn('ballGame','ボール遊び','sun'),btn('moleGame','もぐらたたき','sun')):''))+mealNote;
+ row(btn('leave','部屋に戻る'),petLocked(s.touch)?'':btn('finger',s.finger?'指を引く':'指をさしだす','mint'),!s.finger&&!petLocked(s.touch)?btn('scent','匂いをかぐ','sun'):'')+(canHug?row(btn('hug','抱っこ'),btn('dojo','ねこぱんち'),canSniff?btn('sniff','猫吸い\nあと '+rank.available+' 回','sniff'):sniffHelp)+row(btn('ballGame','ボール遊び','sun'),btn('moleGame','ネズミ争奪戦','sun')):''))+mealNote;
  if(s.match)updateHandPad(s.match);
  if(!taskLabel)stage.setAttribute('aria-label',inLap(s)?'膝の上で寝ている。床をタップして立ち上がる':s.intro?'青い服があなたです。床をタップして移動':{match:s.match?.mole?moleHelp:s.match?.ball?ballHelp:'ねこぱんち道場。長押しで手を開き、離すと引っ込める',hug:'両手で抱き上げる',sniff:'猫の表情を見て、顔を寄せるか手を引く',room:'家の中。右上に扉、左に通販の箱。左上に器、右下に机とトイレ、左下にベッド、上に水、下中央に台所。床を押して移動。猫は１回で遊ぶ、２回でなでる',food:empty?'器をタップしてご飯を出す':'器をタップしてご飯を足す',pet:s.scent?'肉球か鼻先をタップして匂いをかぐ':'猫をなでる',toy:'画面下の黄色い持ち手をドラッグして、棒の先の羽を動かす。捕まっても引っ張れる'}[s.scene]);
 }
@@ -10944,11 +10953,11 @@ function help(){
    '肉球20個で１枚満了。余りは次のカードに繰り越します。ランクごとに必要な枚数がたまると昇格。カード全体が自動で出るのは満了・昇格のときです。',
    rank.next?'今は「'+esc(rank.title)+'」。次の「'+esc(rank.next)+'」まであと'+rank.left+'個です。':'今は最高位の「'+esc(rank.title)+'」です。')+
   topic('ミニゲーム',
-   '食事の前後に「なでる」→「ねこぱんち」「ボール遊び」「もぐらたたき」のいずれか。速さを選び「'+esc(s.name)+'と遊ぶ」で開始します。',
+   '食事の前後に「なでる」→「ねこぱんち」「ボール遊び」「ネズミ争奪戦」のいずれか。速さを選び「'+esc(s.name)+'と遊ぶ」で開始します。',
    '<b>ねこぱんち道場</b>　３本先取。'+dojoHelp+' 手を出さずに10秒待つと勝負はおしまい。判定後は「次のパーを押しておく」を長押しして次の一本に備えられます。',
    '足首にちょいっ、追いかけっこ、遊びの催促、なでているときの猫キックから誘われることも。「勝負を受ける」で道場へ。待つと見送れます。',
    '<b>バウンドキャッチボール</b>　３点先取。「ボールを投げる」をタップ。'+ballHelp,
-   '<b>もぐらたたき「下僕、そこ！」</b>　「なでる」→「もぐらたたき」。'+moleHelp,
+   '<b>ネズミ争奪戦「下僕、そこ！」</b>　「なでる」→「ネズミ争奪戦」。'+moleHelp,
    '箱に入ったとき、ソファから出たとき、食事の前後に左下のベッドをタップして座ったとき、猫じゃらしを左右の家具の陰に隠したときにも誘われることがあります。前足が届く前にタップ。猫が空振りしたらもう一度チャンス！',
    '３競技とも判定中は終了できません。猫による審議が始まったら、判定後に「異議あり！」で再審議。「見送る」か５秒待つと判定が確定します。',
    '<b>'+esc(s.name)+'クイズ</b>　食事の前後、部屋でのんびりしていると突然の三択。次の行動、隠れ場所、飛びつく物、お願い、鳴く回数、好きな食べ物や昨日の出来事を当てましょう。鳴く回数は吹き出しでも分かります。正解すると愛猫理解度が１上がり、たまに甘えに来ます。')+
@@ -11276,7 +11285,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.64.1</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -12694,7 +12703,7 @@ function matchPanel(a){
  if(a.mole){
   const live=a.phase==='pop';
   return '<div class="row molePads">'+['左','中央','右'].map((name,i)=>
-   '<button data-act="hole-'+i+'" '+(live?'class="mint"':'disabled')+'>'+name+'</button>').join('')+'</div>'+
+   '<button id="molePad'+i+'" data-act="hole-'+i+'" '+(live?'class="mint"':'disabled')+'>'+name+'</button>').join('')+'</div>'+
    row(matchLocked(a)?'<button disabled>判定中…終了不可</button>':btn('leave','切り上げる'),btn('menu','ひとやすみ'));
  }
  if(a.ball)return '<button id="ballPad" data-act="ballInput" class="holdPad"></button>'+
@@ -12704,7 +12713,17 @@ function matchPanel(a){
 }
 // Keep pointer capture across the countdown and the start of the next hand.
 function updateHandPad(a){
- if(a.mole)return;
+ if(a.mole){
+  if(a.speed===0&&a.phase==='pop'){
+   const hint=moleHint(a);
+   for(const i of moleSlots){
+    const pad=$('molePad'+i);if(!pad)continue;
+    const label=['左','中央','右'][i]+(hint===i?'！':'');
+    if(pad.textContent!==label){pad.textContent=label;pad.className=hint===i?'sun':'mint'}
+   }
+  }
+  return;
+ }
  if(a.ball){updateBallPad(a);return}
  const pad=$('handPad');if(!pad)return;
  const disabled=!a.held&&!handAvailable(a);
@@ -12798,7 +12817,7 @@ function ballCaption(a){
 }
 
 const moleX=[67,180,293];
-const moleHelp='３点先取。猫の前足が届く前に先取り。２連勝すると両手で狙ってきます。猫が見つめる印の穴は予約済み。ネズミが出たら穴か下のボタンをタップ。PCは左から１・２・３。先着１点、同時は猫の１点。前足を叩くと猫に２点、空振りは猫に１点。猫の顔は見送り、手を狙われたら前足が引くまで待ちます。';
+const moleHelp='３点先取。「ゆっくり」は押せる穴とボタンに黄色の「！」が出ます。猫の前足が届く前に先取り。２連勝すると両手で狙ってきます。猫が見つめる印の穴は予約済み。ネズミが出たら穴か下のボタンをタップ。PCは左から１・２・３。先着１点、同時は猫の１点。前足を叩くと猫に２点、空振りは猫に１点。猫の顔は見送り、手を狙われたら前足が引くまで待ちます。';
 function moleInput(i){
  const a=s.match;
  if(popup.open||!a?.mole||a.phase!=='pop')return;
@@ -12808,7 +12827,7 @@ function moleInput(i){
 }
 function moleCaption(a){
  const b=a.mole;
- if(a.phase==='ready')return '下僕、そこ！　３点先取\nネズミをタップ。前足を叩くと猫に２点。';
+ if(a.phase==='ready')return '下僕、そこ！　３点先取\n'+(a.speed===0?'黄色の「！」が出たらネズミをタップ。':'ネズミをタップ。前足を叩くと猫に２点。');
  if(a.phase==='end')return (a.me===3?'下僕':s.name)+'の勝ち！';
  if(a.phase==='watchHoles')return 'じーっ……　'+['左','中央','右'][b.reserved]+'は猫が予約中。';
  if(a.phase==='pop'){
@@ -13205,7 +13224,7 @@ function makePlayer(lengths,version,embedded){
       return r.arrayBuffer();
      });
   const task=bytes.then(data=>audio.decodeAudioData(data)).then(buffer=>{
-   if(id in lengths&&buffer.duration<lengths[id]/44100+(id==='welcome'?-.001:.19))throw Error('Incomplete track');
+   if(id in lengths&&buffer.duration<lengths[id]/44100+(id==='welcome'||id==='mole'?-.001:.19))throw Error('Incomplete track');
    return buffer;
   });
   cache.set(id,task);
@@ -13258,8 +13277,8 @@ function makePlayer(lengths,version,embedded){
    const source=audio.createBufferSource(),gain=audio.createGain();
    source.buffer=buffer;source.loop=true;
    const period=lengths[id]/44100;
-   // The welcome master is a whole, gapless eight-bar MP3.
-   const offset=id==='welcome'?0:.2;
+   // Welcome and the 24-bar swing begin directly on the downbeat.
+   const offset=id==='welcome'||id==='mole'?0:.2;
    source.loopStart=offset;source.loopEnd=offset+period;
    source.connect(gain);gain.connect(gameOutput());
    const track={id,source,gain,period};
@@ -13277,7 +13296,7 @@ function makePlayer(lengths,version,embedded){
    gain.gain.setValueAtTime(0,begin);
    // Preserve the downbeat. Only a mid-phrase resume needs a long fade.
    // Toy and pet have 45 ms before the first beat, including paired switches.
-   const attack=pos>0&&id!=='dojo' ? .2 : paired ? .045 : .01;
+   const attack=pos>0&&id!=='dojo'&&id!=='mole' ? .2 : paired ? .045 : .01;
    const attackEnd=begin+attack;
    gain.gain.linearRampToValueAtTime(volume,attackEnd);
    source.start(begin,offset+pos);
@@ -13303,7 +13322,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.0',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.64.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -13422,7 +13441,7 @@ function syncMusic(){
  }
  if(s.match){
   if(['ready','end','leave','retired'].includes(s.match.phase))music.stop(false);
-  else music.play('dojo',.42);
+  else music.play(s.match.mole?'mole':'dojo',.42);
   return;
  }
  const flow=s.flow?.kind;
@@ -14333,7 +14352,7 @@ function registerChecks(){
   throwBall(a,kind==='draw'?'leave':kind==='review'?'roll':kind);
   if(kind==='review'){prepareUntil(v,()=>canCatch(a));reachBall(a)}
  });
- group='もぐらたたき「下僕、そこ！」';
+ group='ネズミ争奪戦「下僕、そこ！」';
  for(const [id,label] of [['move','荷解きの箱から勝負'],['box','箱の穴から前足'],['sofa','ソファの下のネズミ'],['bed','布団の下で動く足'],['wand','家具に隠した猫じゃらし']]){
   add('mole-'+id,label,'「勝負を受ける」で対戦。８秒待つと元の遊びに戻ります。',v=>{
    if(id==='box'){
@@ -14456,7 +14475,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.64.1</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -14468,13 +14487,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.64.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.64.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.64.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -15181,7 +15200,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.64.0';
+ const version='0.64.1';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
