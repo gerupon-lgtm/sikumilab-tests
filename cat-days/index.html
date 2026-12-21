@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.73.3"><link rel="manifest" href="./manifest.webmanifest?v=0.73.3">
+<link rel="icon" href="./icon.svg?v=0.73.4"><link rel="manifest" href="./manifest.webmanifest?v=0.73.4">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -484,7 +484,7 @@ button:enabled:active{background:#49466c}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.73.3</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.73.4</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -5730,6 +5730,9 @@ function ownerHair(gender,front=false){
  }
  g.restore();
 }
+function ownerShoe(x,y){
+ block(x,y,14,9,cream);r(x+2,y+4,10,2,'#d79051');
+}
 function human(s){
  if(s.house?.seated)return seatedOwner(s.p.x,s.p.y,s.devoted??(progress(s.diary).level===titles.length),s.adoption?.gender);
  const {p,look,target,life:l}=s;
@@ -5745,7 +5748,7 @@ function human(s){
  for(let side of [-1,1]){
   let x=side*6-5;
   g.save();if(side===1&&s.life.phase==='grit')g.translate(4,-9);block(x,-17,11,15+side*stride,'#62415a');
-  block(x,-8+side*stride,14,9,cream);r(x+2,-4+side*stride,10,2,'#d79051');g.restore()
+  ownerShoe(x,-8+side*stride);g.restore()
  }
  block(-12,-36,24,23,shirt.shadow);r(-10,-31,19,8,shirt.light);r(-10,-25,20,3,shirt.stripe);
  if(!reaching){
@@ -5953,9 +5956,11 @@ function swatStep(c,p,sign,z,near,t){
  const windup=smooth(t,0,.09)-smooth(t,.09,.22);
  const gap=(Math.round(c.x)-Math.round(p.x))*sign;
  const reach=(near?41:47)*z;
- const x=clamp(gap-clamp(gap,6+31*z,11+reach),-22,22);
+ // Aim the far paw at the toe so only its leading edge disappears.
+ const contact=near?11:15;
+ const x=clamp(gap-clamp(gap,(near?6:contact)+31*z,contact+reach),-22,22);
  const y=clamp(Math.round(p.y)-5+15*z-Math.round(c.y),-19,19);
- return {strike,x:Math.round(c.x)+sign*(3*windup-x*strike),y:Math.round(c.y)+y*strike};
+ return {strike,contact,x:Math.round(c.x)+sign*(3*windup-x*strike),y:Math.round(c.y)+y*strike};
 }
 // Coordinates are relative to planted feet. Keep the hovering paw clear
 // of the chest and its own shadow even at the kitten's scale.
@@ -5981,7 +5986,7 @@ function unfinishedStep(s){
   oval(x,y,edge?6:8,edge?6:8,col,col);
  }
  const {sx,sy,px,py,elbowX,elbowY,wristX,wristY}=raisedForeleg(
-  near,lift,punch,groom,(Math.round(p.x)-x)*sign/z+11,(Math.round(p.y)-5-y)/z);
+  near,lift,punch,groom,((Math.round(p.x)-x)*sign+(step?.contact??0))/z,(Math.round(p.y)-5-y)/z);
  shadow(px,0,8,2);
  function fore(active,colour){
   if(!active){limb(-13,-27,-14,-7,8,colour);paw(-16,-5);return}
@@ -6016,6 +6021,13 @@ function unfinishedStep(s){
  g.restore();
  if(groom>.45)toes();
  g.restore();
+ // Only the facing shoe occludes the far paw. Keep the rest of the
+ // owner behind the cat, including during the windup and withdrawal.
+ if(step&&!near&&!s.house?.seated){
+  const stride=s.target?Math.round(2.5*Math.sin(s.catTime*19)):0;
+  g.save();g.translate(Math.round(p.x),Math.round(p.y)-Math.abs(stride));g.scale(sign,1);
+  ownerShoe(1,-8+stride);g.restore();
+ }
  if(punch===1){
   const tip=x+sign*px*z,h=y+py*z;
   for(const d of [-1,1]){
@@ -12206,7 +12218,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.73.3</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.73.4</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -14288,7 +14300,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.73.3',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.73.4',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -15624,7 +15636,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.73.3</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.73.4</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -15636,13 +15648,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.73.3'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.73.4'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.73.3</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.73.4</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -16383,7 +16395,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.73.3';
+ const version='0.73.4';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
