@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.76.0"><link rel="manifest" href="./manifest.webmanifest?v=0.76.0">
+<link rel="icon" href="./icon.svg?v=0.76.1"><link rel="manifest" href="./manifest.webmanifest?v=0.76.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -490,7 +490,7 @@ button.sun:enabled:active{background:#ffc251}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.76.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.76.1</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -5961,7 +5961,7 @@ function clerkFace(smile){
 const ink='#251e37', cream='#fff1c9', red='#cd384c', aqua='#2d9890', gold='#ffd86d';
 // All floor poses share a world scale. Close-ups have their own camera.
 let roomCatScale=.54,roomAge;
-const shirt={blue:'#498ac5',shadow:'#345b9d',light:'#538ecc',stripe:cream};
+const shirt={blue:'#4589d4',shadow:'#2c5097',light:'#83c3ed',stripe:'#fff5d6',skin:'#ffc38a'};
 function r(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
 function block(x,y,w,h,c,b=ink){
  r(x+2,y,w-4,h,b);r(x,y+2,w,h-4,b);r(x+2,y+2,w-4,h-4,c);
@@ -6030,32 +6030,86 @@ function ownerBody(gender,stride,reaching,grit,time){
   ownerShoe(side===1?1:-13,-8+dy);
  }
 }
-function ownerHair(gender,front=false){
- if(!gender)return;
- g.save();
- if(front)g.translate(0,-12);
- if(gender==='female'){
-  block(-23,-62,15,15,'#632f3a');r(-20,-60,8,4,'#ad5860');
-  block(-18,-57,5,10,gold);
-  for(const x of front?[-19,14]:[-16]){
-   block(x,-50,7,20,'#643036');r(x+2,-48,2,14,'#a65147');
-  }
-  r(-13,-59,18,6,'#71333b');r(-10,-58,10,2,'#de8361');
-  block(-14,-52,9,6,aqua);r(-11,-50,4,2,cream);
- }else if(gender==='male'){
-  block(-14,-63,24,9,'#413048');block(-6,-66,10,8,'#413048');
-  r(-13,-58,22,7,'#413048');r(-9,-60,8,3,'#705066');
-  r(-13,-54,7,12,'#413048');r(-11,-49,4,4,'#705066');
-  if(front)r(10,-55,5,11,'#413048');
-  else r(6,-55,10,5,'#413048');
+// Front and profile use the same fringe, hair clip and palette as people.png.
+// Cache at native resolution so rotations move the whole head as one sprite.
+const ownerHeads=new Map();
+const ownerGender=v=>v.adoption?.gender??v.previewGender??'';
+function ownerHead(gender,profile,smile=false){
+ const key=ownerColumn(gender)+':'+profile+':'+smile;
+ if(ownerHeads.has(key))return ownerHeads.get(key);
+ const tile=document.createElement('canvas');tile.width=48;tile.height=36;
+ const ctx=tile.getContext('2d');
+ const female=gender==='female',male=gender==='male';
+ const hair=female?'#75313b':male?'#452437':'#703838';
+ const shine=female?'#c5593c':male?'#88423d':'#b65b37';
+ const outline='#211b33',skin=shirt.skin,shade='#e99363';
+ function pixels(color,...parts){
+  ctx.fillStyle=color;
+  for(const [x,y,w,h=1] of parts)ctx.fillRect(x,y,w,h);
  }
- g.restore();
+ function rounded(x,y,w,h,r,color){
+  for(let row=0;row<h;row++){
+   const cut=Math.max(0,r-Math.min(row,h-1-row));
+   pixels(color,[x+cut,y+row,w-2*cut]);
+  }
+ }
+ function patch(x,y,w,h,r,color){
+  rounded(x,y,w,h,r,outline);rounded(x+1,y+1,w-2,h-2,r-1,color);
+ }
+ const x=profile?11:7;
+ if(female){
+  patch(x-7,8,15,23,5,hair);
+  pixels(shine,[x-5,14,2,9],[x-3,23,3,2]);
+  pixels(shirt.shadow,[x-1,11,3,6]);
+ }
+ patch(x,1,34,28,8,hair);
+ if(male){
+  pixels(outline,[x+4,2,7,3],[x+18,1,6,3],[x+24,0,6,5]);
+  pixels(hair,[x+5,3,6,3],[x+18,2,10,4],[x+25,1,4,4]);
+ }
+ if(profile){
+  patch(18,10,26,23,4,skin);
+  pixels(outline,[43,20,2,6],[45,22,2,4]);
+  pixels(skin,[42,19,1,7],[43,21,1,4],[44,22,1,3],[45,23,1,2]);
+  pixels(shade,[42,25,3]);
+  pixels(hair,[14,10,13,14],[18,8,25,6],[24,13,7,3],[24,15,4,4],[32,13,3,2]);
+  if(!male)pixels(hair,[36,12,5,3],[40,14,3,3],[27,14,3,4]);
+  patch(20,19,7,8,3,skin);pixels(skin,[25,21,3,5]);pixels(shade,[22,22,2,3]);
+  pixels(outline,[34,19,2,2],[36,20,4,2],[40,19,1,2]);
+  pixels('#f49670',[31,23,2,2],[34,23,2,2]);
+  pixels('#ba4045',[36,27,5,2],[35,26,2,2]);
+ }else{
+  patch(10,9,28,24,4,skin);
+  for(const side of [9,36]){
+   patch(side,20,4,7,1,skin);pixels(skin,[side+1,21,2,5]);
+  }
+  pixels(hair,[9,9,30,5],[10,13,4,6],[35,13,4,6],[17,13,3,3],[25,12,6,3]);
+  if(male)pixels(hair,[22,13,3,4],[31,14,2,2]);
+  else pixels(hair,[13,13,5,3],[22,13,2,2],[32,13,4,5]);
+  for(const eye of [16,29]){
+   if(smile)pixels(outline,[eye-1,21,5,2],[eye,20,3]);
+   else pixels(outline,[eye,20,3,5]);
+  }
+  pixels('#ba4045',[21,27,6,2],[27,26,2,2]);
+ }
+ pixels(shine,[x+7,7,5,2],[x+12,5,8,2],[x+24,8,3,2]);
+ if(female){
+  patch(x+2,10,10,5,1,'#24adb0');
+  pixels('#fff5d6',[x+4,11,5]);
+ }
+ ownerHeads.set(key,tile);
+ return tile;
+}
+// Keep the tip at (0,0) through mirroring, leaning and recoil.
+function ownerProfile(gender,scale){
+ g.imageSmoothingEnabled=false;
+ g.drawImage(ownerHead(gender,true),-46*scale,-23*scale,48*scale,36*scale);
 }
 function ownerShoe(x,y){
  block(x,y,14,9,cream);r(x+2,y+4,10,2,'#d79051');
 }
 function human(s){
- if(s.house?.seated)return seatedOwner(s.p.x,s.p.y,s.devoted??(progress(s.diary).level===titles.length),s.adoption?.gender);
+ if(s.house?.seated)return seatedOwner(s.p.x,s.p.y,s.devoted??(progress(s.diary).level===titles.length),ownerGender(s));
  const {p,look,target,life:l}=s;
  const facing=s.cat.x<p.x?-1:1;
  const rescue=l.phase==='curtain-climb'&&s.house.helping&&l.time>=6.85;
@@ -6066,14 +6120,14 @@ function human(s){
   target&&Math.abs(target.x-p.x)>1?Math.sign(target.x-p.x):showClue(s)?-1:look?facing:-facing;
  const stride=target||rounding?Math.round(2.5*Math.sin(s.catTime*19)):0;
  shadow(p.x,p.y,17,5);g.save();g.translate(Math.round(p.x),Math.round(p.y)-Math.abs(stride));g.scale(dir,1);
- ownerBody(s.adoption?.gender,stride,reaching,l.phase==='grit',s.catTime||0);
+ ownerBody(ownerGender(s),stride,reaching,l.phase==='grit',s.catTime||0);
  if(rescue){
   // Raise the sleeve from the shoulder, then support the descending cat.
   const reach=smooth(l.time,6.85,7.14)-smooth(l.time,7.79,8);
   const hx=6+(s.cat.x-p.x-10)*reach,hy=-16+Math.max(-42,s.cat.y-p.y+14)*reach;
   const ex=6+13*reach,ey=-23+Math.max(-17,(hy+27)*.55)*reach;
   limb(4,-30,ex,ey,5,shirt.blue);
-  limb(ex,ey,hx,hy,4,'#ffbf84');oval(hx,hy,5,4,'#ffbf84');
+  limb(ex,ey,hx,hy,4,shirt.skin);oval(hx,hy,5,4,shirt.skin);
  }
  g.restore()
 }
@@ -6240,7 +6294,7 @@ function roomHand(s){
  g.translate(x,y);g.rotate(1.47*(1-reach)+(bite?.36:.1)*reach);
  r(-3,-4,2,8,shirt.stripe);
  g.scale(.55+.45*reach,1);
- shape([1,-3,7,-4,13,-2,14,0,13,2,9,2,7,4,3,3,1,2],'#ffbf84',ink,1.8);
+ shape([1,-3,7,-4,13,-2,14,0,13,2,9,2,7,4,3,3,1,2],shirt.skin,ink,1.8);
  r(4,-2,5,1,'#ffebbf');r(6,1,4,1,'#ca754f');
  g.restore();
 }
@@ -6478,14 +6532,14 @@ function paintRoom(s){
  if(s.target&&!press?.stick){let a=s.target;r(a.x-5,a.y,12,3,cream);r(a.x,a.y-5,3,12,cream)}
  if(l.phase==='wormTrap'){human(s);wormPose(s);return}
  if(l.phase==='lapDown'){
-  seatedOwner(p.x,p.y,s.devoted??(!!s.diary&&progress(s.diary).level===titles.length),s.adoption?.gender);
+  seatedOwner(p.x,p.y,s.devoted??(!!s.diary&&progress(s.diary).level===titles.length),ownerGender(s));
   blanketFeet(s);
   shadow(c.x,c.y,19,4);
   cat(c.x,c.y-lapLift(l.time),l.time<.12?19:l.time<.39?10:20,roomCatScale,l.right);
   return;
  }
  if(l.phase==='bedMole'){
-  seatedOwner(p.x,p.y,s.devoted??(!!s.diary&&progress(s.diary).level===titles.length),s.adoption?.gender);
+  seatedOwner(p.x,p.y,s.devoted??(!!s.diary&&progress(s.diary).level===titles.length),ownerGender(s));
   momentArt(s);return;
  }
  if(sitting.includes(l.phase))return lapPose(s);
@@ -6864,7 +6918,7 @@ function drawToy(s){
 // Local axes run from fingertip to cuff. Draw beneath the gripping paws.
 function sleeve(x,y,angle,scale){
  g.save();g.translate(x,y);g.rotate(angle);g.scale(scale,scale);
- const skin='#ffbd88',dark='#da7853';
+ const skin=shirt.skin,dark='#da7853';
  block(32,-9,150,19,shirt.blue);r(36,4,144,4,shirt.shadow);
  block(31,-11,9,23,shirt.blue);r(34,-9,2,19,shirt.stripe);
  block(13,-10,21,21,skin);r(17,5,14,4,dark);
@@ -6913,9 +6967,9 @@ function drawGreeting(s){
  const tip=Math.round(-7+(90-(shy?0:10)*walkIn+34*lean)*reach);
  g.save();g.translate(tip,Math.round(223+7*(1-lean)+10*(1-reach)));
  block(-150,5,99,54,'#e69868');
- block(-97,-9,91,21,'#ffc48a');
- oval(-9,1,10,10,'#ffc48a');r(-23,-7,15,17,'#ffc48a');
- r(-91,6,37,9,'#ffc48a');r(-18,-5,10,3,'#ffdeae');
+ block(-97,-9,91,21,shirt.skin);
+ oval(-9,1,10,10,shirt.skin);r(-23,-7,15,17,shirt.skin);
+ r(-91,6,37,9,shirt.skin);r(-18,-5,10,3,'#ffdeae');
  for(let i=0;i<3;i++)block(-85,11+15*i,37-i*3,18,'#f8b783');
  block(-156,3,64,62,shirt.blue);r(-153,51,59,12,shirt.shadow);r(-104,5,6,58,shirt.stripe);
  g.restore();
@@ -7302,7 +7356,7 @@ function drawMeal(s){
  const x=-17+96*reach,y=191+12*tip;
  g.save();g.translate(x,y);g.rotate(tip*.95);
  block(-119,-5,77,12,'#69c7bd');
- block(-104,-15,31,28,'#ffbb83');block(-227,-17,135,33,shirt.blue);r(-102,-15,4,27,shirt.stripe);
+ block(-104,-15,31,28,shirt.skin);block(-227,-17,135,33,shirt.blue);r(-102,-15,4,27,shirt.stripe);
  block(-92,-15,25,12,'#ffcb91');r(-84,-5,3,14,'#d98256');
  for(let i=0;i<Math.ceil(10*(1-clamp((t-.63)/1.02,0,1)));i++)
   block(-48+i%5*8,-7-6*Math.floor(i/5),10,10,i%2?'#c37137':'#ffa850','#743728');
@@ -7528,7 +7582,7 @@ function drawSniff(s){
 // A pair of upturned palms. Reflect the whole wrist (including its thumb),
 // then bend the sleeve down towards the player as the cat comes up.
 function cradleHand(x,y,side,tilt,bend){
- const skin='#ffbf89',warm='#ed935e';
+ const skin=shirt.skin,warm='#ed935e';
  g.save();g.translate(Math.round(x),Math.round(y));g.scale(side*1.6,1.6);
  g.rotate(tilt);
  g.save();g.translate(34,0);g.rotate(bend);
@@ -7641,19 +7695,19 @@ function drawHug(s){
 }
 
 // The origin is the tip of the player's nose. Mirror only the profile.
-function scentProfile(x,y,side,flinch){
+function scentProfile(x,y,side,flinch,gender){
  g.save();g.translate(Math.round(x),Math.round(y));g.scale(side,1);g.rotate(-.13*flinch);
- const skin='#ffbf87',hair='#733c35';
- oval(-112,108,63,54,shirt.blue);r(-174,108,125,155,shirt.blue);r(-155,79,94,7,shirt.stripe);
- block(-114,20,56,49,skin);
- shape([-119,-71,-42,-75,-19,-56,-18,-22,-2,-5,0,2,-5,7,-19,8,-20,33,-34,45,-94,44,-126,9],skin,ink,4);
- shape([-137,13,-147,-67,-116,-96,-53,-99,-17,-85,-10,-57,-42,-62,-51,-40,-66,-48,-76,3,-108,2,-115,20],hair,ink,4);
- r(-108,-88,46,8,'#aa5b3d');r(-62,-83,21,7,'#aa5b3d');
- oval(-84,0,14,17,skin);r(-90,-6,8,12,'#e88e62');
- shape([-53,-25,-44,-21,-34,-25],null,ink,4);
- shape([-46,17,-37,23,-27,20],null,ink,4);
- for(let i=0;i<3;i++)r(-58+i*7,-6,4,8,'#fb806b');
- r(-15,1,7,4,'#cf704c');
+ block(-110,18,52,52,shirt.skin);
+ // Step the collar and shoulder in the same four-pixel grid as the face.
+ const shoulder=[-168,230,-168,88,-164,88,-164,76,-156,76,-156,68,
+  -148,68,-148,60,-132,60,-132,56,-116,56,-116,48,-56,48,-56,56,
+  -48,56,-48,64,-40,64,-40,76,-36,76,-36,230];
+ shape(shoulder,shirt.blue,ink,4);
+ r(-116,50,60,8,shirt.shadow);r(-108,58,44,4,shirt.light);
+ r(-52,76,10,154,shirt.shadow);r(-44,80,6,150,shirt.shadow);
+ r(-166,90,114,16,shirt.stripe);r(-166,110,114,4,shirt.light);
+ r(-52,90,14,16,shirt.light);
+ ownerProfile(gender,4);
  g.restore();
 }
 // The elbow stays by the ribs. The forearm lifts toward the viewer,
@@ -7750,7 +7804,7 @@ function drawScent(s){
  if(part&&lean>0){
   // Keep the human full size, anchored at the nose in the cat's coordinates.
   g.save();g.translate(x,y);g.scale(1/scentScale,1/scentScale);
-  scentProfile(0,0,side,recoil);g.restore();
+  scentProfile(0,0,side,recoil,ownerGender(s));g.restore();
  }
  for(const {u,v,angle,tuck,roll,elbowX,elbowY,wristX,wristY} of arms){
   // The forearm passes in front of the chin as the cat lifts the paw.
@@ -9049,23 +9103,18 @@ function protestTail(curl,t,hits=tailHits){
  }
 }
 // Anchor the profile at the nose. The shoulders follow a shallower arc.
-function napVisitor(x,y,lean,punch){
+function napVisitor(x,y,lean,punch,gender){
  g.save();g.translate(x,y);g.scale(-1,1);
- const skin='#ffbf89';
+ const skin=shirt.skin;
  g.save();g.translate(10,5);g.rotate(.14*(1-lean));
  shape([-219,-172,-107,-154,-60,-118,-39,-90,-43,-58,-63,-42,-113,-44,-206,-83],shirt.blue,ink,3);
+ shape([-180,-104,-72,-83,-78,-73,-181,-94],shirt.stripe,null);
  shape([-122,-51,-97,-51,-82,-59,-76,-74,-82,-89,-100,-96,-125,-93],shirt.light,shirt.shadow,3);
  shape([-71,-56,-58,-83,-18,-78,-12,-36,-45,-32],skin,ink,3);
  shape([-74,-57,-60,-86,-52,-80,-62,-49],shirt.shadow,ink,2);
  g.restore();
- g.rotate(.68+.43*lean-punch*.33);g.scale(1.36,1.36);g.translate(-3,15);
- oval(-30,-31,32,33,'#743932');
- shape([-41,-41,-8,-36,-3,-20,3,-15,0,-11,-4,-11,-5,-4,-10,0,-28,-3,-40,-16],skin,ink,2);
- shape([-57,-30,-49,-51,-15,-54,1,-40,2,-28,-5,-31,-5,-26,-14,-33,-19,-23,-30,-25,-37,-13,-48,-21], '#743932',ink,2);
- r(-44,-48,22,4,'#ac5735');r(-51,-43,10,4,'#ac5735');
- oval(-33,-18,5,6,skin);r(-21,-12,7,4,'#ee886b');
- shape([-19,-22,-15,-18,-10,-19],null,ink,2);
- r(-12,-6,6,2,ink);
+ g.rotate(.68+.43*lean-punch*.33);
+ ownerProfile(gender,2.5);
  g.restore();
 }
 const bowlBreath=t=>Math.sin(t*2.8);
@@ -9096,7 +9145,7 @@ function drawNapClose(s){
   const lean=a.tried?smooth(t,.04,.91)*(1-retreat):0;
   const nest=lean*Math.sin(Math.max(0,t-.91)*8);
   const noseX=201+127*(1-lean),noseY=139-145*(1-lean)**2-27*(1-lean)+2*nest;
-  napVisitor(noseX,noseY,lean,kind==='swat'?retreat:0);
+  napVisitor(noseX,noseY,lean,kind==='swat'?retreat:0,ownerGender(s));
   if(lean>.7&&kind!=='swat'&&kind!=='push'){
    for(let j=0;j<3;j++){
     const u=(t*2+j/3)%1;
@@ -9127,7 +9176,7 @@ function drawNapClose(s){
    g.save();g.translate(180,250-4.12*4);g.scale(4.12*.56,4.12*.56);
    g.translate(-19,Math.round(-28+bowlBreath(2+elapsed)));g.rotate(.31);
    oval(-3,11,5,3,ink);
-   r(-3,10,5,2,'#ffbd88');canine(r,-6,9,true,-1);
+   r(-3,10,5,2,shirt.skin);canine(r,-6,9,true,-1);
    g.restore();spark(137,188,7);
   }
  }
@@ -9384,28 +9433,21 @@ function floorTool(head,mop){
 function seatedOwner(x,y,devoted,gender){
  g.save();g.translate(x,y);shadow(0,0,35,6);
  block(-19,-48,38,42,shirt.shadow);r(-15,-43,30,31,shirt.blue);
- r(-15,-33,30,4,cream);
+ r(-15,-35,30,6,shirt.stripe);r(-15,-28,30,1,shirt.light);
  for(const sign of [-1,1]){
   const a=sign*22;
-  oval(a,-13,12,14,'#775472');block(a-8,-4,17,9,'#fff1d9');
+  oval(a,-13,12,14,'#374978');block(a-8,-4,17,9,shirt.stripe);r(a-6,0,13,2,'#e6954c');
   // Hands rest on the knees. The thumbs point in towards the lap.
   g.save();g.scale(sign,1);
   limb(21,-41,29,-28,7,shirt.blue);
   shape([24,-27,33,-29],null,shirt.stripe,2);
   shape([25,-25,31,-25,31,-19,28,-15,23,-15,22,-17,23,-20,20,-19,20,-22],
-   '#ffbf89',ink,1.8);
+   shirt.skin,ink,1.8);
   r(26,-24,3,2,'#ffe5b8');r(25,-18,1,3,'#cb7652');r(28,-19,1,3,'#cb7652');
   g.restore();
  }
- block(-18,-73,36,31,'#743932');block(-15,-64,30,23,'#ffbf86');
- r(-15,-66,30,7,'#743932');r(-13,-70,20,3,'#b65f3b');r(-7,-62,6,6,'#743932');
- ownerHair(gender,true);
- for(const a of [-8,7]){
-  r(a-4,-49,7,3,'#fa8668');
-  if(devoted)shape([a-3,-53,a,-56,a+3,-53],null,ink,2);
-  else r(a-1,-55,3,5,ink);
- }
- shape([-3,-48,0,-46,3,-48],null,ink,1.5);
+ g.imageSmoothingEnabled=false;
+ g.drawImage(ownerHead(gender,false,devoted),-24,-75);
  if(devoted){
   shape([19,-61,15,-65,16,-68,19,-67,22,-68,23,-65],'#f45064',ink,1);
  }
@@ -9457,7 +9499,7 @@ function trapArm(s,bite){
  const cuffX=shoulderX-arm*Math.cos(direction),cuffY=shoulderY-arm*Math.sin(direction);
  limb(shoulderX,shoulderY,cuffX,cuffY,8,shirt.blue);
  g.save();g.translate(cuffX,cuffY);g.rotate(direction);
- block(-25,-8,28,17,'#ffbd88');oval(-23,0,9,8,'#ffbd88');
+ block(-25,-8,28,17,shirt.skin);oval(-23,0,9,8,shirt.skin);
  block(-4,-10,10,21,shirt.blue);r(-2,-8,2,17,shirt.stripe);
  g.restore();
 }
@@ -9550,7 +9592,7 @@ function wormPose(s){
 }
 function lapPose(s){
  const {p,life:l}=s,t=l.time,m=l.phase,x=p.x,y=p.y;
- seatedOwner(x,y,s.devoted??(!!s.diary&&progress(s.diary).level===titles.length),s.adoption?.gender);
+ seatedOwner(x,y,s.devoted??(!!s.diary&&progress(s.diary).level===titles.length),ownerGender(s));
  blanketFeet(s);
  if(m==='sitDown'||m==='lapHop'){
   const jump=m==='lapHop'?clamp((lapHopTime(l)-.18)/.55,0,1):0;
@@ -10001,8 +10043,8 @@ function drawVisit(s){
   const y=309-(93-76*(1-lifeSize(s)))*lift*(1-.76*turn)+18*smooth(u,1.2,1.85);
   block(154,y+26,64,154,shirt.blue);
   block(154,y+36,64,11,shirt.stripe);
-  for(let i=0;i<4;i++)limb(153+i*17,y+4,153+i*17,y-19+Math.abs(i-1)*4,10,'#ffbf84');
-  oval(182,y+7,38,26,'#ffbf84');limb(151,y+12,136,y-3,10,'#ffbf84');
+  for(let i=0;i<4;i++)limb(153+i*17,y+4,153+i*17,y-19+Math.abs(i-1)*4,10,shirt.skin);
+  oval(182,y+7,38,26,shirt.skin);limb(151,y+12,136,y-3,10,shirt.skin);
   if(result!=='eat'||u<1.12){
    oval(180,y-9,10,7,'#ba572b');r(176,y-13,6,3,gold);
   }else if(u<1.75)for(const d of [-1,1])r(180+18*d,y-17,4,4,gold);
@@ -11797,6 +11839,8 @@ function endTrial(){
  close();
 }
 function startTrial(state,showCard=false,check=null){
+ // Use the player's appearance without adding a new adoption to a trial.
+ state.previewGender=ownerGender(normal??s);
  if(check&&!check.id.startsWith('mole-'))skipMoleOffers.add(state);
  if(showCard||['promotion','rollover','water','quiet-stamp'].includes(check?.id))standardTrials.add(state);
  if(!check&&!state.adoption){
@@ -12880,7 +12924,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.76.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.76.1</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -14795,6 +14839,7 @@ function playEntry(now){
  const f=v.e.frames[i],copy=frameState(f,v.e.day);
  if(v.e.id==='slipOut'&&copy.diary?.hug)copy.diary.hug.t=Math.min(5,copy.diary.hug.t+v.elapsed%100/1000);
  copy.coatId=v.e.coatId??defaultCoat;
+ copy.previewGender=ownerGender(s);
  // Before stages were recorded, adopted cats stayed kittens indefinitely.
  copy.previewAge=v.e.stage??(s.adoption?'kitten':'adult');
  withCatStyle(copy.coatId,()=>paintAlbumFrame(v,f,copy,i));
@@ -15133,7 +15178,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.76.0',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.76.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -16504,7 +16549,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.76.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.76.1</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -16516,13 +16561,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.76.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.76.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.76.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.76.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -17281,7 +17326,7 @@ Promise.all([sheet.decode(),peopleSheet.decode(),home.decode(),hands.decode()]).
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.76.0';
+ const version='0.76.1';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
