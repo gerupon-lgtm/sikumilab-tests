@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.75.0"><link rel="manifest" href="./manifest.webmanifest?v=0.75.0">
+<link rel="icon" href="./icon.svg?v=0.75.1"><link rel="manifest" href="./manifest.webmanifest?v=0.75.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -487,7 +487,7 @@ button.sun:enabled:active{background:#ffc251}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="say" role="status"></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.75.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.75.1</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -2093,8 +2093,36 @@ function startGuest(v,i,random=Math.random){
  v.visit={kind:'guest',i,phase:'arrive',t:0,spot:Math.floor(random()*3),miss:-1,
   gift:p.gifts||random()<.24,rare,door:i>=9||i===5&&turn>1&&random()<.35/turn,
   absent:i===11&&random()<.65,variant:(turn-1)%4,trust:p.bond,
-  roll:random(),approach:random(),result:i>=9?'drop':'apart',held:0};
+  arrivalRoll:random(),roll:random(),approach:random(),result:i>=9?'drop':'apart',held:0};
  return true;
+}
+// Decide whether the cat retreats at the door. Once found, the cat stays in view.
+function guestGreeting(v,a){
+ const type=v.guests.people[a.i].type;
+ const shy=[.13,.74,.16,.35,.2,.72,.18,.46,.24][type];
+ const chance=shy+(v.nature==='sensitive'?.15:0)-Math.min(.22,a.trust*.045);
+ return !a.door&&a.arrivalRoll<chance?'hide':guestIndoor(a);
+}
+function guestIndoor(a){
+ if(a.i>=9)return 'delivery';
+ return a.i>=3||a.gift?'special':'meet';
+}
+const chefDishes=['だし巻き卵','豚の角煮','おでん','猫用のゆでささみ'];
+function neighborItem(v,a){
+ const n=v.guests.people[5].count;
+ return {studio:'みかん',one:'焼きたてのパン',two:'特売のチラシ',garden:'自家製のお漬物',loft:'星形の置物',house:n%3?'きゅうり':'ナス'}[homeId(v)];
+}
+// Both the caption and the drawing read the same object throughout the visit.
+function guestItem(v,a){
+ const {i,phase:m,variant:k}=a;
+ if(['arrive','hide','name'].includes(m))return null;
+ const open=m!=='special'&&m!=='delivery';
+ if(i<3)return a.gift?{kind:'snack',label:'猫用のおやつ',open}:null;
+ if(i===3)return {kind:'dish',label:chefDishes[k],open};
+ if(i===5)return {kind:'neighbor',label:neighborItem(v,a),open};
+ if(i===8)return {kind:'basket',label:k%2||a.rare?'高級猫缶とお惣菜':'猫缶・お惣菜・おそろいの毛布',open};
+ if(i===11)return {kind:'parcel',label:'猫用のブラシ',open};
+ return null;
 }
 function guestPhase(a,phase){a.phase=phase;a.t=0}
 function recordGuest(v){
@@ -2117,12 +2145,12 @@ function guestStep(v,id){
   if(id!=='later')return false;
   endGuest(v);
  }else if(id==='bye'){
-  if(i>=9&&m!=='delivered')return false;
+  if(m==='arrive'||i===6&&m==='after'||i>=9&&m!=='delivered')return false;
   if(m==='hold')a.result=a.t>=2?'hug':'slip';
   recordGuest(v);
   if(i<3&&!p.name)go('name');else endGuest(v);
  }else if(m==='arrive'&&id==='open'){
-  go(i>=9?'delivery':i>=3||a.gift?'special':'hide');
+  go(guestGreeting(v,a));
  }else if(m==='delivery'&&id==='receive')go('delivered');
  else if(m==='special'&&id==='act'){
   if(i===3&&a.variant===3)v.guests.specialMeal=v.day+1;
@@ -2130,9 +2158,13 @@ function guestStep(v,id){
   go('after');
  }
  else if(m==='after'&&id==='back'&&i===6)go('return');
- else if(['after','return'].includes(m)&&id==='find'&&!a.door)go('hide');
+ else if(m==='after'&&i===8&&id==='photo'&&(a.rare||a.variant%2))go('photo');
+ else if((m==='after'&&i!==6&&!(i===8&&(a.rare||a.variant%2))||m==='return'||m==='photo')&&id==='meet'&&!a.door)go('meet');
  else if(m==='hide'&&['0','1','2'].includes(id)){
-  if(+id===a.spot)go('meet');else a.miss=+id;
+  if(+id===a.spot){
+   // Old saves entered the search after the guest's special action.
+   a.found=true;go(a.arrivalRoll===undefined?'meet':guestIndoor(a));
+  }else a.miss=+id;
  }else if(m==='meet'&&id==='hold'){
   const chance=[.94,.18,.78,.54,.82,.09,.86,.43,.74][type]+a.trust*.025-(v.nature==='sensitive'?.07:0);
   if(a.roll>chance){a.result='flee';go('away')}
@@ -2158,7 +2190,7 @@ function tickGuest(v,dt){
   guestPhase(a,close?'near':'quiet');
  }
 }
-const guestPhases=['arrive','special','after','return','hide','meet','watch','away','near','quiet','hold','happy','name','delivery','delivered'];
+const guestPhases=['photo','arrive','special','after','return','hide','meet','watch','away','near','quiet','hold','happy','name','delivery','delivered'];
 function validGuests(v){
  const b=v.guests,a=v.visit?.kind==='guest'?v.visit:null;
  if(b===undefined)return !a;
@@ -2174,7 +2206,9 @@ function validGuests(v){
  if(a.approached!==undefined&&a.approached!==true)return false;
  return int(a.i)&&a.i<12&&guestPhases.includes(a.phase)&&
   (a.i>=9?['arrive','delivery','delivered'].includes(a.phase):!['delivery','delivered'].includes(a.phase))&&
-  (a.phase!=='name'||a.i<3)&&int(a.spot)&&a.spot<3&&[-1,0,1,2].includes(a.miss)&&
+  (a.phase!=='photo'||a.i===8)&&(a.phase!=='name'||a.i<3)&&
+  (a.arrivalRoll===undefined||Number.isFinite(a.arrivalRoll)&&a.arrivalRoll>=0&&a.arrivalRoll<=1)&&
+  (a.found===undefined||a.found===true)&&int(a.spot)&&a.spot<3&&[-1,0,1,2].includes(a.miss)&&
   ['rare','door','absent','gift'].every(k=>typeof a[k]==='boolean')&&int(a.variant)&&a.variant<4&&
   int(a.trust)&&a.trust<=10&&Object.hasOwn(guestOutcomes,a.result)&&
   [a.roll,a.approach].every(n=>Number.isFinite(n)&&n>=0&&n<=1)&&
@@ -9994,7 +10028,7 @@ function vacuumReaction(s){
  }
 }
 
-const guestSpots=[{x:55,y:83},{x:167,y:154},{x:53,y:312}];
+const guestSpots=[{x:55,y:83},{x:171,y:84},{x:53,y:312}];
 function guestSprite(i,x,y,pose,t,home,turn=0){
  const local=homeIds.indexOf(home);
  const coat=['#53b9ae','#de6754','#9471bc','#f5efdc','#a94268',['#53a26c','#d2af78','#dd7043','#776297','#604d85','#508769'][local],'#40577b','#fbf9e6','#914486','#2d9776','#288580','#405472'][i];
@@ -10037,14 +10071,85 @@ function guestSprite(i,x,y,pose,t,home,turn=0){
  }
  g.restore();
 }
+// Keep the wrapping on the left of the same low table when revealing its contents.
+function guestBag(x,y,c,open){
+ block(x-13,y-45,26,19,c);r(x-9,y-41,18,14,'#fad99a');
+ block(x-24,y-33,48,44,c);r(x-20,y-25,40,3,cream);
+ if(open){block(x-24,y-35,48,11,'#673448');r(x-19,y-32,38,3,'#392439')}
+ else{r(x-3,y-31,6,40,gold);block(x-7,y-29,14,9,cream)}
+ r(x-6,y-7,12,8,cream);
+ for(const j of [-1,0,1])r(x+j*6-2,y-13+Math.abs(j)*2,4,4,cream);
+}
+function guestTable(v,a,item){
+ const {kind,label,open}=item,k=a.variant;
+ const dish=kind==='dish',basket=kind==='basket';
+ const y=a.door?265:294;
+ g.save();g.translate(180,y);
+ block(-78,-12,156,37,'#82402e');block(-81,-19,162,36,'#e4a060');
+ r(-76,10,152,3,'#b86139');
+ if(dish){
+  if(!open){
+   block(-33,-22,66,28,'#587988');block(-43,-26,86,9,cream);
+   block(-37,-33,74,10,'#98ccd0');block(-9,-41,18,10,ink);
+  }else{
+   block(-49,-15,98,22,cream);r(-43,0,86,3,aqua);
+   for(let j=0;j<3;j++){
+    const x=-36+j*25;
+    if(k===2&&j===0)shape([x,-3,x+13,-27,x+24,-3],'#a58675');
+    else{
+     block(x,-23,24,22,[gold,'#994832','#eda357','#ffc3a0'][k]);
+     r(x+3,-20,18,5,k===1?'#f4a462':cream);
+     r(x+4,-10,15,4,['#e3892c','#672f36','#b56234','#de825d'][k]);
+    }
+   }
+  }
+  for(let j=-1;j<2;j++)r(j*18,-55+Math.sin(a.t*5+j)*4,3,10,cream);
+ }else{
+  const color=basket?'#9958aa':kind==='neighbor'?'#329282':'#dc4755';
+  guestBag(-43,-6,color,open);
+  if(open){
+   if(kind==='snack'||basket){
+    if(basket){
+     if(!a.rare&&k%2===0){block(5,-42,54,25,'#6a96bf');r(8,-37,48,5,cream)}
+     block(20,-24,44,30,cream);block(24,-20,36,20,'#9b483b');
+     for(let j=0;j<3;j++)r(27+j*10,-16,7,9,j===1?'#92bc53':gold);
+    }
+    block(-11,-28,29,35,basket?gold:'#ffae5d');block(-13,-32,33,9,cream);
+    shape([-7,-12,1,-18,10,-12,1,-6],red,null);r(8,-16,5,9,red);
+    if(!basket){
+     block(24,-6,39,12,cream);
+     for(const j of [0,1,2])block(25+12*j,-15,11,10,'#c77c39');
+    }
+   }else if(label==='みかん'){
+    for(const [x,h] of [[4,-16],[32,-16],[18,-36]]){
+     block(x,h,24,21,'#ff912c');r(x+8,h-4,10,6,'#487245');r(x+4,h+5,5,4,cream);
+    }
+   }else if(label==='焼きたてのパン'){
+    for(const x of [4,24,44]){block(x,-29,22,34,'#c47233');r(x+4,-22,14,22,cream)}
+   }else if(label==='特売のチラシ'){
+    block(1,-32,58,39,cream);printLabel('特売',30,-13,18,red,50);
+   }else if(label==='星形の置物'){
+    shape([29,-44,36,-27,55,-26,41,-14,46,3,29,-7,12,3,16,-14,3,-26,22,-27],gold);
+   }else{
+    const pickle=label==='自家製のお漬物',purple=label==='ナス';
+    if(pickle)block(0,-12,61,18,cream);
+    for(let j=0;j<3;j++){
+     const x=6+j*17;
+     block(x,pickle?-22:-33,16,pickle?20:37,purple?'#7b5293':pickle?'#c2c961':'#428350');
+     r(x+3,pickle?-19:-36,10,6,'#78ae55');
+    }
+   }
+  }
+ }
+ const text=open?label:dish?'大将の台所':basket?'マダムの手土産':kind==='neighbor'?'ご近所さんから':'手土産の袋';
+ const w=Math.max(94,text.length*14+20);
+ block(-w/2,18,w,25,ink);printLabel(text,0,31,13,cream,w-10);
+ g.restore();
+}
 function guestProp(a,x,y){
  const {i,t,phase:m,variant:k}=a;
  g.save();g.translate(x,y);
- if(i===3){
-  block(-35,-7,70,18,cream);
-  for(let j=-1;j<=1;j++)block(j*18-9,-15,18,14,[gold,'#985130','#ed9951','#fb9772'][k]);
-  for(let j=0;j<3;j++)r(-21+j*18,-30+Math.sin(t*5+j)*5,3,10,cream);
- }else if(i===4){
+ if(i===4){
   g.translate(0,10*Math.sin(t*7));r(0,-36,5,38,ink);block(-18,-7,39,19,cream);r(-12,5,22,2,'#cc9789');
  }else if(i===7){
   const running=m==='after';
@@ -10056,16 +10161,19 @@ function guestProp(a,x,y){
    const u=running?Math.sin(t*8)*25:21;
    limb(-10,-10,u,-43,4,gold);limb(u,-43,u-18,-58,4,cream);block(u-25,-65,15,14,red);
   }
- }else if(i===8&&m==='after'&&(a.rare||k%2)){
+ }else if(i===8&&m==='photo'){
   block(-23,-41,46,54,cream);r(-18,-36,36,41,'#92cadd');
   if(a.rare){g.save();g.scale(.35,.35);face(0,-44,false,.1);g.restore()}
   else{block(-10,-31,20,20,'#ffcb90');block(-14,-13,28,15,'#96579b')}
  }else if(i===9){block(-20,-28,40,37,cream);for(let j=0;j<3;j++)r(-14,-20+j*6,25,2,ink);r(6,-3,9,7,red)}
- else if(i===11)packedBox(0,0,m!=='delivered');
- else{
-  block(-14,-36,28,20,ink);r(-10,-32,20,14,'#f9c274');
-  block(-24,-25,48,36,i===10?cream:'#f57258');r(-3,-23,6,32,gold);r(-22,-12,44,5,gold);
- }
+ else if(i===11){
+  packedBox(0,0,m!=='delivered');
+  if(m==='delivered'){
+   block(53,-12,12,37,'#bf6940');block(46,-32,26,26,aqua);
+   for(let j=0;j<3;j++)r(51+j*6,-28,3,16,cream);
+   block(16,29,90,25,ink);printLabel('猫用のブラシ',61,42,13,cream,82);
+  }
+ }else if(i===10)guestBag(0,0,cream,m==='delivered');
  g.restore();
 }
 function drawGuest(v){
@@ -10077,7 +10185,7 @@ function drawGuest(v){
  const y=entry?142:close&&type===2?155:221;
  g.save();g.imageSmoothingEnabled=false;
  roomBase(home);hallway({door:entry?'through':'shut'});sofaAndPillow(v);
- if(hiding)packedBox(167,154);
+ const item=guestItem(v,a);
  if(!teacher){
   const ox=entry?118:77,oy=entry?192:244;
   g.save();g.translate(ox,oy);g.scale(1.24,1.24);g.translate(-ox,-oy);
@@ -10087,36 +10195,55 @@ function drawGuest(v){
  if(hiding){
   const q=guestSpots[a.spot];
   g.save();g.beginPath();g.rect(q.x-30,q.y-41,60,34);g.clip();
-  g.translate(q.x,q.y-7+wave*3);g.scale(.55,.55);face(0,0,false,.06);g.restore();
+  g.translate(q.x,q.y-14+wave*3);g.scale(.48,.48);face(0,0,false,.06);g.restore();
+  if(a.spot===1)block(142,66,58,17,'#aa5b39');
+  if(a.spot===0)block(26,62,58,20,'#137978');
+  if(a.spot===2)block(21,302,67,18,cream);
   if(a.miss>=0)bubble('…',guestSpots[a.miss].x,guestSpots[a.miss].y-26);
  }else{
   const delivered=m==='delivered',box=delivered&&i===11,meal=delivered&&i===10&&a.trust&&!a.rare;
-  const prop=entry?208:190,py=entry?151:235;
-  if(['special','after','delivery','delivered'].includes(m)&&!(i===4&&after))guestProp(a,prop,py);
+  const prop=entry?208:190,py=entry?151:i===7?262:235;
+  if(m==='delivery'||delivered||i===4&&m==='special'||i===7&&m!=='arrive'||m==='photo')guestProp(a,prop,py);
   const jump=holding?smooth(t,0,.48):0;
-  const moving=['away','near','meet','delivered','after'].includes(m)&&t<1;
-  const cx=after&&i===8&&a.variant%2&&!a.rare?190:close&&type===2?148:holding?x-34:close?138+(x-155)*u:m==='away'?205-135*u:meet?147+([47,-69,39,20,39,-50][type]||18)*u:
+  const moving=(['away','near','meet','delivered'].includes(m)||after&&(i===6||i===7))&&t<1;
+  const startX=i===7?96:i===6?204:140;
+  const meetX=[194,119,186,167,186,121,173,161,169][type];
+  const waitingX=a.result==='apart'?meetX:115;
+  const cx=m==='photo'&&!a.rare?190:holding?x-34:
+   close?waitingX+((type===2?148:x-17)-waitingX)*u:
+   m==='watch'||m==='quiet'?waitingX:m==='away'?205-90*u:
+   meet?startX+(meetX-startX)*u:
    delivered?meal?194+87*u:box?208:i===9&&!a.rare?245:183:
-   entry?a.trust?210:145:teacher?204:after&&i===7?161-65*u:m==='special'&&i===7?155:140;
-  const cy=close&&type===2?158:after&&i===7?246+40*u:holding?232-(m==='happy'?45:45*jump):entry?delivered?meal?277:box?151:177:209:close&&type===4?226-37*u:246;
-  if(!holding&&!box&&!(close&&type===4))shadow(cx,cy,25,5);
-  cat(cx,cy,moving?8+Math.floor(t*10)%4:close&&type===4?30:holding?19:meet&&type===1&&t>.6&&t<1.3?23:0,.6*lifeSize(v),cx<x&&!['away'].includes(m)&&!(meet&&type===1),ageOf(v));
+   entry?a.trust?210:145:teacher?140+64*u:m==='return'?204:after&&i===7?155-59*u:m==='special'&&i===7?155:140;
+  const cy=close&&type===2?246-88*u:meet&&i===7?286-40*u:after&&i===7?246+40*u:holding?232-(m==='happy'?45:45*jump):entry?delivered?meal?277:box?151:177:209:close&&type===4?226-37*u:246;
+  const emerge=a.found&&(m==='special'||meet&&i<3&&!a.gift);
+  const origin=guestSpots[a.spot],px=emerge?origin.x+(cx-origin.x)*u:cx;
+  const floorY=item&&item.kind!=='parcel'?Math.min(cy,231):cy;
+  const pyCat=emerge?origin.y+(floorY-origin.y)*u:floorY;
+  if(!holding&&!box&&!(close&&type===4))shadow(px,pyCat,25,5);
+  cat(px,pyCat,moving||emerge&&u<1?8+Math.floor(t*10)%4:close&&type===4?30:holding?19:meet&&type===1&&t>.6&&t<1.3?23:0,.6*lifeSize(v),cx<x&&!['away'].includes(m)&&!(meet&&type===1),ageOf(v));
   if(delivered&&a.rare&&i===9)limb(cx+12,cy-15,211,151,4);
   if(delivered&&a.rare&&i===10)block(155,144,58,35,'#247667');
   if(box&&a.rare){noticeBox(135,61,144,127,cream,ink,.04);printLabel('配達完了',207,75,14,ink,115)}
-  if(box&&!a.rare)block(177,141,62,28,'#ed9951');
+  if(box)block(177,141,62,28,'#ed9951');
   if(after&&i===4){
    const rollY=168+wave*18;
    limb(228,186,223,rollY,5,'#ffbf87');block(209,rollY-7,29,15,cream);
   }
-  if(holding){limb(x+11,y-46,x-25,cy-3,7,'#ffbf87');block(x-34,cy-10,15,13,'#ffbf87')}
-  if(after&&i===8&&a.variant%2&&!a.rare)bubble('あら！',236,102);
+  if(holding){limb(x+11,y-46,x-25,pyCat-3,7,'#ffbf87');block(x-34,pyCat-10,15,13,'#ffbf87')}
+  if(m==='photo'&&!a.rare)bubble('あら！',236,102);
   if(meet&&type===2)bubble('にゃあ？',239,96);
   if(meet&&type===1)bubble('しゃーっ！',117,187);
   if(teacher&&p.count>1){block(176,199,16,10,gold);if(p.count>2)limb(182,199,215,185,3,cream)}
   if(meet&&type===0||teacher)limb(x-18,y-33,x-38,y-14,6,'#ffbf87');
   if(teacher)bubble('にゃ〜ん♡',239,95);
   if(after&&i===7)bubble('……メモ。',246,98);
+  if(item&&item.kind!=='parcel')guestTable(v,a,item);
+  if(a.gift&&i>=3&&i<6&&meet||i<3&&a.gift&&after){
+   const hand=type===3||type===5?103:x-25;
+   block(hand-8,y-37,16,22,'#ffae5d');r(hand-6,y-33,12,4,cream);
+   if(type===0||type===4)block(hand-15,y-22,8,7,gold);
+  }
   if(m==='arrive')bubble(a.absent?'ピロン♪':'ピンポーン',150,96);
   if(close&&type===4)bubble('た、助けて…',263,94);
   if(m==='watch')bubble('……',143,180);
@@ -12344,7 +12471,7 @@ function help(){
    '「猫じゃらし」で黄色い持ち手をドラッグ。捕まっても横に引けます。「持ち方」→「直接」で羽を動かせます。「片づける」で部屋に戻ります。')+
   topic('ごはんと翌日の迎え方',
    '「ごはん」→「器に出す」。食べるのをやめたら、器からの距離や「猫を見る」「目をそらす」を変えてみましょう。食事中も水替えや掃除ができます。なでたり猫じゃらしで遊んだりする間は食事を休み、部屋に戻ると再開します。',
-   '「お世話」→「来客と配達」で人を招いたり、荷物を頼めます。猫が隠れた場所をタップ。離れて待つと自分から来ることも。名前は見送ったあとか「呼び名」から。',
+   '「お世話」→「来客と配達」で人を招いたり、荷物を頼めます。隠れたときだけ、耳や物音を頼りに居場所をタップ。離れて待つと自分から来ることも。名前は見送ったあとか「呼び名」から。',
    '部屋の「お世話」から、おやつ、またたび、布団を選べます。おやつは食べたときだけ、１日１粒です。',
    '「器のそばへ」で近づくと「ごはん追加」が出ます。食後も器をタップして「器に足す」を選べます。追加分は器に残り、お世話の記録は１日１回です。',
    '食事前の「翌日へ」では「ごはんを用意する」か「今日は食事を見送る」を選べます。食事中は完食を待ち、食後は直接振り返りへ。「おやすみなさい」で初めて日付が進みます。見送ると食事中の接し方は翌朝に反映されません。')+
@@ -12732,7 +12859,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.75.0</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ　／　検証版 v0.75.1</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -13962,60 +14089,63 @@ const meetingLines=[
  ['しゃがんで、指先をそっと。','その顔、初めて見たんですけど。'],
  ['「会いたかったよ〜！」両手を広げて追いかける。','猫パンチされたのに、うれしそう。'],
  ['ゆっくり瞬き。「にゃあ」「にゃあ？」','今、私の話してた？'],
- ['話の途中で、片手でなでなで。','用事があると、あっさり降ろした。'],
- ['「ちょっと、足に何か……！」','膝で寝ちゃった。助ける前に一枚だけ。'],
+ ['下僕との話が続く。猫は聞き耳を立てている。','話の途中で、片手でなでなで。'],
+ ['「こっち、来るのかな……？」','膝で寝ちゃった。助ける前に一枚だけ。'],
  ['同じ方向によけた。もう一度、同じ方へ。','どっちか動いて。']
 ];
-const giftLines=['手のひらにおやつをひと粒。','おやつ片手に追いかける。','おやつを出して、じっと待つ。','「これ、猫ちゃんにあげて」','恐る恐るおやつを差し出す。','下僕におやつを渡し、二歩下がる。'];
+const giftLines=['ひと粒、手のひらにのせた。','おやつを持ったまま、もう前のめり。','おやつを出して、じっと待つ。','「あげるのは任せたよ」','恐る恐るひと粒つまんだ。','下僕に渡して、二歩下がる。'];
 const inventions=['全自動多関節猫じゃらし','自走式ネズミ追跡装置','電動もぐらたたき','自動変形型キャットトンネル'];
 const doorstep=[
  ['猫への挨拶が長い。受領印、まだですか？','玄関でお座り。今日も名前を覚えてた！','受領票に肉球がぺたり。'],
  ['「お届けです！」袋からいい匂い。','袋に鼻を寄せて、すんすん。','空いた配達バッグに入ろうとしてる！'],
- ['大きい箱。開けるまで横を離れない。','中身は小さなブラシ。猫はもう箱の中。','配達完了の写真に、箱の上の猫。']
+ ['大きい箱。開けるまで横を離れない。','中身は小さなブラシ。猫はもう箱の中。','中身は猫用ブラシ。配達写真にも猫が！']
 ];
 function guestScene(v,a){
- const {i,variant:k,phase:m}=a,p=v.guests.people[i],n=p.count,h=guestHomes[homeId(v)];
- if(i<=2)return ['手土産の袋がカサカサ。',giftLines[p.type]];
- if(i===3)return [['だし巻き卵','角煮','おでん','猫用の味付け前の一品'][k]+'を作る大将。','冷蔵庫の残り物でこの味！\n洗い物まで終わってる。'];
- if(i===4)return [n>1&&n%2?'バッグから替え芯が３本！':'お茶のあと、両腕を広げた。','「……はいはい、コロコロね。」\n'+(n%2?'背中まで念入りに。':'あ、替えが切れた。')];
- if(i===5)return [h[0]+'。\n'+(a.door?'「今日は玄関先で失礼！」':h[1]),
-  homeId(v)==='garden'&&v.house.paper?'「障子、破れたの？ 明日、紙を届けるよ」':
-  homeId(v)==='house'&&n%3===0?'袋が違う。今日は……ナスだ！':h[2]];
+ const {i,variant:k}=a,p=v.guests.people[i],n=p.count,h=guestHomes[homeId(v)],item=guestItem(v,a);
+ if(i<=2)return ['「これ、猫ちゃんにどうぞ」\n赤い袋がカサカサ。',item.label+'だ！\n'+giftLines[p.type]];
+ if(i===3)return ['「冷蔵庫、ちょっと借りるよ」\n大将が台所で腕まくり。',item.label+'のできあがり！\n'+(k===3?'味付け前に、猫の分も取り分けてくれた。':'残り物でこの味。洗い物まで終わってる。')];
+ if(i===4)return [n>1&&n%2?'バッグから替え芯が３本！\n今日も両腕を広げて待っている。':'お茶のあと、両腕を広げた。\n「背中もお願いできます？」','「……はいはい、コロコロね。」\n'+(n%2?'背中まで念入りに。':'あ、替えが切れた。')];
+ if(i===5)return [h[0]+'。\n'+(a.door?'「今日は玄関先で失礼！」':item.label==='ナス'?'「今日はちょっと違うよ」':h[1]),
+  item.label+'を受け取った。\n'+(homeId(v)==='garden'&&v.house.paper?'「明日、障子紙も届けるよ」':item.label==='ナス'?'きゅうりはひと休みだ。':a.door?'「それじゃ、またね」':h[2])];
  if(i===6)return ['背筋はぴん。視線だけが猫を追う。',n===1?'「か〜わいいでちゅね〜」':n===2?'ポケットからおやつが出てきた！':'かばんから猫じゃらしまで！'];
  if(i===7)return [(n>1?'改良版・':'')+inventions[k]+'。\n組み立て中の部品に猫が夢中。',['起動した途端、立ち去った。','すっと道を譲った。','電源を切ると穴をのぞいた。','トンネルの箱に入った。'][k]+'はかせは記録中。'];
- return ['猫には高級猫缶、私にはお惣菜。\n'+(n%2?'おそろいの毛布まで！':'「この子、猫大好きなのよ！」'),a.rare?'写真には立派な猫。そっちのお見合い？':n%2?'猫をなでて、私の肩もポンポン。':'お見合い写真に猫が座った。\n「あら！ あなたもこの子がいいの？」'];
+ return ['「ふたりに、はい、お土産！」\n紫の袋を差し出された。','猫には高級猫缶、私にはお惣菜。\n'+(a.rare||k%2?'今度は写真を取り出した。':'おそろいの毛布まで！')];
 }
 function guestCaption(v,a){
  const {i,phase:m}=a,p=v.guests.people[i],type=p.type,name=guestName(v,i);
  if(m==='arrive'&&i===5&&p.count===1&&v.guests.past.length)return '「はじめまして、ご近所の者です」';
  if(m==='arrive')return (a.absent?'置き配の通知。':'ピンポーン！')+'\n'+name+(a.absent?'から荷物だ。':'が来た。');
+ if(a.found&&a.t<.85&&(m==='special'||m==='meet'&&i<3&&!a.gift))return 'いたいた。そろりと出てきた。';
  if(m==='name')return 'さっきの'+guestNames[i]+'、名前なんだったっけ？';
  if(m==='delivery'||m==='delivered')return m==='delivery'?(a.absent?'もう誰もいない。玄関に大きな箱。':doorstep[i-9][0]):
   i===10&&p.count>1&&!a.rare?'もう食卓で待ってる。匂いでわかった？':doorstep[i-9][a.rare?2:1];
  if(m==='special'||m==='after')return guestScene(v,a)[+(m==='after')];
+ if(m==='photo')return a.rare?'写真には立派な猫。そっちのお見合い？':'お見合い写真に猫が座った。\n「あら！ あなたもこの子がいいの？」';
  if(m==='return')return '下僕が戻ると、背筋がぴん。\nさっきの声、誰？';
- if(m==='hide')return (a.miss>=0?'そこにはいない。':a.trust&&type===1?'声だけで隠れた！':'あれ、どこに隠れた？')+'\n'+['背もたれの陰がもぞもぞ。','段ボールがカサカサ。','枕の横に、耳がふたつ。'][a.spot];
+ if(m==='hide')return (a.miss>=0?'そこにはいない。':a.trust&&type===1?'声だけで隠れた！':'玄関の音で隠れちゃった。')+'\n'+['背もたれの陰がもぞもぞ。','窓の下で、耳がぴくっ。','枕の陰で、もぞもぞ。'][a.spot];
  if(m==='hold')return 'そっと抱っこ。　'+a.t.toFixed(1)+' 秒\n嫌がったら離してあげよう。';
  if(m==='happy')return '腕の中で、ふにゃり。\n抱っこ '+a.held.toFixed(1)+' 秒。';
  if(m==='watch')return '少し離れて、猫に任せてみよう。';
  if(m==='away')return guestOutcomes[a.result]+(a.held?'　'+a.held.toFixed(1)+' 秒':'')+'\n少し待ってみる？';
  if(m==='quiet')return type===5&&a.trust?'お互い、この距離がちょうどいい。':'今日はこの距離で、お見送り。';
  if(m==='near'&&type===2)return 'ふたり並んで、窓の外を見ている。';
+ if(m==='near'&&[1,5].includes(type))return '少しずつ近づいて、足元でくんくん。';
  if(m==='near')return '自分から寄っていった！\n'+(meetingLines[type]?.[1]||'すりすり。');
- return (meetingLines[type]?.[0]||['猫にだけ、小さく手を振った。','もう梱包紙で遊んでる。','「あら、ごきげんよう！」'][i-6])+
-  (a.gift&&i>=3&&i<6?'\n'+giftLines[type]:'');
+ return (meetingLines[type]?.[0]||['猫にだけ、小さく手を振った。','電源を切ると、猫が戻ってきた。','「おいで。なでてもいい？」'][i-6])+
+  (a.gift&&i>=3&&i<6?'\n猫用のおやつも。'+giftLines[type]:'');
 }
 function guestPanel(a){
  const {phase:m,i}=a;
  const b=(id,label,style='mint')=>btn('guest-'+id,label,style);
  if(i>=9&&m!=='delivered')return row(b(m==='arrive'?'open':'receive',m==='arrive'?(a.absent?'玄関を見る':'出迎える'):i===11?'箱を開ける':'受け取る','sun'));
+ if(m==='arrive')return row(b('open','出迎える','sun'));
+ if(m==='after'&&i===6)return row(b('back','席に戻る','sun'));
  if(m==='name')return row(b('name','名前を決める','sun'),b('later','いまは決めない',''));
  const main={
-  arrive:b('open',a.absent?'玄関を見る':'出迎える','sun'),
-  special:b('act',['手土産を見る','手土産を見る','手土産を見る','台所をのぞく','コロコロする','話を聞く','席を外す','起動する','贈り物を見る'][i],'sun'),
-  after:i===6?b('back','席に戻る'):a.door?'':b('find','猫を探す'),
-  return:b('find','猫を探す'),
-  hide:b('0','ソファ')+b('1','箱')+b('2','ベッド'),
+  special:b('act',['袋を開ける','袋を開ける','袋を開ける','料理を待つ','コロコロする','受け取る','席を外す','起動する','袋を開ける'][i],'sun'),
+  after:a.door?'':i===8&&(a.rare||a.variant%2)?b('photo','写真を見る'):b('meet','猫の様子を見る'),
+  photo:b('meet','猫の様子を見る'),return:b('meet','猫の様子を見る'),
+  hide:b('0','ソファ')+b('1','窓辺')+b('2','ベッド'),
   meet:b('wait','離れて待つ')+b('hold','抱いてもらう','sun'),
   away:b('wait','離れて待つ'),near:b('hold','抱いてもらう'),hold:b('release','そっと離す','sun')
  }[m];
@@ -14062,12 +14192,12 @@ function guestControl(id){
  }else if(a?.kind==='guest'&&!popup.open){
   if(id==='name'&&a.i<3)return guestNaming(a.i);
   if(!guestStep(s,id))return;
-  if(!s.visit&&id==='bye'){
+  if(!s.visit&&id==='bye'&&!['hide','special'].includes(a.phase)){
    const line=a.i===7?'はかせが帰った途端、梱包紙に大興奮！':a.i===6?'忘れ物？ 戻ってきて、猫をもうひとなで。':a.i===8?'「また来るわね！」と肩をポンポン。':'';
    if(line){flash(line,3);save();hud();return}
   }
   if(a.phase==='name'&&s.visit)guestNaming(a.i);
-  if(id==='act'||id==='receive')touchSound('brush');
+  if(id==='act'||id==='receive'||id==='photo')touchSound('brush');
  }else return;
  until=0;save();hud();
 }
@@ -14969,7 +15099,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.75.0',null);
+const music=makePlayer({mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.75.1',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -15774,11 +15904,13 @@ function registerChecks(){
  ])add(id,label,hint,v=>{ensureNature(v);startVisit(v,kind,id==='vine-sniff'&&v.nature==='sensitive'?.35:roll)});
  group='来客と配達';
  guestKeys.forEach((key,i)=>add('guest-'+key,guestNames[i]+['の呼び名','の膝でひと眠り','と窓辺でお話','の手料理','とコロコロ','のおすそ分け','とふたりきり','の発明品','のお見合い写真','のお出迎え','のいい匂い','の置き配'][i],
-  i<3?'隠れた猫を探して待つか、抱いてもらいましょう。「見送る」で名前を決められます。':i<9?'出迎えてから、来客のしぐさや猫の反応を見てみよう。':'玄関先で受け取って、猫が何に興味を示すかを見てみよう。',v=>{
+  i<3?'隠れたら物音を頼りに探します。猫の様子を見て、待つか抱いてもらいましょう。「見送る」で名前を決められます。':i<9?'出迎えてから、来客のしぐさや猫の反応を見てみよう。':'玄関先で受け取って、猫が何に興味を示すかを見てみよう。',v=>{
    const b=ensureGuests(v);
    b.people.forEach((p,j)=>p.type=[0,4,2,1,3,5][j]??j);
    if(i===8)b.people[i].count=1;
    startGuest(v,i,()=>.3);
+   v.visit.arrivalRoll=i===2?.02:.95;
+   v.visit.gift=i===0;
   }));
  group='猫スリラー';
  add('thriller-nap','猫スリラー・昼寝','眠っていた猫に触れた瞬間から。',v=>{
@@ -16338,7 +16470,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.75.0</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.75.1</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -16350,13 +16482,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.75.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.75.1'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.75.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.75.1</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -17115,7 +17247,7 @@ Promise.all([sheet.decode(),home.decode(),hands.decode()]).then(()=>{
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.75.0';
+ const version='0.75.1';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
