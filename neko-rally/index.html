@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>猫と下僕とラリーと ｜ 単体版 v0.80.10</title>
+<title>猫と下僕とラリーと ｜ 単体版 v0.81.0</title>
 <link rel="icon" href="data:,">
 <style>
 body{margin:0;background:#14142b;color:#fff4d9;font:bold 16px/1.65 system-ui,sans-serif}
@@ -2946,7 +2946,7 @@ function makePlayer(lengths,version,embedded){
    const attack=pos>0&&id!=='dojo'&&id!=='mole' ? .2 : paired ? .045 : .01;
    const attackEnd=begin+attack;
    gain.gain.linearRampToValueAtTime(volume,attackEnd);
-   source.start(begin,offset+pos);if(typeof markHeard==='function')markHeard(id,source,begin);
+   source.start(begin,offset+pos);
    // Fade the previous track as the new one comes in.
    retire(begin,paired?.045:Math.max(musicRelease,attack));
    current=Object.assign(track,{begin,attackEnd,origin:begin-pos,level:volume});
@@ -2997,6 +2997,7 @@ function receiveFrame(now){
   receiveView=createReceiveView(s,match);
  }
  receiveView.paint(now);
+ trackSceneSongs(s);
  return true;
 }
 function createReceiveView(owner,a,{standalone=false}={}){
@@ -3252,7 +3253,7 @@ async function fanfare(id,button){
    if(finalCue===token){finalCue=null;button?.setAttribute('aria-pressed','false')}
   };
   const begin=max(earliest,audio.currentTime+.01);
-  source.start(begin);if(!button)markHeard(id,source,begin)
+  source.start(begin);
  }catch{if(finalCue===token)cancelCue()}
 }
 $('tryWin').onclick=e=>fanfare('win',e.currentTarget);
@@ -4184,7 +4185,7 @@ return {match:a,paint,freeze,get paused(){return paused},dispose(){
 }
 
 const popup={open:false};
-const music=makePlayer({'my-tsurugi':2116800},'0.80.10');
+const music=makePlayer({'my-tsurugi':2116800},'0.81.0');
 const currentCheck=null,trial=false;
 let audio=null,g=null;
 const config='sikumilab-rally-audio',records='sikumilab-rally-best';
@@ -4208,7 +4209,6 @@ function tick(){}
 function trackGames(){}
 function complete(){}
 function note(){}
-function markHeard(){}
 function effectsEnabled(){return settings.sound}
 function toggleMaster(){
  settings.sound=!settings.sound;
@@ -4235,7 +4235,7 @@ const court=document.getElementById('receiveHost').shadowRoot;
 const home=court.getElementById('home');
 home.textContent='‹ 検証室';home.title='検証室へ戻る';
 home.onclick=()=>location.assign('../');
-court.getElementById('caption').textContent='単体版 v0.80.10';
+court.getElementById('caption').textContent='単体版 v0.81.0';
 function suspend(){
  receiveView.freeze();music.stop()
 }

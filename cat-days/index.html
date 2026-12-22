@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.80.10"><link rel="manifest" href="./manifest.webmanifest?v=0.80.10">
+<link rel="icon" href="./icon.svg?v=0.81.0"><link rel="manifest" href="./manifest.webmanifest?v=0.81.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -587,7 +587,7 @@ button:disabled :is(strong,small){color:inherit}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="caption"><div id="say" role="status"></div><button id="skipGuide" data-act="skip" hidden>操作案内を<br>とばす</button><span id="reviewInvite"></span></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.80.10</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.81.0</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -12789,7 +12789,7 @@ function suspendGame(){
  screenLight.sync();
 }
 function dump(){
- const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify({...s,unlockedSongs:songKeys.filter(id=>settings.heard?.includes?.(id))})],{type:'application/json'}));
  link.download='cat-days-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
 }
 let candidate=null,source=null;
@@ -12807,8 +12807,11 @@ function replace(){
   if(localStorage.getItem(key)!==source||!valid(candidate))throw Error();
   if(source)localStorage.setItem(backup,source);
   const next={...candidate,revision:Math.max(s.revision,candidate.revision)+1};
+  const songs=Array.isArray(next.unlockedSongs)?songKeys.filter(id=>next.unlockedSongs.includes(id)):[];
+  delete next.unlockedSongs;
   resume(next,Date.now());localStorage.setItem(key,JSON.stringify(next));
-  s=next;fromTitle=false;problem='';blocked=false;started=true;candidate=null;resumeBoard()
+  s=next;fromTitle=false;problem='';blocked=false;started=true;candidate=null;
+  unlockSongs(...songs);restoreSongs(s);resumeBoard()
  }catch{errorPage('保存先の空き、または別画面の更新を確認してください。復元は中止しました。')}
 }
 function errorPage(msg){display('error',heading('記録の確認')+'<p>'+msg+'</p>'+btn('menu','設定へ'))}
@@ -13130,7 +13133,7 @@ function activate(id,style=''){
  }
  if(id==='meet'||id.startsWith('choose-')){
   if(!fromTitle||blocked||trial)return;
-  if(id==='meet')return meetKittens();
+  if(id==='meet'){if(!started)unlockSongs('welcome');return meetKittens()}
   if(menu==='meet'&&Object.hasOwn(kittens,id.slice(7)))nameKitten(id.slice(7));
   return;
  }
@@ -13214,7 +13217,7 @@ function activate(id,style=''){
    return;
   }
   s=home;fromTitle=false;started=true;
-  save(!!received);
+  if(save(!!received)&&received)unlockSongs('goods-gift');
   close();
   return;
  }
@@ -13967,7 +13970,7 @@ function help(){
   topic('設定と便利な機能',
    '「設定」→「今の猫の毛柄を変更」で見本を選び、「この毛柄で保存」を押すと今の猫の見た目が変わります。図鑑の記録は当時の毛柄のままです。',
    '「設定」でBGM、効果音・喉の音、振動、捜索の擬音を調整できます。「画面を消灯しない」を入れると、対応端末ではプレイ中の自動消灯を防げます。',
-   testEdition?'「設定」→「イベント確認」で気になる場面を個別に試せます。「設定」で１日目の朝から、タイトルの「設定・復元」で子猫との出会いから試せます。「設定」→「お試しを終了して戻る」で元の状態に戻ります。お試し中の進行は保存されません。':'「設定」→「クレジット・サウンドテスト」で一度聴いた曲を試聴できます。')+
+   testEdition?'「設定」→「イベント確認」で気になる場面を個別に試せます。「設定」で１日目の朝から、タイトルの「設定・復元」で子猫との出会いから試せます。「設定」→「お試しを終了して戻る」で元の状態に戻ります。お試し中の進行は保存されません。':'「設定」→「クレジット・サウンドテスト」で体験した場面の曲を試聴できます。消音でも解放されます。')+
   btn('back','遊びに戻る','mint')+btn('purpose','テストの目的と、見てほしいところ','link')+
   (trial?row(btn('retry','やり直す'),btn('exit','お試しを終了')) :'')+'</div>');
 }
@@ -14076,6 +14079,7 @@ function goodsAction(id){
   s=prior;
   return display('goodsError',heading('保存を確認できませんでした')+'<p>'+esc(problem)+'。記録を読み直して残高と設置状況をご確認ください。</p>'+btn('back','戻る'));
  }
+ unlockSongs(grant?'goods-gift':'goods-shop');
  const shown=shownBonuses.get(prior);if(shown)shownBonuses.set(s,shown);
  // This is still the same room after the transactional save. Let close()
  // apply the normal guard to its newly exposed controls.
@@ -14306,7 +14310,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ'+(testEdition?'　／　検証版 v0.80.10':'')+'</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ'+(testEdition?'　／　検証版 v0.81.0':'')+'</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -15806,7 +15810,6 @@ async function speakMatch(a,id){
   const src=audio.createBufferSource(),gain=audio.createGain();
   gain.gain.value=.46;src.connect(gain);gain.connect(gameOutput());src.buffer=buffer;
   playShort(src,audio.currentTime,buffer.duration);
-  if(typeof markHeard==='function')markHeard(id,src,audio.currentTime);
  }catch{}
 }
 function matchCues(phase){
@@ -16414,7 +16417,6 @@ function stampAudio(){
   shortSounds.add(src);src.onended=()=>shortSounds.delete(src);
   const time=audio.currentTime+Math.max(beat-a.t,0);
   src.start(time,Math.max(0,a.t-beat));
-  if(typeof markHeard==='function')markHeard('promotion',src,time);
  }catch{}
 }
 const liquidLine=name=>name+'は えきたいになった！';
@@ -16572,7 +16574,7 @@ function makePlayer(lengths,version,embedded){
    const attack=pos>0&&id!=='dojo'&&id!=='mole' ? .2 : paired ? .045 : .01;
    const attackEnd=begin+attack;
    gain.gain.linearRampToValueAtTime(volume,attackEnd);
-   source.start(begin,offset+pos);if(typeof markHeard==='function')markHeard(id,source,begin);
+   source.start(begin,offset+pos);
    // Fade the previous track as the new one comes in.
    retire(begin,paired?.045:Math.max(musicRelease,attack));
    current=Object.assign(track,{begin,attackEnd,origin:begin-pos,level:volume});
@@ -16611,7 +16613,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({'my-tsurugi':2116800,mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.80.10',null);
+const music=makePlayer({'my-tsurugi':2116800,mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.81.0',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -16623,6 +16625,7 @@ function stopThriller(){
  thrillCue=null;
  impactSource?.stop();impactSource=null;
 }
+const thrillSong=event=>event.track==='classic'?'thriller':'Smooth-Steps';
 function syncThriller(owner,when=audio?.currentTime??0){
  const at=owner.t-thrillImpact,pause=thrillDelay((owner.e?.thrill||owner).kind);
  if(at<0)return;
@@ -16637,7 +16640,7 @@ function syncThriller(owner,when=audio?.currentTime??0){
   thrillCue=null;return;
  }
  // Decode in the gap but never start the cue before the reflex is visible.
- const track=(owner.e?.thrill||owner).track==='classic'?'thriller':'Smooth-Steps';
+ const track=thrillSong(owner.e?.thrill||owner);
  if(at<pause){music.voice(track).catch(()=>{});return}
  if(thrillCue?.owner===owner)return;
  if(thrillCue?.source)fadeMusic(thrillCue);
@@ -16647,7 +16650,7 @@ function syncThriller(owner,when=audio?.currentTime??0){
   if(thrillCue!==cue||offset>=buffer.duration)return;
   const src=cue.source=audio.createBufferSource(),gain=cue.gain=audio.createGain();
   gain.gain.value=.66;src.buffer=buffer;src.connect(gain);gain.connect(gameOutput());
-  src.start(0,offset);if(typeof markHeard==='function')markHeard(track,src,audio.currentTime);
+  src.start(0,offset);
  }).catch(()=>{});
 }
 // Both scores cover two 8.4 s laps. Remove or repeat a whole phrase
@@ -16703,7 +16706,7 @@ function syncRaceMusic(n){
    gain.gain.linearRampToValueAtTime(.59,when+fade);
    gain.gain.setValueAtTime(.59,finish-fade);
    gain.gain.linearRampToValueAtTime(0,finish);
-   source.start(when,pos,end-pos);if(typeof markHeard==='function')markHeard('race-'+n.track,source,when);
+   source.start(when,pos,end-pos);
    cue.sources.push({source,gain,begin:when});
    cue.until=finish;
   }
@@ -16738,7 +16741,7 @@ function nextGoodsCue(){
   // Stop pending loop loads too. Start at sample zero after the last fade.
   const quiet=music.stop(true,.18);
   cue.begin=Math.max(quiet,audio.currentTime)+.015;
-  source.start(cue.begin);if(typeof markHeard==='function')markHeard(cue.id,source,cue.begin);
+  source.start(cue.begin);
  }catch{goodsCues.shift();nextGoodsCue()}
 }
 async function playGoodsCue(free){
@@ -16760,6 +16763,11 @@ async function playGoodsCue(free){
 function welcoming(page){
  return page==='meet'||page==='naming'||(page==='tutorial'&&s.flow?.kind==='dawn');
 }
+function careSong(v){
+ return ['sniff','hug'].includes(v.scene)?'pet':v.scene==='toy'||v.scene==='pet'?v.scene:
+  (v.scene==='search'||(v.life&&isHidden(v))||(trial&&v.searchMusic&&v.scene==='room'))?'search':'room';
+}
+const matchSong=a=>a.receive?'my-tsurugi':a.mole?'mole':'dojo';
 function syncMusic(){
  if(goodsCues.length){nextGoodsCue();if(goodsCues.length)return}
  if(popup.open&&welcoming(menu)){
@@ -16782,9 +16790,9 @@ function syncMusic(){
   if(s.match.receive){
    if(s.match.phase!=='rally')music.stop(false);
    else if(receiveView?.paused)music.stop();
-   else music.play('my-tsurugi',s.match.receive.stage==='hiss'&&effectsEnabled() ? .13 : .35);
+   else music.play(matchSong(s.match),s.match.receive.stage==='hiss'&&effectsEnabled() ? .13 : .35);
   }else if(['ready','end','leave','retired'].includes(s.match.phase))music.stop(false);
-  else music.play(s.match.mole?'mole':'dojo',.42);
+  else music.play(matchSong(s.match),.42);
   return;
  }
  const flow=s.flow?.kind;
@@ -16792,8 +16800,7 @@ function syncMusic(){
   lastCare='';music.stop(false);return;
  }
  if((flow==='focus'||flow==='pour')&&effectsEnabled()){music.stop();return}
- let id=['sniff','hug'].includes(s.scene)?'pet':s.scene==='toy'||s.scene==='pet'?s.scene:
-  (s.scene==='search'||(s.life&&isHidden(s))||(trial&&s.searchMusic&&s.scene==='room'))?'search':'room';
+ let id=careSong(s);
  if(id==='pet'||id==='toy'){
   lastCare=id;handoffUntil=audio.currentTime+1.5;
  }else if(s.scene==='room'&&!flow&&lastCare&&(audio.currentTime<handoffUntil||s.action==='pet')){
@@ -16972,7 +16979,7 @@ async function playOpening(gesture=false){
   };
   const start=audio.currentTime;
   openingDownbeat=start+buffer.duration+.015;
-  src.start(start);if(typeof markHeard==='function')markHeard('opening',src,start);
+  src.start(start);
  }catch{stopOpening()}
 }
 
@@ -17994,7 +18001,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.80.10</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.81.0</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -18006,13 +18013,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.80.10'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.81.0'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.80.10</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.81.0</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -18112,8 +18119,6 @@ function checkAction(id){
  return true;
 }
 
-// A decoded buffer can be a preload. Unlock only once the audio clock reaches
-// an actual playback, in a real household. Never share progress with trials.
 const songbook=[
  ['opening','下僕の朝は早い','オープニング'],['welcome','きみと目が合った','子猫のお迎え'],
  ['room','ひなたの指定席','部屋と食事'],['toy','とれるもんなら','猫じゃらし'],['pet','あと、ひとなで','なでる・抱っこ'],
@@ -18127,21 +18132,67 @@ const songbook=[
 ];
 let listening=null,repeatSong=false,previewSongs=false;
 const songKeys=songbook.map(t=>t[0]);
-function markHeard(id,source,time){
- if(trial||!songKeys.includes(id)||settings.heard?.includes?.(id))return;
- const wanted=settings,clock=audio;
- let ended=false;
- function heard(){
-  if(ended||!clock||clock.state!=='running'||document.hidden||trial||wanted!==settings||!settings.sound)return;
-  if(clock.currentTime<time+.03){setTimeout(heard,60);return}
-  if(!Array.isArray(settings.heard))settings.heard=[];
-  if(!settings.heard.includes(id))settings.heard.push(id);
-  try{localStorage.setItem(config,JSON.stringify(settings))}catch{}
+// Keep the existing key so previously unlocked songs survive the change
+// from playback to events. Auditions and trials never count as play.
+function unlockSongs(...ids){
+ if(trial)return;
+ const songs=Array.isArray(settings.heard)?settings.heard:[];
+ let changed=false;
+ for(const id of ids){
+  if(!id||songs.includes(id)||!songKeys.includes(id))continue;
+  songs.push(id);changed=true;
  }
- if(source.addEventListener){
-  source.addEventListener('ended',()=>{ended=true},{once:true});
-  setTimeout(()=>{if(!ended)heard()},Math.max(60,(time+.06-clock.currentTime)*1000));
+ if(!changed)return;
+ settings.heard=songs;
+ try{localStorage.setItem(config,JSON.stringify(settings))}catch{}
+}
+function trackSceneSongs(v){
+ if(trial||!started)return;
+ const a=v.match;
+ if(a){
+  if(a.phase==='ready')return;
+  const result=a.receive?a.phase==='result':a.phase==='end';
+  const margin=a.receive?a.receive.points-(a.receive.catPoints??a.receive.cards):a.me-a.cat;
+  unlockSongs(matchSong(a),result&&margin?(margin>0?'win':'lose'):null);
+  return;
  }
+ if(v.diary?.stamp?.up)unlockSongs('promotion');
+ const race=v.scene==='kitchen'&&v.kitchen?.run;
+ if(race?.track)unlockSongs('race-'+race.track);
+ if(v.thrill)unlockSongs(thrillSong(v.thrill));
+ else if(!race&&!v.flow)unlockSongs(careSong(v));
+}
+// Only infer past events for which the accepted save still has evidence.
+// Never infer a random variant from today's settings or a different race.
+function restoreSongs(v){
+ const d=v.diary,earned=new Set(['welcome']);
+ if(v.claimedBonuses?.includes('welcome'))earned.add('goods-gift');
+ if(v.played)earned.add('toy');
+ if(d){
+  const jobs=new Set(d.jobs.map(jobKind));
+  if(progress(d).level>1)earned.add('promotion');
+  if(jobs.has('toy'))earned.add('toy');
+  if(jobs.has('pet')||jobs.has('hold')||d.attempts.length)earned.add('pet');
+  for(const game of experiencedGames(v))if(game!=='ball')earned.add(game);
+  if(d.receiveBest?.some(n=>n>0))earned.add('my-tsurugi');
+  if(d.myWins||d.moleWins||d.ballWins)earned.add('win');
+  if(d.catWins||d.moleCatWins||d.ballCatWins)earned.add('lose');
+  for(const e of d.album){
+   if(e.thrill?.track)earned.add(thrillSong(e.thrill));
+   if(['tail','caught','clue'].includes(e.id))earned.add('search');
+  }
+ }
+ for(const row of v.log){
+  const line=row.replace(/^\d+日目　/,'');
+  if(/^\d+コインで/.test(line))earned.add('goods-shop');
+  const score=/^猫と下僕とラリーと　下僕 (\d+) 対 (\d+) /.exec(line);
+  if(score){
+   earned.add('my-tsurugi');
+   if(+score[1]!==+score[2])earned.add(+score[1]>+score[2]?'win':'lose');
+  }
+ }
+ unlockSongs(...earned);
+ trackSceneSongs(v);
 }
 function stopSong(){
  const old=listening;listening=null;
@@ -18149,7 +18200,7 @@ function stopSong(){
 }
 function creditsScreen(){
  const link=(url,label)=>'<a href="'+url+'" rel="noopener noreferrer" target="_blank">'+label+'</a>';
- display('credits','<section class="credits">'+heading('下僕の日常')+'<small>猫と暮らす日々　／　v0.80.10</small>'+
+ display('credits','<section class="credits">'+heading('下僕の日常')+'<small>猫と暮らす日々　／　v0.81.0</small>'+
  '<h3>企画・制作</h3><dl>'+[['発案','ぴちょんくん'],['構成・ゲームデザイン','シクミラボ'],['開発','シクミラボ'],['グラフィック','シクミラボ'],['音楽・効果音','シクミラボ']].map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl>'+
  '<p>作成支援ツール<br><strong>NotePort by シクミラボ</strong><br>'+link('https://noteport.sikumilab.com/','https://noteport.sikumilab.com/')+'</p>'+
  '<h3>SPECIAL THANKS</h3><p>すべての猫と、その下僕たち</p>'+btn('songs','サウンドテスト','mint')+
@@ -18162,7 +18213,7 @@ function canListen(id){return previewSongs||Array.isArray(settings.heard)&&setti
 function songsPage(preview=false){
  previewSongs=testEdition&&preview;
  display('songs','<section class="credits">'+heading('サウンドテスト')+
- '<p>'+(previewSongs?'全曲の確認中です。試聴は記録されません。':'暮らしの中で聴いた曲を、ここでもう一度。')+'</p>'+
+ '<p>'+(previewSongs?'全曲の確認中です。試聴は記録されません。':'その場面を体験すると、音を消していても曲が増えます。')+'</p>'+
  '<div id="tuneStatus" role="status">♪　'+songKeys.filter(canListen).length+' / '+songbook.length+' 曲</div>'+
  row(btn('stopSong','停止'),btn('loopSong','リピート '+(repeatSong?'入':'切')))+
  '<div class="songs">'+songbook.map(([id,name,where,reading],i)=>canListen(id)?btn('listen-'+id,'<small>'+(i+1)+'　'+where+'</small><br>▶　'+name+(reading?' <small>（'+reading+'）</small>':'')):
@@ -18432,6 +18483,7 @@ function receiveFrame(now){
   receiveView=createReceiveView(s,match);
  }
  receiveView.paint(now);
+ trackSceneSongs(s);
  return true;
 }
 function createReceiveView(owner,a,{standalone=false}={}){
@@ -18687,7 +18739,7 @@ async function fanfare(id,button){
    if(finalCue===token){finalCue=null;button?.setAttribute('aria-pressed','false')}
   };
   const begin=max(earliest,audio.currentTime+.01);
-  source.start(begin);if(!button)markHeard(id,source,begin)
+  source.start(begin);
  }catch{if(finalCue===token)cancelCue()}
 }
 $('tryWin').onclick=e=>fanfare('win',e.currentTarget);
@@ -20164,7 +20216,10 @@ function loop(now){
   if(typeof doorstepSounds==='function')doorstepSounds(s);
   if(reply?.kind==='tail'&&replyTime<napHit&&reply.t>=napHit)touchSound('thump',.65);
   // One cue per arrival, including gifts revealed after the tutorial and dawn.
-  if(waiting&&parcel.elapsed>0&&(!blocked||trial)){playGoodsCue(parcel.gift);save()}
+  if(waiting&&parcel.elapsed>0&&(!blocked||trial)){
+   unlockSongs(parcel.gift?'goods-gift':'goods-shop');
+   playGoodsCue(parcel.gift);save();
+  }
   if(s.quiz&&quizCall(s.quiz)>previousCall)touchSound('meow');
   if(s.quiz?.phase==='affection'&&s.life.phase==='headRub'&&previousLife!=='headRub')touchSound('nuzzle',1);
   if(previousQuiz!==s.quiz?.phase){
@@ -20239,6 +20294,7 @@ function loop(now){
     }
    }
   }
+  trackSceneSongs(s);
   syncScore(s.flow);syncCrunch(s);syncMusic();
   const state=(s.visit?.phase||'')+(s.relocation?.stage||'')+(s.thrill?.kind||'')+(s.scene==='kitchen'?kitchenPanelKey(s.kitchen):'')+(s.chore||'')+(s.flow?.kind||'')+s.meal+s.scene+s.toy.phase+s.touch.phase+s.life.phase+!!s.intro+s.house.door+s.house.box+s.diary.album.length+s.diary.jobs.length+'|'+(s.diary.discovery?.id||'');
   if(state!==lastEvent){
@@ -20288,6 +20344,8 @@ Promise.all([sheet.decode(),peopleSheet.decode(),home.decode(),hands.decode()]).
    settings={...settings,...cfg,sound:cfg.audioDefault===1?cfg.sound!==false:true,audioDefault:1};
   }
  }catch{if(!blocked)problem='端末保存不可・設定で書き出し'}
+ unlockSongs('opening');
+ if(started)restoreSongs(s);
  screenLight.start();
  updateSoundSwitch();draw(s);hud();title();openCheckLink();
  openingPending=menu==='title';playOpening();
@@ -20297,7 +20355,7 @@ Promise.all([sheet.decode(),peopleSheet.decode(),home.decode(),hands.decode()]).
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.80.10';
+ const version='0.81.0';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
