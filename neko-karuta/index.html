@@ -31,7 +31,7 @@ header button{font-size:clamp(12px,3.6cqw,15px);padding-inline:9px}
 #reader{display:grid;grid-template-columns:19% 1fr;align-items:center;padding:var(--pad) 3%;text-align:left;gap:3%}
 canvas{display:block;width:100%;image-rendering:pixelated}
 #reader canvas{transform:scaleX(-1)}
-#verse{padding:4px 1%;font-size:clamp(15px,4.55cqw,22px);line-height:1.55;min-height:3.1em;white-space:pre-line;display:flex;align-items:center}
+#verse{padding:4px 1%;font-size:clamp(15px,4.55cqw,22px);line-height:1.55;min-height:calc(3.1em + 8px);white-space:pre-line;display:flex;align-items:center}
 #verse strong{color:var(--gold);font-size:1.18em;line-height:1}
 #verse #count{font-size:2em;font-variant-numeric:tabular-nums;color:var(--mint);margin-left:.35em}
 #table.duel .card:enabled{outline:4px solid #ffda74;outline-offset:1px}
@@ -105,7 +105,7 @@ dialog button{width:100%;background:#12665c}
 <div class="actions" id="levels" role="group" aria-label="難易度"></div>
 <p id="note" role="status"></p>
 <div class="actions"><button id="pause" hidden>ひと休み</button><div id="sizes" role="group" aria-label="場の札の枚数"><button value="6" aria-pressed="true">６枚</button><button value="9" aria-pressed="false">９枚</button></div><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.5.0　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.5.1　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="rules">
 <h2>もなかより先に取ろう！</h2>
