@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>下僕の日常 ｜ 猫と暮らす日々</title>
 <meta name="theme-color" content="#18162b">
-<link rel="icon" href="./icon.svg?v=0.80.6"><link rel="manifest" href="./manifest.webmanifest?v=0.80.6">
+<link rel="icon" href="./icon.svg?v=0.80.7"><link rel="manifest" href="./manifest.webmanifest?v=0.80.7">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Reserve each track before the first message or button is drawn. */
@@ -587,7 +587,7 @@ button:disabled :is(strong,small){color:inherit}
 <div id="albumToast" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <div id="caption"><div id="say" role="status"></div><button id="skipGuide" data-act="skip" hidden>操作案内を<br>とばす</button><span id="reviewInvite"></span></div><div id="panel"></div>
-<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.80.6</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
+<footer><button class="badge" data-act="card" id="badge"></button><span id="status"></span><span><bdi>v0.80.7</bdi><button id="suspend" data-act="suspend" aria-label="保存して中断">中断</button></span></footer>
 </main>
 <canvas id="pawFlight" hidden aria-hidden="true"></canvas>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="photoFile"><dialog id="popup"></dialog><input type="file" accept=".json,application/json" id="file" hidden>
@@ -14273,7 +14273,7 @@ function title(){
  welcomeScreen('title','<div class="homeView"><canvas id="welcomeArt" width="360" height="276" aria-hidden="true"></canvas>'+
   titleMark+'<div class="demoHint" hidden><span>お手本</span><b></b></div></div>'+
   '<div class="welcomeBody">'+status+'<div class="split">'+btn('lab','個別に検証')+btn('menu','設定・復元')+'</div>'+
-  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ'+(testEdition?'　／　検証版 v0.80.6':'')+'</small></div>');
+  '<div class="row">'+sceneSoundButton()+btn('purpose','テストの目的','link')+'</div><small>シクミラボ'+(testEdition?'　／　検証版 v0.80.7':'')+'</small></div>');
 }
 function meetKittens(){
  const buttons=Object.entries(kittens).map(([id,k])=>
@@ -16578,7 +16578,7 @@ function gameOutput(){
  return mixOut;
 }
 
-const music=makePlayer({'my-tsurugi':2116800,mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.80.6',null);
+const music=makePlayer({'my-tsurugi':2116800,mole:1764000,welcome:1128960,dojo:2171077,room:2257920,search:2321053,pet:2565818,toy:2565816},'0.80.7',null);
 let lastCare='',handoffUntil=0;
 function effectsEnabled(){return settings.sound&&settings.effects!==false}
 // The album and live scene share one non-looping cue. A late fetch
@@ -17961,7 +17961,7 @@ function checkMenu(message=''){
  '<div class="checkFilter"><select id="checkGroup" aria-label="種類"><option value="">すべて</option>'+
  [...new Set(checks.map(c=>c.group))].map(g=>'<option>'+g+'</option>').join('')+
  '</select><input id="checkQuery" type="search" aria-label="イベントを検索" placeholder="名前・図鑑で検索" maxlength="64"></div>'+
- '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.80.6</small>'+
+ '<div id="checkList"></div><div class="checkFoot">'+coatSelector()+'<small>v0.80.7</small>'+
  (trial?btn('check-exit','お試しを終了'):btn('lab','個別に検証へ'))+'</div></section>');
  bindCoatSelector();
  const filter=$('checkGroup'),query=$('checkQuery');
@@ -17973,13 +17973,13 @@ function checkMenu(message=''){
  popup.querySelector?.('h2')?.focus({preventScroll:true});
 }
 function checkUrl(c){
- return location.origin+location.pathname+'?v=0.80.6'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
+ return location.origin+location.pathname+'?v=0.80.7'+(previewCoat?'&coat='+previewCoat:'')+'#event='+c.id;
 }
 let racePreview='',previewDelay;
 function checkInfo(c){
  syncCheckLink('#event='+c.id);
  const web=/^https?:$/.test(location.protocol);
- display('checkInfo','<h3>'+c.group+'　／　検証版 v0.80.6</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
+ display('checkInfo','<h3>'+c.group+'　／　検証版 v0.80.7</h3>'+heading(c.name)+'<p>'+c.hint+'</p>'+
  (c.entry?'<p><small>図鑑　「'+endings[c.entry]+'」</small></p>':'')+
  (c.id==='night'?btn('check-race-track','曲　'+(racePreview||'ランダム')+'　⇄')+
   btn('check-race-delay','号砲から曲まで　'+raceLabels[previewDelay??raceTiming()]+'　⇄')+btn('check-bake','ホットケーキを焼くところから','mint'):'')+
@@ -18116,7 +18116,7 @@ function stopSong(){
 }
 function creditsScreen(){
  const link=(url,label)=>'<a href="'+url+'" rel="noopener noreferrer" target="_blank">'+label+'</a>';
- display('credits','<section class="credits">'+heading('下僕の日常')+'<small>猫と暮らす日々　／　v0.80.6</small>'+
+ display('credits','<section class="credits">'+heading('下僕の日常')+'<small>猫と暮らす日々　／　v0.80.7</small>'+
  '<h3>企画・制作</h3><dl>'+[['発案','ぴちょんくん'],['構成・ゲームデザイン','シクミラボ'],['開発','シクミラボ'],['グラフィック','シクミラボ'],['音楽・効果音','シクミラボ']].map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl>'+
  '<p>作成支援ツール<br><strong>NotePort by シクミラボ</strong><br>'+link('https://noteport.sikumilab.com/','https://noteport.sikumilab.com/')+'</p>'+
  '<h3>SPECIAL THANKS</h3><p>すべての猫と、その下僕たち</p>'+btn('songs','サウンドテスト','mint')+
@@ -18811,9 +18811,9 @@ $('sound').onclick=()=>{
 const names={soft:'ちょいちょい',power:'溜め剛速球',curve:'変化球',direct:'ダイレクト'},
  colors={power:'#ffb344',soft:'#a9fff0',curve:'#ecacff',direct:'#fff79e',back:'#92ffdd'};
 const levels={
- easy:{speed:.78,range:.76,cap:.12,fake:.18,extraFlight:.05},
- normal:{speed:1,range:1,cap:.22,fake:.46,extraFlight:.06},
- hard:{speed:1.16,range:1,cap:.26,fake:.67,extraFlight:.035}
+ easy:{speed:.78,range:.76,cap:.08,fake:.18,extraFlight:.05,reach:7},
+ normal:{speed:1,range:1,cap:.16,fake:.46,extraFlight:.06,reach:5},
+ hard:{speed:1.16,range:1,cap:.26,fake:.67,extraFlight:.035,reach:0}
 };
 // A mouse belongs to a particular pitch, even across misses and reloads.
 let points=0,nextMouse=0;
@@ -18883,9 +18883,9 @@ $('treat').onclick=useTreat;
 function change(s,d=1){stage=s;t=0;dur=d;prevT=0;treatUI()}
 // Court coordinates are projected to ±151 at the player and ±75 at the far line.
 const brain={
- easy:  {delay:.155,run:234,turn:.10},
- normal:{delay:.118,run:269,turn:.093},
- hard:  {delay:.082,run:319,turn:.068}
+ easy:  {delay:.17,run:200,turn:.14,turnAfter:14},
+ normal:{delay:.135,run:216,turn:.125,turnAfter:16},
+ hard:  {delay:.082,run:319,turn:.068,turnAfter:25}
 };
 
 let drill=false,mouseOn=true,skill=0,mouseWins=0,shot=null,drillHigh=0;
@@ -18940,7 +18940,7 @@ function attack(gap,earned,milestone){
  catchX=(bonk?catX+side*22:goalX)-180;catchX/=75;
  shot={...hit,goalX,reverse,missed,travel,reaction,duration,
   bend:hit.slicing?-hit.dir*(47+13*hit.force):0};
- lastTravel=abs(travel)>25?Math.sign(travel):0;
+ lastTravel=abs(travel)>ai.turnAfter?Math.sign(travel):0;
  streak=[];
  if(missed){footBeat=0;change('pass',duration+returnTime)}
  else {plan();change('back',duration)}
@@ -19074,9 +19074,14 @@ function launch(){
  }else if(drill)note(target<0?'右をねらう　↗':'↖　左をねらう',.78,gold);
  else note(names[type]+(type==='power'?'！':''),.39,colors[type])
 }
+// A small reach at the fingertips. Keep the slide and shot angle under player control.
+function handReach(edge){
+ return Math.sign(edge)*level.reach*ease((abs(edge)-fullAngle)/12)
+}
 function strike(){
- let gap=target-player;
- if(gap*151>37||gap*151< -39){
+ const gap=target-player,edge=gap*151;
+ const contactGap=edge-handReach(edge);
+ if(contactGap>37||contactGap< -39){
  if(count===nextMouse)$('hint').textContent='惜しい！';
  catPoints++;
  ui();change('miss',.23);fx(220,56,.32,.12,'triangle');
@@ -19451,8 +19456,11 @@ function frame(){
  yarn(x,y,size,spin);
  }
  ball={x,y,size};
- if(stage==='in')aimMarks(180+151*player);
- hand(180+151*player,sin(kick*PI));
+ const reach=stage==='in'?handReach((target-player)*151)*ease((t-dur+.12)/.12):
+  kick>0?handReach((fromX-player)*151)*kick:0;
+ const handX=180+151*player+reach;
+ if(stage==='in')aimMarks(handX);
+ hand(handX,sin(kick*PI));
  if(stop>0){
  let xx=180+151*fromX;
  for(let i of [-1,1]){
@@ -20229,7 +20237,7 @@ Promise.all([sheet.decode(),peopleSheet.decode(),home.decode(),hands.decode()]).
 // The installed shortcut can keep its original start_url for months.
 if(location.protocol!=='file:'&&'serviceWorker' in navigator){
  const workers=navigator.serviceWorker;
- const version='0.80.6';
+ const version='0.80.7';
  let checking=false,ready='',leaving=false;
  function apply(){
   // Do not interrupt naming, trials, play, imports or active recordings.
