@@ -33,6 +33,8 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 #reader canvas{transform:scaleX(-1)}
 #verse{padding:4px 1%;font-size:clamp(15px,4.55cqw,22px);line-height:1.55;min-height:3.1em;white-space:pre-line;display:flex;align-items:center}
 #verse strong{color:var(--gold);font-size:1.18em;line-height:1}
+#verse #count{font-size:2em;font-variant-numeric:tabular-nums;color:var(--mint);margin-left:.35em}
+#table.duel .card:enabled{outline:4px solid #ffda74;outline-offset:1px}
 #meter{background:#111228;height:5px}
 #bar{height:100%;background:#ffce63;transform-origin:left;transform:scaleX(0)}
 #table{position:relative;overflow:hidden;background:repeating-linear-gradient(90deg,#0000 0 5px,#173d392a 5px 6px),repeating-linear-gradient(#80ae87 0 2px,#90bc90 2px 4px,#719e7b 4px 5px);padding:4% 5%;border-block:5px solid #335652;box-shadow:inset 0 0 0 2px #bdd197,inset 0 0 0 6px #285754,inset 0 0 0 8px #deb867}
@@ -53,12 +55,19 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 .card.wrong{outline:3px solid #b11e39;animation:shake .25s}
 @keyframes claimed{from{opacity:0}}
 @keyframes shake{30%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-#note{min-height:3.5em;font-size:clamp(14px,4cqw,18px);padding:5px 3%;display:grid;place-items:center;color:var(--gold);white-space:pre-line}
+#note{min-height:max(56px,3.5em);font-size:clamp(14px,4cqw,18px);padding:5px 3%;display:grid;place-items:center;color:var(--gold);white-space:pre-line}
 .actions{padding-top:0}
 .actions button{flex:1;min-height:clamp(42px,6.5dvh,57px)}
+#levels{min-height:max(56px,3.5em);padding-block:6px 8px;font-size:clamp(14px,4cqw,18px)}
+#levels button{min-height:42px;padding:6px 2px}
+#levels button[aria-pressed=true]{background:#12665c;border-color:#83f4d6;color:#fff}
+#levels button[aria-pressed=true]::before{content:"✓";margin-right:.3em;color:#9effe9}
+#levels button:disabled{opacity:.65}
+#levels:not([hidden])+#note{display:none}
 #go{background:var(--gold);color:#382039;border-color:#ffe699;font-size:1.12rem}
 #go:disabled{background:#454362;color:#d0cde2;border-color:#696486}
-footer{border-top:1px solid #44405f;font-size:12px;color:#cbc8df}
+footer{border-top:1px solid #44405f;font-size:clamp(10px,3.3cqw,12px);color:#cbc8df}
+footer a{white-space:nowrap}
 a{color:var(--mint);text-decoration:none;padding:3px}
 dialog{width:min(92%,390px);padding:20px;border:2px solid var(--gold);border-radius:13px;color:#fff5da;background:#272440;text-align:left}
 dialog::backdrop{background:#0f0d23ba}
@@ -66,7 +75,8 @@ dialog h2{color:var(--gold);font-size:1.18rem}
 dialog p{margin:12px 0;font-size:.95rem}
 dialog button{width:100%;background:#12665c}
 [hidden]{display:none!important}
-@media(max-height:690px){:root{--pad:5px}#cards{max-width:41dvh;padding-top:7cqw}#reader canvas{width:82%}footer{padding-block:2px}#note{min-height:3em}#table{padding-block:12px}}
+@media(orientation:portrait) and (min-aspect-ratio:4/7) and (max-height:820px){#cards{max-width:45dvh}}
+@media(max-height:690px){:root{--pad:5px}#cards{max-width:41dvh;padding-top:7cqw}#reader canvas{width:82%}footer{padding-block:2px}#table{padding-block:12px}}
 @media(orientation:landscape) and (max-height:540px){
  main{width:min(100%,820px);display:grid;grid-template-columns:51% 49%;align-items:center}
  #table{grid-area:1/1/8/2;padding:10px 16px}#cards{max-width:100dvh;gap:8px;padding-top:8%}
@@ -80,14 +90,17 @@ dialog button{width:100%;background:#12665c}
 <div id="reader"><canvas width="152" height="136" id="monaka" aria-hidden="true"></canvas><div id="verse" aria-live="polite"></div></div>
 <div id="meter"><div id="bar"></div></div>
 <div id="table"><div id="cards"></div><canvas id="paws" width="180" height="160" aria-hidden="true"></canvas></div>
+<div class="actions" id="levels" role="group" aria-label="難易度"></div>
 <p id="note" role="status"></p>
 <div class="actions"><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.3.1　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.4.0　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="rules">
 <h2>もなかより先に取ろう！</h2>
+<p>速さを選んで、最初の３秒で札の場所を覚えよう。もなかが取りに来るタイミングは毎回変わります。</p>
 <p>読み札の最初のひらがなと同じ絵札をタップ。黄色い線がなくなる前にもなかより先に取りましょう。同時なら、もなかの札です。</p>
-<p>お手つきは、持ち札を１枚献上。０枚なら、その回の正解札をもなかに譲ります。</p>
+<p>違う札を取るとお手つきで、持ち札を１枚献上。０枚なら、その回の正解札をもなかに譲ります。</p>
+<p>最後の１枚は早取り勝負！　読み札が出て、絵札が黄色く縁取られたらタップ。先に触れるとお手つきで、最後の１枚はもなかのもの。</p>
 <p>もなかは間違えても「お気に入り」として、その札をもらいます。</p>
 <p>６枚取り終えたら、持ち札の多いほうが勝ち。</p>
 <p>「音 ON」で読み札を声でも読みます。音を消したときや日本語の音声が使えないときも、画面の文字で遊べます。</p>
@@ -164,7 +177,14 @@ const buttons=deck.map(([kana,,,label],i)=>{
  const b=document.createElement('button');
  b.className='card';b.disabled=true;b.setAttribute('aria-label',kana+'　'+label);
  b.innerHTML='<canvas width="96" height="120"></canvas><span class="kana">'+kana+'</span><em></em>';
- b.onclick=()=>choose(i);
+ // On the last card, judge the press, even if held across the reveal.
+ b.onpointerdown=e=>{if(order.length===1&&e.isPrimary&&e.button===0)choose(i)};
+ b.onkeydown=e=>{
+  if(order.length===1&&(e.key===' '||e.key==='Enter')){
+   e.preventDefault();if(!e.repeat)choose(i)
+  }
+ };
+ b.onclick=e=>{if(order.length!==1||!e.detail||!window.PointerEvent)choose(i)};
  $('cards').append(b);return b;
 });
 function shuffle(list){
@@ -172,6 +192,31 @@ function shuffle(list){
   const k=Math.floor(Math.random()*(j+1));[list[j],list[k]]=[list[k],list[j]]
  }
  return list
+}
+// Draw once per verse. A quick take (bottom quarter of the range)
+// is always followed by a take from the slower three quarters.
+const levels=[
+ {label:'ゆっくり',normal:[1800,3200],duel:[850,1500]},
+ {label:'ふつう',normal:[1150,2450],duel:[550,1050]},
+ {label:'すばやい',normal:[800,1900],duel:[380,820]}
+];
+let speed=1,wasQuick=false;
+const speedButtons=levels.map(({label},index)=>{
+ const button=document.createElement('button');
+ button.textContent=label;button.setAttribute('aria-pressed',String(index===speed));
+ button.onclick=()=>{
+  speed=index;
+  speedButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===speed)))
+ };
+ $('levels').append(button);
+ return button
+});
+function nextTakeTime(duel){
+ const [min,max]=duel?levels[speed].duel:levels[speed].normal;
+ const lower=wasQuick ? .25 : 0;
+ const fraction=lower+(1-lower)*Math.random();
+ wasQuick=fraction<.25;
+ return min+(max-min)*fraction
 }
 // A pair of white socks resting on the far edge of the tatami.
 // The painted leg slides into view at a fixed scale, with a separate wrist angle.
@@ -442,7 +487,7 @@ function drawPaws(){
   return
  }
  const forward=phase==='read'?reach:retreat?play.previousReach*(1-smooth(t,0,play.returnMs)):
-  play.start+(1-play.start)*smooth(t,play.returnMs,delay||1);
+  play.start+(1-play.start)*smooth(t,play.returnMs+(play.missWait||0),delay||1);
  const back=player?out:0;
  const follow=player?0:out;
  const px=home+(x-home)*forward*(1-out);
@@ -540,11 +585,12 @@ function update(){
   const side=mine.includes(i)?'me':theirs.includes(i)?'cat':'';
   if(side)b.dataset.side=side;else delete b.dataset.side;
   b.querySelector('em').textContent=side==='cat'?'もなか':side?'下僕':'';
-  b.disabled=!!side||paused||phase!=='read';
+  b.disabled=!!side||paused||!(phase==='read'||phase==='ready'&&order.length===1);
  }
 }
 function enter(next,ms){
  phase=next;duration=remaining=ms;last=performance.now();
+ $('table').classList.toggle('duel',phase==='read'&&order.length===1);
  $('bar').style.transform='scaleX('+(phase==='read'?1:0)+')';
  update()
 }
@@ -553,12 +599,21 @@ function ready(first){
  play=null;
  buttons.forEach(b=>{b.classList.remove('take','wrong','moving','claimed');b.style.transform=''});
  drawPaws();
- target=order[0];portrait(2);say(first?'札の場所を覚えよう。':'次の札……');
+ target=order[0];portrait(2);
+ if(order.length===1){
+  say('最後の１枚！\n読み札が出たらタップ');
+  note('まだ待って！　今触るとお手つき');
+  enter('ready',1200+Math.random()*1600);
+  return
+ }
+ if(first)$('verse').innerHTML='札の場所を覚えよう<strong id="count">3</strong>';
+ else say('次の札……');
  note('最初のひらがなを見て取ろう');
- enter('ready',first?1900:700)
+ enter('ready',first?3000:700)
 }
 function start(){
  enableSound();
+ wasQuick=false;$('levels').hidden=true;
  order=shuffle(deck.map((_,i)=>i));mine=[];theirs=[];usedFavorite=false;
  shuffle(buttons.slice()).forEach(b=>$('cards').append(b));
  $('go').hidden=true;$('pause').hidden=false;
@@ -570,12 +625,15 @@ function read(){
  play={index:favorite?order[1]:target,player:false,delay:0,returnMs:0,start:0};
  const [kana,a,b]=deck[target];
  $('verse').innerHTML='<div><strong>「'+kana+'」</strong> '+a+'<br>　'+b+'</div>';
- portrait(16);note('もなかより先に！');tone(784);
- enter('read',1100+order.length*120+Math.random()*260);
+ const duel=order.length===1;
+ portrait(16);note(duel?'今だ！　最後の１枚！':'もなかより先に！');tone(784);
+ enter('read',nextTakeTime(duel));
  speakVerse()
 }
 function choose(i){
- if(phase!=='read'||paused||!order.includes(i))return;
+ if(paused||!order.includes(i))return;
+ if(phase==='ready'&&order.length===1)return settle('early');
+ if(phase!=='read')return;
  // Settle close taps in the cat's favour, even between animation frames.
  const left=remaining-(performance.now()-last);
  if(left<=45)return settle(left>0?'tie':'cat');
@@ -586,7 +644,10 @@ function settle(who,i){
  if(who==='me'){
   mine.push(target);note('お見事！　下僕が１枚');portrait(6);tone(660);tone(990,.15,.08)
  }else{
-  if(who==='wrong'){
+  if(who==='early'){
+   say('お手つき！\n読み札が出る前でした');
+   note('最後の１枚はもなかのもの')
+  }else if(who==='wrong'){
    buttons[i].classList.add('wrong');
    if(mine.length){
     taken=mine.pop();remove=false;
@@ -600,19 +661,24 @@ function settle(who,i){
  if(remove)order.splice(order.indexOf(taken),1);
  if(order.length>1&&order[0]===target)order.push(order.shift());
  // If a late penalty changes the card, withdraw the committed paw before redirecting.
- const previous=play.index,previousReach=smooth(190-remaining,0,190);
+ const previous=play?.index??target,previousReach=play?smooth(190-remaining,0,190):0;
  const start=previous===taken?previousReach:0,returnMs=previous===taken?0:100*previousReach;
- play={index:taken,player:who==='me',previous,previousReach,returnMs,start,delay:returnMs+185*(1-start)};
+ // Keep an ongoing reach continuous. On an early win, let the paw arrive
+ // late without extending the result animation or changing the verdict.
+ const missWait=who==='me'?Math.min(Math.max(0,remaining-190),60+Math.random()*300):0;
+ play={index:taken,player:who==='me',previous,previousReach,returnMs,start,missWait,
+  delay:returnMs+missWait+185*(1-start)};
  buttons[taken].classList.add('take');
- enter('show',who==='wrong'||taken!==target?1750:1150);drawPaws()
+ enter('show',who==='wrong'||who==='early'||taken!==target?1750:1150);drawPaws()
 }
 function finish(){
  stopReading();
  play=null;drawPaws();
  const diff=mine.length-theirs.length;
  $('pause').hidden=true;$('go').hidden=false;$('go').disabled=true;$('go').textContent='もう一度';
- say(diff>0?'下僕の勝ち！':diff<0?'もなかの勝ち！':'引き分け！');
- note('下僕 '+mine.length+' 枚　対　もなか '+theirs.length+' 枚');
+ $('levels').hidden=false;speedButtons.forEach(b=>b.disabled=true);
+ const result=diff>0?'下僕の勝ち！':diff<0?'もなかの勝ち！':'引き分け！';
+ say(result+'\n下僕 '+mine.length+' 枚　対　もなか '+theirs.length+' 枚');
  portrait(diff<0?5:0);tone(523);tone(diff>0?784:392,.28,.14);
  enter('result',1000)
 }
@@ -637,6 +703,10 @@ window.addEventListener('pagehide',stopReading);
 function loop(now){
  if(!paused&&!$('rules').open&&remaining>0){
   remaining-=Math.max(0,Math.min(100,now-last));
+  if(phase==='ready'&&remaining>0&&$('count')){
+   const seconds=String(Math.ceil(remaining/1000));
+   if($('count').textContent!==seconds)$('count').textContent=seconds
+  }
   if(phase==='read')$('bar').style.transform='scaleX('+Math.max(0,remaining/duration)+')';
   if(phase==='show'||phase==='read'&&remaining<450)drawPaws();
   // Only hold the completed take. Taps and the cat's deadline always use the original clock.
@@ -645,7 +715,9 @@ function loop(now){
    if(phase==='ready')read();
    else if(phase==='read')settle('cat');
    else if(phase==='show')order.length?ready(false):finish();
-   else if(phase==='result')$('go').disabled=false
+   else if(phase==='result'){
+    $('go').disabled=false;speedButtons.forEach(b=>b.disabled=false)
+   }
   }
  }
  last=now;requestAnimationFrame(loop)

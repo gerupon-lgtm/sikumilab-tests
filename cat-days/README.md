@@ -2,7 +2,7 @@
 
 [検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.81.0)
 
-[猫あるあるカルタ「それ、もなかの。」試作３](https://gerupon-lgtm.github.io/sikumilab-tests/neko-karuta/?v=0.3.1)　読み札は文字と日本語の音声で出ます。最初のひらがなと同じ絵札を取ります。全６枚。本編の記録には影響しません。リポジトリのルートで `python3 prototype/build.py --karuta ../lab/neko-karuta` を実行すると単体版も出力します。
+[猫あるあるカルタ「それ、もなかの。」試作４](https://gerupon-lgtm.github.io/sikumilab-tests/neko-karuta/?v=0.4.0)　「ゆっくり」「ふつう」「すばやい」から速さを選べます。読み札は文字と日本語の音声で出ます。最初の３秒で６枚の配置を覚え、最初のひらがなと同じ絵札を取ります。最後の１枚は読み札が出たら早取り勝負。本編の記録には影響しません。リポジトリのルートで `python3 prototype/build.py --karuta ../lab/neko-karuta` を実行すると単体版も出力します。
 
 ## 本編 v0.81.0　猫と下僕とラリーと
 
