@@ -38,8 +38,8 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 #meter{background:#111228;height:5px}
 #bar{height:100%;background:#ffce63;transform-origin:left;transform:scaleX(0)}
 #table{position:relative;overflow:hidden;background:repeating-linear-gradient(90deg,#0000 0 5px,#173d392a 5px 6px),repeating-linear-gradient(#80ae87 0 2px,#90bc90 2px 4px,#719e7b 4px 5px);padding:4% 5%;border-block:5px solid #335652;box-shadow:inset 0 0 0 2px #bdd197,inset 0 0 0 6px #285754,inset 0 0 0 8px #deb867}
-#paws{position:absolute;inset:0;height:100%;z-index:3;pointer-events:none;filter:drop-shadow(1px 4px #26183052)}
-#cards{margin:auto;padding-top:8cqw;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,2.5cqw,12px);max-width:min(100%,54dvh)}
+#paws{position:absolute;width:min(100%,calc(var(--grid)*1.12));margin-inline:auto;inset:0;height:100%;z-index:3;pointer-events:none;filter:drop-shadow(1px 4px #26183052)}
+#cards{margin:auto;display:grid;grid-template-columns:repeat(3,1fr);max-width:var(--grid);gap:clamp(6px,2cqw,10px);padding-top:min(8cqw,calc(var(--grid)*.095))}
 .card{position:relative;padding:3px;border:2px solid #39243a;border-radius:5px;box-shadow:0 3px #463141,0 5px #224b445c,inset 0 0 0 2px #fff6d9;background:#ffe9b7;color:#332335;aspect-ratio:4/5;min-width:0;overflow:hidden;container-type:inline-size}
 .card canvas{height:100%;border:1px solid #936944}
 .kana{position:absolute;left:6%;top:5%;border:2px solid #fff3c4;background:#bc343e;box-shadow:0 1px 0 #6d3742;color:white;border-radius:50%;width:32%;aspect-ratio:1;display:grid;place-items:center;line-height:1;font-size:21cqw;font-family:serif}
@@ -60,11 +60,9 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 .actions button{flex:1;min-height:clamp(42px,6.5dvh,57px)}
 #levels{min-height:max(56px,3.5em);padding-block:6px 8px;font-size:clamp(14px,4cqw,18px)}
 #levels button{min-height:42px;padding:6px 2px}
-#sizes{display:flex;flex:1;gap:6px}
-#sizes button{padding-inline:2px}
-#sizes button[aria-pressed=true],#levels button[aria-pressed=true]{background:#12665c;border-color:#83f4d6;color:#fff}
-#sizes button[aria-pressed=true]::before,#levels button[aria-pressed=true]::before{content:"✓";margin-right:.3em;color:#9effe9}
-#sizes button:disabled,#levels button:disabled{opacity:.65}
+#levels button[aria-pressed=true]{background:#12665c;border-color:#83f4d6;color:#fff}
+#levels button[aria-pressed=true]::before{content:"✓";margin-right:.3em;color:#9effe9}
+#levels button:disabled{opacity:.65}
 #levels:not([hidden])+#note{display:none}
 #go{background:var(--gold);color:#382039;border-color:#ffe699;font-size:1.12rem}
 #go:disabled{background:#454362;color:#d0cde2;border-color:#696486}
@@ -77,39 +75,36 @@ dialog h2{color:var(--gold);font-size:1.18rem}
 dialog p{margin:12px 0;font-size:.95rem}
 dialog button{width:100%;background:#12665c}
 [hidden]{display:none!important}
-@media(orientation:portrait) and (min-aspect-ratio:4/7) and (max-height:820px){#cards{max-width:45dvh}}
-@media(max-height:690px){:root{--pad:5px}#cards{max-width:41dvh;padding-top:7cqw}#reader canvas{width:82%}footer{padding-block:2px}#table{padding-block:12px}}
+@media(max-height:690px){:root{--pad:5px}#reader canvas{width:82%}footer{padding-block:2px}#table{padding-block:12px}}
 @media(orientation:landscape) and (max-height:540px){
  main{width:min(100%,820px);display:grid;grid-template-columns:51% 49%;align-items:center}
- #table{grid-area:1/1/8/2;padding:10px 16px}#cards{max-width:100dvh;gap:8px;padding-top:8%}
+ #table{grid-area:1/1/8/2;padding:10px 16px}
  h1{font-size:17px}header button{font-size:13px}#verse,#note,.score{font-size:14px}
 }
-#table.nine{--grid:min(90cqw,calc(69dvh - 28cqw - 161px))}
-#table.nine #cards{max-width:var(--grid);gap:clamp(6px,2cqw,10px);padding-top:min(8cqw,calc(var(--grid)*.095))}
-#table.nine #paws{width:min(100%,calc(var(--grid)*1.12));margin-inline:auto}
+#table{--grid:min(90cqw,calc(69dvh - 28cqw - 161px))}
 @media(max-height:760px) and (orientation:portrait){
- main:has(.nine){--pad:5px}
- main:has(.nine) #reader canvas{width:80%}
- main:has(.nine) footer{padding-block:2px}
- #table.nine{--grid:min(90cqw,calc(75dvh - 22cqw - 188px));padding-block:9px}
+ main{--pad:5px}
+ main #reader canvas{width:80%}
+ main footer{padding-block:2px}
+ #table{--grid:min(90cqw,calc(75dvh - 22cqw - 188px));padding-block:9px}
 }
-@media(orientation:landscape) and (max-height:540px){#table.nine{--grid:calc(74dvh - 25px)}}
+@media(orientation:landscape) and (max-height:540px){#table{--grid:calc(74dvh - 25px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <main>
 <header><h1><small>猫あるあるカルタ</small>それ、もなかの。</h1><button id="help">遊び方</button><button id="sound" aria-pressed="true">音 ON</button></header>
-<div class="score"><span>下僕 <b id="me">0</b></span><div id="left">残り 6 枚</div><span><b id="cat">0</b> もなか</span></div>
+<div class="score"><span>下僕 <b id="me">0</b></span><div id="left">残り 9 枚</div><span><b id="cat">0</b> もなか</span></div>
 <div id="reader"><canvas width="152" height="136" id="monaka" aria-hidden="true"></canvas><div id="verse" aria-live="polite"></div></div>
 <div id="meter"><div id="bar"></div></div>
 <div id="table"><div id="cards"></div><canvas id="paws" width="180" height="160" aria-hidden="true"></canvas></div>
 <div class="actions" id="levels" role="group" aria-label="難易度"></div>
 <p id="note" role="status"></p>
-<div class="actions"><button id="pause" hidden>ひと休み</button><div id="sizes" role="group" aria-label="場の札の枚数"><button value="6" aria-pressed="true">６枚</button><button value="9" aria-pressed="false">９枚</button></div><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.5.1　／　本編の記録は変わりません</span></footer>
+<div class="actions"><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.5.2　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="rules">
 <h2>もなかより先に取ろう！</h2>
-<p>全24種類から毎回抽選。６枚は３秒、９枚は５秒で札の場所を覚えよう。最後の高い音で最初の読み札が出ます。もなかが取りに来るタイミングは毎回変わります。</p>
+<p>全24種類から毎回９枚を抽選。５秒で札の場所を覚えよう。最後の高い音で最初の読み札が出ます。もなかが取りに来るタイミングは毎回変わります。</p>
 <p>読み札の最初のひらがなと同じ絵札をタップ。黄色い線がなくなる前にもなかより先に取りましょう。同時なら、もなかの札です。</p>
 <p>違う札を取るとお手つきで、持ち札を１枚献上。０枚なら、その回の正解札をもなかに譲ります。</p>
 <p>最後の１枚は早取り勝負！　読み札が出て、絵札が黄色く縁取られたらタップ。先に触れるとお手つきで、最後の１枚はもなかのもの。</p>
@@ -136,7 +131,7 @@ const deck=[
  ['げ','下僕のものも','もなかのもの','下僕の椅子','げぼくのものも、もなかのもの。'],
  ['し','しっぽだけ','かくれんぼに不参加','カーテンのしっぽ','しっぽだけ、かくれんぼにふさんか。'],
  ['ひ','ひざに乗る','お茶が冷めても動けない','ひざと湯のみ','ひざにのる、おちゃがさめてもうごけない。'],
- ['ま','窓の鳥','猫の歯だけが忙しい','窓辺の小鳥','まどのとり、ねこのはだけがいそがしい。'],
+ ['ま','窓の鳥　猫はカカカカ','あれ？どこだ？','窓辺の小鳥','まどのとり、ねこわかかかか、あれ？　どこだ？'],
  ['お','おなかをなでたら','四本足でつかまった','下僕の手をつかむ猫','おなかをなでたら、よんほんあしでつかまった。'],
  ['か','壁のすみ','何がいるのか教えてよ','天井のすみ','かべのすみ、なにがいるのかおしえてよ。'],
  ['く','くんくんと','嗅いだ顔のまま固まった','靴下','くんくんと、かいだかおのままかたまった。'],
@@ -290,8 +285,10 @@ function paintExtra(g,i,r,box){
   case 11: // ま　鳥を見つけた
    box(-4,3,104,69,'#7ecbf0');r(0,46,96,23,'#acd568');r(36,5,4,64,paper);
    box(-3,62,104,12,'#bf7143');dash(57,39,1,-.2,40,'#754136',4);
-   bead(71,28,10,8,'#4586b9');bead(65,22,7,7,blue);r(54,22,6,4,gold);
-   r(61,19,3,3,cream);r(70,29,10,5,paper);dash(79,27,1,-.6,9,blue,4);
+   // The bird is leaving the frame, with the branch already empty.
+   dash(53,23,1,-.4,10,cream);dash(61,26,1,-.4,9,cream);
+   bead(81,14,9,6,'#4586b9');bead(89,9,5,5,blue);r(94,9,3,3,gold);
+   r(90,7,2,2,cream);dash(80,11,-.6,-1,12,blue,5);dash(71,19,1,-.5,8,blue,4);
    cat(6,37,111,108,true);dash(65,67,1,-1,6,paper);dash(69,74,1,-.25,7,paper);break;
   case 12: // お　四本足
    mat(teal,'#82d5b4');belly(45,57,true);
@@ -373,20 +370,12 @@ const buttons=deck.map(([kana,,,label],i)=>{
  b.onclick=e=>{if(order.length!==1||!e.detail||!window.PointerEvent)choose(i)};
  return b;
 });
-let count=6;
+const cardCount=9,beforeCountdownMs=600;
 function arrange(indices){
- $('table').classList.toggle('nine',indices.length===9);
  $('cards').replaceChildren(...indices.map(i=>buttons[i]));
  $('left').textContent='残り '+indices.length+' 枚'
 }
-const sizeButtons=Array.from($('sizes').children);
-for(const button of sizeButtons)button.onclick=()=>{
- count=Number(button.value);
- sizeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
- if(phase==='idle')preview()
-};
-const preview=()=>arrange([0,1,2,3,4,5,9,10,11].slice(0,count));
-preview();
+arrange([0,1,2,3,4,5,9,10,11]);
 function shuffle(list){
  for(let j=list.length-1;j>0;j--){
   const k=Math.floor(Math.random()*(j+1));[list[j],list[k]]=[list[k],list[j]]
@@ -805,31 +794,47 @@ function countBeat(){
  el.textContent=digit;
  tone(523,.12)
 }
-function ready(first){
+function resetRound(){
  stopReading();
  play=null;
  buttons.forEach(b=>{b.classList.remove('take','wrong','moving','claimed');b.style.transform=''});
  drawPaws();
  target=order[0];portrait(2);
+ note('最初のひらがなを見て取ろう')
+}
+function ready(){
+ resetRound();
  if(order.length===1){
   say('最後の１枚！\n読み札が出たらタップ');
   note('まだ待って！　今触るとお手つき');
   enter('ready',1200+Math.random()*1600);
   return
  }
- if(first)$('verse').innerHTML='札の場所を覚えよう<strong id="count"></strong>';
- else say('次の札……');
- note('最初のひらがなを見て取ろう');
- enter('ready',first?(count===9?5000:3000):700);
- if(first)countBeat()
+ say('次の札……');
+ enter('ready',700)
+}
+function countdown(){
+ $('verse').innerHTML='札の場所を覚えよう<strong id="count"></strong>';
+ enter('ready',5000);
+ countBeat()
 }
 function start(){
  enableSound();
- wasQuick=false;$('sizes').hidden=$('levels').hidden=true;
- order=shuffle(deck.map((_,i)=>i)).slice(0,count);mine=[];theirs=[];usedFavorite=false;
+ wasQuick=false;$('levels').hidden=true;
+ order=shuffle(deck.map((_,i)=>i)).slice(0,cardCount);mine=[];theirs=[];usedFavorite=false;
  arrange(shuffle(order.slice()));
  $('go').hidden=true;$('pause').hidden=false;
- ready(true)
+ // Open the audio path during the tap. The same short lead-in runs
+ // on the game clock even when audio is disabled or unavailable.
+ if(on&&audio){
+  try{
+   const silent=audio.createBufferSource();
+   silent.buffer=audio.createBuffer(1,1,audio.sampleRate);
+   silent.connect(audio.destination);silent.start()
+  }catch{}
+ }
+ resetRound();say('札の場所を覚えよう');
+ enter('prepare',beforeCountdownMs)
 }
 function read(){
  // Pick once so the paw can reach the actual favourite as time expires.
@@ -890,7 +895,7 @@ function finish(){
  play=null;drawPaws();
  const diff=mine.length-theirs.length;
  $('pause').hidden=true;$('go').hidden=false;$('go').disabled=true;$('go').textContent='もう一度';
- $('sizes').hidden=$('levels').hidden=false;[...sizeButtons,...speedButtons].forEach(b=>b.disabled=true);
+ $('levels').hidden=false;speedButtons.forEach(b=>b.disabled=true);
  const result=diff>0?'下僕の勝ち！':diff<0?'もなかの勝ち！':'引き分け！';
  say(result+'\n下僕 '+mine.length+' 枚　対　もなか '+theirs.length+' 枚');
  portrait(diff<0?5:0);tone(523);tone(diff>0?784:392,.28,.14);
@@ -923,11 +928,12 @@ function loop(now){
   // Only hold the completed take. Taps and the cat's deadline always use the original clock.
   if(phase==='show'&&reading&&remaining<=0)remaining=1;
   if(remaining<=0){
-   if(phase==='ready')read();
+   if(phase==='prepare')countdown();
+   else if(phase==='ready')read();
    else if(phase==='read')settle('cat');
-   else if(phase==='show')order.length?ready(false):finish();
+   else if(phase==='show')order.length?ready():finish();
    else if(phase==='result'){
-    $('go').disabled=false;[...sizeButtons,...speedButtons].forEach(b=>b.disabled=false)
+    $('go').disabled=false;speedButtons.forEach(b=>b.disabled=false)
    }
   }
  }
