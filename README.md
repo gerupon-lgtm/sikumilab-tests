@@ -4,7 +4,7 @@
 
 | 検証 | 目的 | 資料 |
 | --- | --- | --- |
-| [それ、もなかの。](https://gerupon-lgtm.github.io/sikumilab-tests/neko-karuta/?v=0.1.0) | 猫あるあるカルタの試作。絵札６枚、消音対応、本編の記録には影響しない | 本編の prototype/build.py --karuta で生成 |
+| [それ、もなかの。](https://gerupon-lgtm.github.io/sikumilab-tests/neko-karuta/?v=0.2.0) | 猫あるあるカルタの試作。絵札６枚、前足で札を引き寄せる。音は初期オンで消音対応、本編の記録には影響しない | 本編の prototype/build.py --karuta で生成 |
 | [猫と下僕とラリーと](https://gerupon-lgtm.github.io/sikumilab-tests/neko-rally/?v=0.81.0) | ３点先取、打ち分け練習、BGM「猫のMy剣」 | 本編の prototype/build.py --rally で生成 |
 | [ネズミ争奪戦「下僕、そこ！」](https://gerupon-lgtm.github.io/sikumilab-tests/mouse-race/?v=0.80.7) | 難易度３段階、先取りと猫の審議 | 本編の prototype/build.py --race で生成 |
 | [もなかのゴロゴロ研究室](https://gerupon-lgtm.github.io/sikumilab-tests/purr-touch/) | なでる操作、音の質感、Androidの振動を比較する | [説明と検証手順](purr-touch/README.md) |

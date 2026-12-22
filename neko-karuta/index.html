@@ -35,8 +35,9 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 #verse strong{color:var(--gold);font-size:1.18em;line-height:1}
 #meter{background:#111228;height:5px}
 #bar{height:100%;background:#ffce63;transform-origin:left;transform:scaleX(0)}
-#table{position:relative;background:repeating-linear-gradient(90deg,#0000 0 5px,#173d392a 5px 6px),repeating-linear-gradient(#80ae87 0 2px,#90bc90 2px 4px,#719e7b 4px 5px);padding:4% 5%;border-block:5px solid #335652;box-shadow:inset 0 0 0 2px #bdd197,inset 0 0 0 6px #285754,inset 0 0 0 8px #deb867}
-#cards{margin:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,2.5cqw,12px);max-width:min(100%,54dvh)}
+#table{position:relative;overflow:hidden;background:repeating-linear-gradient(90deg,#0000 0 5px,#173d392a 5px 6px),repeating-linear-gradient(#80ae87 0 2px,#90bc90 2px 4px,#719e7b 4px 5px);padding:4% 5%;border-block:5px solid #335652;box-shadow:inset 0 0 0 2px #bdd197,inset 0 0 0 6px #285754,inset 0 0 0 8px #deb867}
+#paws{position:absolute;inset:0;height:100%;z-index:3;pointer-events:none;filter:drop-shadow(1px 4px #26183052)}
+#cards{margin:auto;padding-top:8cqw;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,2.5cqw,12px);max-width:min(100%,54dvh)}
 .card{position:relative;padding:3px;border:2px solid #39243a;border-radius:5px;box-shadow:0 3px #463141,0 5px #224b445c,inset 0 0 0 2px #fff6d9;background:#ffe9b7;color:#332335;aspect-ratio:4/5;min-width:0;overflow:hidden;container-type:inline-size}
 .card canvas{height:100%;border:1px solid #936944}
 .kana{position:absolute;left:6%;top:5%;border:2px solid #fff3c4;background:#bc343e;box-shadow:0 1px 0 #6d3742;color:white;border-radius:50%;width:32%;aspect-ratio:1;display:grid;place-items:center;line-height:1;font-size:21cqw;font-family:serif}
@@ -44,9 +45,13 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 .card[data-side] canvas,.card[data-side] .kana{filter:brightness(.56) saturate(.7)}
 .card[data-side] em{display:block}
 .card[data-side=cat] em{background:#693039;color:#ffeaab}
-.card.take{outline:3px solid #fff3a9;outline-offset:1px;animation:take .32s ease-out}
+.card.take{outline:3px solid #fff3a9;outline-offset:1px;}
+.card.moving{z-index:2;box-shadow:0 3px #463141,0 8px 5px #20142d6b,inset 0 0 0 2px #fff6d9}
+.card.moving canvas,.card.moving .kana{filter:none}
+.card.moving em{display:none}
+.card.claimed{animation:claimed .18s ease-out}
 .card.wrong{outline:3px solid #b11e39;animation:shake .25s}
-@keyframes take{40%{transform:translateY(-5px) rotate(-4deg)}}
+@keyframes claimed{from{opacity:0}}
 @keyframes shake{30%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 #note{min-height:3.5em;font-size:clamp(14px,4cqw,18px);padding:5px 3%;display:grid;place-items:center;color:var(--gold);white-space:pre-line}
 .actions{padding-top:0}
@@ -61,27 +66,27 @@ dialog h2{color:var(--gold);font-size:1.18rem}
 dialog p{margin:12px 0;font-size:.95rem}
 dialog button{width:100%;background:#12665c}
 [hidden]{display:none!important}
-@media(max-height:690px){:root{--pad:5px}#cards{max-width:45dvh}#reader canvas{width:82%}footer{padding-block:2px}#note{min-height:3em}#table{padding-block:12px}}
+@media(max-height:690px){:root{--pad:5px}#cards{max-width:41dvh;padding-top:7cqw}#reader canvas{width:82%}footer{padding-block:2px}#note{min-height:3em}#table{padding-block:12px}}
 @media(orientation:landscape) and (max-height:540px){
  main{width:min(100%,820px);display:grid;grid-template-columns:51% 49%;align-items:center}
- #table{grid-area:1/1/8/2;padding:10px 16px}#cards{max-width:100dvh;gap:8px}
+ #table{grid-area:1/1/8/2;padding:10px 16px}#cards{max-width:100dvh;gap:8px;padding-top:8%}
  h1{font-size:17px}header button{font-size:13px}#verse,#note,.score{font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <main>
-<header><h1><small>猫あるあるカルタ</small>それ、もなかの。</h1><button id="help">遊び方</button><button id="sound" aria-pressed="false">音 OFF</button></header>
+<header><h1><small>猫あるあるカルタ</small>それ、もなかの。</h1><button id="help">遊び方</button><button id="sound" aria-pressed="true">音 ON</button></header>
 <div class="score"><span>下僕 <b id="me">0</b></span><div id="left">残り 6 枚</div><span><b id="cat">0</b> もなか</span></div>
 <div id="reader"><canvas width="152" height="136" id="monaka" aria-hidden="true"></canvas><div id="verse" aria-live="polite"></div></div>
 <div id="meter"><div id="bar"></div></div>
-<div id="table"><div id="cards"></div></div>
+<div id="table"><div id="cards"></div><canvas id="paws" width="180" height="160" aria-hidden="true"></canvas></div>
 <p id="note" role="status"></p>
 <div class="actions"><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 １　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 ２　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="rules">
 <h2>もなかより先に取ろう！</h2>
-<p>読み札の最初のひらがなと同じ絵札をタップ。黄色い線がなくなると、もなかが動きます。同時なら、もなかの札です。</p>
+<p>読み札の最初のひらがなと同じ絵札をタップ。黄色い線がなくなる前にもなかより先に取りましょう。同時なら、もなかの札です。</p>
 <p>お手つきは、持ち札を１枚献上。０枚なら、その回の正解札をもなかに譲ります。</p>
 <p>もなかは間違えても「お気に入り」として、その札をもらいます。</p>
 <p>６枚取り終えたら、持ち札の多いほうが勝ち。音を消しても遊べます。</p>
@@ -166,7 +171,157 @@ function shuffle(list){
  }
  return list
 }
-let audio,on=false;
+// A pair of white socks resting on the far edge of the tatami.
+// The painted leg slides into view at a fixed scale, with a separate wrist angle.
+const paws=$('paws'),ctx=paws.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const foreleg=document.createElement('canvas');
+foreleg.width=36;foreleg.height=160;
+{
+ const g=foreleg.getContext('2d');
+ const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ for(let y=0;y<148;y++){
+  const w=11+Math.max(0,Math.floor((132-y)/18));
+  rect(18-w,y,2*w,1,ink);rect(20-w,y,2*w-4,1,'#ef9037');
+  rect(18+w-5,y,3,1,'#c45c2d');rect(20-w,y,2,1,'#ffc064');
+  const k=(148-y)%18;
+  if(k<5||k>=10&&k<14){
+   const left=k<5,n=Math.round(9-Math.abs((left?k:k-10)-2)*3);
+   rect(left?20-w:16+w-n,y,n,1,'#7a3428')
+  }
+ }
+ // Stepped outline and three tufts of white fur at the toes.
+ const rows=[
+  [11,7],[11,9],[12,10],[13,11],[14,12],[14,12],[15,13],[15,13],
+  [15,13],[15,13],[15,13],[15,13],[14,12],[14,12],[13,11],[13,10],
+  [11,8],[9,5],[6,0],[4,0]
+ ];
+ rows.forEach(([outer,inner],i)=>{
+  const y=140+i;
+  rect(18-outer,y,2*outer,1,ink);
+  if(inner){
+   rect(18-inner,y,2*inner,1,'#d5b6a6');
+   if(i<16)rect(18-inner,y,2*inner-2,1,'#fff4df');
+   if(i<14)rect(19-inner,y,2*inner-5,1,'#fff')
+  }
+ });
+ rect(9,140,5,2,'#ef9037');rect(21,140,6,3,'#ef9037');
+ for(const x of [12,22]){
+  rect(x,151,2,6,'#d5b6a6');rect(x,155,2,3,ink)
+ }
+}
+const smooth=(x,a,b)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+let play=null;
+function placePaw(side,x,y,roll,press){
+ ctx.save();ctx.translate(Math.round(x),Math.round(y));
+ ctx.rotate(roll);ctx.scale(side*(1+press*.09),1-press*.045);
+ ctx.drawImage(foreleg,-18,-150);
+ ctx.restore()
+}
+// On a long reach Monaka leans over the upper row, braced on the other paw.
+// Draw the crown from the player's side of the table, above both shoulders.
+function leanOver(x,depth){
+ if(depth<=0)return;
+ ctx.save();ctx.translate(Math.round(x),Math.round(54*depth)-60);ctx.scale(2,2);
+ const r=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
+ const fur='#ef9037',shade='#c45c2d',stripe='#7a3428',light='#ffbf61';
+ for(const dir of [-1,1]){
+  ctx.save();ctx.scale(dir,1);
+  for(let j=0;j<15;j++){
+   const edge=16+Math.min(2,Math.floor(j/4));
+   r(14-j,j,edge-14+j,1,ink);
+   if(j>1)r(16-j,j,edge-17+j,1,shade);
+   if(j>4)r(18-j,j,edge-20+j,1,'#ff9b82')
+  }
+  ctx.restore()
+ }
+ const widths=[5,9,12,14,15,16,16,17,17,17,18,18,18,18,18,18,18,17,17,16,15,13,11,8,5];
+ widths.forEach((w,k)=>{
+  const y=k+5;
+  r(-w,y,2*w,1,ink);
+  if(k<1||k>23)return;
+  const n=w-1;
+  r(-n,y,2*n,1,k>19?'#fff1d9':fur);
+  if(k<19){
+   r(-n,y,1,1,light);r(n-2,y,2,1,shade);
+   if(k>13){const a=k-12;r(-a,y,2*a,1,'#fff1d9')}
+  }
+ });
+ for(const dir of [-1,1]){
+  ctx.save();ctx.scale(dir,1);
+  r(4,6,3,5,stripe);r(4,11,2,3,stripe);
+  r(14,14,2,3,stripe);r(10,15,5,1,stripe);
+  r(13,19,4,2,stripe);r(12,20,3,1,stripe);
+  r(6,20,4,4,ink);r(6,21,1,2,'#bcdc54');r(8,20,1,1,'#fff');
+  r(13,24,8,1,ink);r(12,26,5,1,ink);r(17,27,3,1,ink);
+  ctx.restore()
+ }
+ r(-2,6,4,6,stripe);r(-1,12,2,5,stripe);
+ r(-2,26,4,1,'#bc5556');r(-1,27,2,1,ink);
+ ctx.restore()
+}
+function drawPaws(){
+ const w=paws.clientWidth,h=paws.clientHeight;
+ if(!w||!h)return;
+ const height=Math.round(h*180/w);
+ if(paws.height!==height)paws.height=height;
+ ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,180,height);
+ const t=phase==='show'?duration-remaining:0;
+ const reach=play&&phase==='read'?smooth(190-remaining,0,190):0;
+ const lift=phase==='read'&&!reduced.matches?smooth(430-remaining,0,200)*(1-reach):0;
+ const rest=9-3*lift;
+ const waiting=side=>placePaw(side,90+side*28,rest,side*.08,0);
+ if(!play||(!reach&&phase!=='show')){
+  waiting(-1);waiting(1);return
+ }
+ const b=buttons[play.index],scale=180/w;
+ const retreat=t<play.returnMs;
+ const aim=retreat?buttons[play.previous]:b;
+ const x=(aim.offsetLeft+aim.offsetWidth*.60)*scale,y=(aim.offsetTop+aim.offsetHeight*.42)*scale;
+ const side=x>90?1:-1,home=90+side*28;
+ const {player,delay}=play;
+ const hit=phase==='show'?t-delay:-remaining;
+ const out=smooth(hit,190,570),press=smooth(hit,-30,60)*(1-smooth(hit,160,270));
+ // Move the actual card under the toes, then restore its dark score marker.
+ const slide=player?smooth(t,0,310):out;
+ const dx=player?side*8:home-x,dy=player?height-y+b.offsetHeight*scale*.5:-y-b.offsetHeight*scale*.65;
+ if(phase==='show'&&!reduced.matches){
+  if(slide<1){
+   b.classList.add('moving');
+   b.style.transform='translate('+dx*slide/scale+'px,'+dy*slide/scale+'px) rotate('+(player?7:-5)*side*slide+'deg)';
+  }else if(b.classList.contains('moving')){
+   b.style.transform='';b.classList.remove('moving');b.classList.add('claimed')
+  }
+ }
+ if(reduced.matches){
+  waiting(-side);
+  if(phase==='show'&&!player&&hit<480)placePaw(side,x,y,0,1);
+  else waiting(side);
+  return
+ }
+ const forward=phase==='read'?reach:retreat?play.previousReach*(1-smooth(t,0,play.returnMs)):
+  play.start+(1-play.start)*smooth(t,play.returnMs,delay||1);
+ const back=player?out:0;
+ const follow=player?0:out;
+ const px=home+(x-home)*forward*(1-out);
+ const py=rest+(y-rest)*forward*(1-back)+dy*follow+(player?0:(rest-y-dy)*smooth(hit,570,765));
+ const angle=Math.atan2(home-x,y+18)*forward*(1-out);
+ const lean=smooth(py,54,Math.min(110,height*.70));
+ placePaw(-side,90-side*28,rest+lean*17,-side*.08,0);
+ placePaw(side,px,py,angle,press);
+ leanOver(90+(x-90)*.21,lean)
+}
+new ResizeObserver(drawPaws).observe($('table'));
+
+let audio,on=true;
+function enableSound(){
+ if(!on)return;
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio)return;
+ try{
+  audio??=new Audio();
+  if(audio.state!=='running')audio.resume().catch(()=>{})
+ }catch{} // The cards also work without Web Audio.
+}
 function tone(hz,d=.09,delay=0){
  if(!on||!audio)return;
  const src=audio.createOscillator(),gain=audio.createGain(),at=audio.currentTime+delay;
@@ -176,10 +331,8 @@ function tone(hz,d=.09,delay=0){
 }
 $('sound').onclick=()=>{
  on=!on;
- if(on){
-  const Audio=window.AudioContext||window.webkitAudioContext;
-  if(Audio){audio??=new Audio();audio.resume();tone(660)}
- }
+ if(on){enableSound();tone(660)}
+ else if(audio){audio.close().catch(()=>{});audio=null}
  $('sound').textContent=on?'音 ON':'音 OFF';$('sound').setAttribute('aria-pressed',String(on))
 };
 let phase='idle',target,order=[],mine=[],theirs=[],remaining=0,duration=0,paused=false,usedFavorite=false,last=0;
@@ -201,18 +354,24 @@ function enter(next,ms){
  update()
 }
 function ready(first){
- buttons.forEach(b=>b.classList.remove('take','wrong'));
+ play=null;
+ buttons.forEach(b=>{b.classList.remove('take','wrong','moving','claimed');b.style.transform=''});
+ drawPaws();
  target=order[0];portrait(2);say(first?'札の場所を覚えよう。':'次の札……');
  note('最初のひらがなを見て取ろう');
  enter('ready',first?1900:700)
 }
 function start(){
+ enableSound();
  order=shuffle(deck.map((_,i)=>i));mine=[];theirs=[];usedFavorite=false;
  shuffle(buttons.slice()).forEach(b=>$('cards').append(b));
  $('go').hidden=true;$('pause').hidden=false;
  ready(true)
 }
 function read(){
+ // Pick once so the paw can reach the actual favourite as time expires.
+ const favorite=!usedFavorite&&order.length>1&&Math.random()<.18;
+ play={index:favorite?order[1]:target,player:false,delay:0,returnMs:0,start:0};
  const [kana,a,b]=deck[target];
  $('verse').innerHTML='<div><strong>「'+kana+'」</strong> '+a+'<br>　'+b+'</div>';
  portrait(16);note('もなかより先に！');tone(784);
@@ -236,17 +395,22 @@ function settle(who,i){
     taken=mine.pop();remove=false;
     note('お手つき！　「'+deck[taken][0]+'」を献上\n正解札は場に残ります')
    }else note('お手つき！　持ち札が０枚なので\n正解札をもなかに献上')
-  }else if(who==='cat'&&!usedFavorite&&order.length>1&&Math.random()<.18){
+  }else if(who==='cat'&&play.index!==target){
    usedFavorite=true;taken=order[1];note('もなかは「'+deck[taken][0]+'」がお気に入り\n違う札でも、もなかのもの')
   }else note(who==='tie'?'同時！　もなかの札です':'もなかが１枚、先取り！');
   theirs.push(taken);portrait(5);tone(392);tone(294,.15,.09)
  }
  if(remove)order.splice(order.indexOf(taken),1);
  if(order.length>1&&order[0]===target)order.push(order.shift());
+ // If a late penalty changes the card, withdraw the committed paw before redirecting.
+ const previous=play.index,previousReach=smooth(190-remaining,0,190);
+ const start=previous===taken?previousReach:0,returnMs=previous===taken?0:100*previousReach;
+ play={index:taken,player:who==='me',previous,previousReach,returnMs,start,delay:returnMs+185*(1-start)};
  buttons[taken].classList.add('take');
- enter('show',who==='wrong'||taken!==target?1750:1150)
+ enter('show',who==='wrong'||taken!==target?1750:1150);drawPaws()
 }
 function finish(){
+ play=null;drawPaws();
  const diff=mine.length-theirs.length;
  $('pause').hidden=true;$('go').hidden=false;$('go').disabled=true;$('go').textContent='もう一度';
  say(diff>0?'下僕の勝ち！':diff<0?'もなかの勝ち！':'引き分け！');
@@ -255,6 +419,7 @@ function finish(){
  enter('result',1000)
 }
 function pause(value){
+ if(!value)enableSound();
  paused=value;last=performance.now();
  $('pause').textContent=paused?'再開':'ひと休み';
  $('table').style.visibility=paused?'hidden':'';
@@ -272,6 +437,7 @@ function loop(now){
  if(!paused&&!$('rules').open&&remaining>0){
   remaining-=Math.max(0,Math.min(100,now-last));
   if(phase==='read')$('bar').style.transform='scaleX('+Math.max(0,remaining/duration)+')';
+  if(phase==='show'||phase==='read'&&remaining<450)drawPaws();
   if(remaining<=0){
    if(phase==='ready')read();
    else if(phase==='read')settle('cat');
