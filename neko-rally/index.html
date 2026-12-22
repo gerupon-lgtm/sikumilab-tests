@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>猫と下僕とラリーと ｜ 単体版 v0.80.5</title>
+<title>猫と下僕とラリーと ｜ 単体版 v0.80.6</title>
 <link rel="icon" href="data:,">
 <style>
 body{margin:0;background:#14142b;color:#fff4d9;font:bold 16px/1.65 system-ui,sans-serif}
@@ -258,7 +258,7 @@ function matchFinal(a){return a.me===3||a.cat>=3}
 // The result can be certain before the score animation catches up.
 function nextHandPending(a){return a.phase==='point'||a.phase==='award'||a.phase==='hop'||a.phase==='pounce'&&a.miss}
 // Dojo, mouse race and rally count from the start of the result scene.
-const rematchDelaySeconds=2;
+const rematchDelaySeconds=1;
 function matchResultDuration(a){return a.ball?3.45:rematchDelaySeconds}
 function matchLocked(a){
  if(a.phase==='moleHit'||reviewing(a)||a.ball&&['caught','checkCatch','fumble','walkOff'].includes(a.phase))return true;
@@ -3378,9 +3378,9 @@ $('sound').onclick=()=>{
 const names={soft:'ちょいちょい',power:'溜め剛速球',curve:'変化球',direct:'ダイレクト'},
  colors={power:'#ffb344',soft:'#a9fff0',curve:'#ecacff',direct:'#fff79e',back:'#92ffdd'};
 const levels={
- easy:{speed:.78,range:.76,cap:.12,fake:.18},
- normal:{speed:1,range:1,cap:.22,fake:.46},
- hard:{speed:1.16,range:1,cap:.26,fake:.67}
+ easy:{speed:.78,range:.76,cap:.12,fake:.18,extraFlight:.05},
+ normal:{speed:1,range:1,cap:.22,fake:.46,extraFlight:.06},
+ hard:{speed:1.16,range:1,cap:.26,fake:.67,extraFlight:.035}
 };
 // A mouse belongs to a particular pitch, even across misses and reloads.
 let points=0,nextMouse=0;
@@ -3450,9 +3450,9 @@ $('treat').onclick=useTreat;
 function change(s,d=1){stage=s;t=0;dur=d;prevT=0;treatUI()}
 // Court coordinates are projected to ±151 at the player and ±75 at the far line.
 const brain={
- easy:  {delay:.155,run:234,turn:.062},
- normal:{delay:.118,run:269,turn:.053},
- hard:  {delay:.082,run:319,turn:.042}
+ easy:  {delay:.155,run:234,turn:.10},
+ normal:{delay:.118,run:269,turn:.093},
+ hard:  {delay:.082,run:319,turn:.068}
 };
 
 let drill=false,mouseOn=true,skill=0,mouseWins=0,shot=null,drillHigh=0;
@@ -3616,7 +3616,8 @@ function hold(){
 function launch(){
  let pace=1-min(level.cap,rally*.023);
  let sec={soft:.92,power:.465,direct:.61,curve:.84}[type]*pace;
- // A few extra frames on the two hardest shots in Normal only.
+ // Give the player time to line up a return without slowing the wind-up.
+ if(type!=='soft')sec+=level.extraFlight;
  if(level===levels.normal)sec+=type==='power'?.035:type==='curve'?.05:0;
  if(type==='direct'&&count===1)sec=.72;
  if(treat==='shown'){
@@ -3730,7 +3731,9 @@ function paintResult(){
   const {action}=closing;
   closing=null;resultSince=null;$('game').inert=false;
   cover.hidden=true;cover.inert=false;action();
- }else if(resultSince!==null){
+ }else if($('again').disabled){
+  // Start the clock on the first result frame, after the last court render.
+  resultSince??=now;
   const elapsed=now-resultSince;
   cover.style.opacity=ease(elapsed/fadeMs);
   if(elapsed>=fadeMs)cover.inert=false;
@@ -3754,10 +3757,11 @@ function panel(end,restored=false){
  $('detail').textContent=drill?'練習　'+rally+' ラリー\n自力で '+skill+' 本':
   '下僕　自力 '+skill+' 本・ネズミ '+mouseWins+' 本\n猫　取り逃させた球 '+(catPoints-cards)+' 本・シャー '+cards+' 回\n'+
   (end?'最長 '+record+' ラリー　ベスト '+high:'現在 '+rally+' ラリー');
- resultSince=end&&!restored?performance.now():null;
- $('cover').style.opacity=resultSince===null?1:0;
- $('cover').inert=resultSince!==null;
- $('again').disabled=resultSince!==null;
+ const waitForRetry=end&&!restored;
+ resultSince=null;
+ $('cover').style.opacity=waitForRetry?0:1;
+ $('cover').inert=waitForRetry;
+ $('again').disabled=waitForRetry;
  $('again').textContent=end?'もう一度':'再開';
  const returnToRoom=end&&!standalone;
  $('home').hidden=returnToRoom;
@@ -4114,7 +4118,7 @@ return {match:a,paint,freeze,get paused(){return paused},dispose(){
 }
 
 const popup={open:false};
-const music=makePlayer({'my-tsurugi':2116800},'0.80.5');
+const music=makePlayer({'my-tsurugi':2116800},'0.80.6');
 const currentCheck=null,trial=false;
 let audio=null,g=null;
 const config='sikumilab-rally-audio',records='sikumilab-rally-best';
@@ -4165,7 +4169,7 @@ const court=document.getElementById('receiveHost').shadowRoot;
 const home=court.getElementById('home');
 home.textContent='‹ 検証室';home.title='検証室へ戻る';
 home.onclick=()=>location.assign('../');
-court.getElementById('caption').textContent='単体版 v0.80.5';
+court.getElementById('caption').textContent='単体版 v0.80.6';
 function suspend(){
  receiveView.freeze();music.stop()
 }
