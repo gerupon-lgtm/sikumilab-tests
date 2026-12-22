@@ -100,7 +100,7 @@ dialog button{width:100%;background:#12665c}
 <div class="actions" id="levels" role="group" aria-label="難易度"></div>
 <p id="note" role="status"></p>
 <div class="actions"><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.5.3　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.6.0　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="rules">
 <h2>もなかより先に取ろう！</h2>
@@ -110,7 +110,7 @@ dialog button{width:100%;background:#12665c}
 <p>最後の１枚は早取り勝負！　読み札が出て、絵札が黄色く縁取られたらタップ。先に触れるとお手つきで、最後の１枚はもなかのもの。</p>
 <p>もなかは間違えても「お気に入り」として、その札をもらいます。</p>
 <p>すべて取り終えたら、持ち札の多いほうが勝ち。</p>
-<p>「音 ON」で読み札を声でも読みます。音を消したときや日本語の音声が使えないときも、画面の文字で遊べます。</p>
+<p>「音 ON」で曲「お手つき御免」と効果音が流れ、読み札を声でも読みます。音を消したときや日本語の音声が使えないときも、画面の文字で遊べます。</p>
 <form method="dialog"><button>閉じる</button></form>
 </dialog>
 <script>
@@ -691,6 +691,65 @@ function drawPaws(){
 new ResizeObserver(drawPaws).observe($('table'));
 
 let audio,on=true,reading=null,speechPrepared=false;
+// お手つき御免 第５稿. The two mixes have identical timing and 200 ms
+// of cyclic padding. Keep both running so narration can start on any beat.
+const period=57.6,pad=.2;
+let music=null,musicBuffers=null,musicPosition=0;
+async function loadMix(ctx,suffix){
+ const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.6.0');
+ if(!response.ok)throw Error('BGM '+response.status);
+ const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+ if(buffer.duration<period+pad)throw Error('Incomplete BGM');
+ return buffer
+}
+function balanceMusic(initial=false){
+ if(!music?.parts.length)return;
+ const at=Math.max(audio.currentTime,music.begin);
+ // Without the reading mix, duck the normal mix instead.
+ const levels=reading?(music.parts.length===2?[0,.47]:[.20]):[.47,0];
+ music.parts.forEach(({gain},i)=>{
+  gain.gain.setTargetAtTime(levels[i],at,initial ? .006 : reading ? .032 : .13)
+ })
+}
+async function startMusic(){
+ if(music||!on||!audio||paused||phase==='idle'||phase==='result')return;
+ const ctx=audio,current=music={parts:[]};
+ try{
+  musicBuffers??=Promise.all([loadMix(ctx,''),loadMix(ctx,'-reading').catch(()=>null)]);
+  const buffers=await musicBuffers;
+  if(music!==current)return;
+  const begin=current.begin=ctx.currentTime+(phase==='prepare'?remaining/1000:.01);
+  for(const buffer of buffers.filter(Boolean)){
+   const source=ctx.createBufferSource(),gain=ctx.createGain();
+   source.buffer=buffer;source.loop=true;
+   source.loopStart=pad;source.loopEnd=pad+period;
+   gain.gain.value=0;
+   source.connect(gain);gain.connect(ctx.destination);
+   source.onended=()=>{source.disconnect();gain.disconnect()};
+   source.start(begin,pad+musicPosition);
+   current.parts.push({source,gain})
+  }
+  balanceMusic(true)
+ }catch{
+  // Neither a network error nor an unsupported codec should delay a card.
+  if(music===current){musicBuffers=null;stopMusic()}
+ }
+}
+function stopMusic(remember=false){
+ const old=music;
+ music=null;
+ if(!remember)musicPosition=0;
+ if(!old?.parts.length)return;
+ const now=audio.currentTime;
+ if(remember)musicPosition=(musicPosition+Math.max(0,now-old.begin))%period;
+ for(const {source,gain} of old.parts){
+  const level=gain.gain.value;
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setValueAtTime(level,now);
+  gain.gain.linearRampToValueAtTime(0,now+.12);
+  source.stop(old.begin>now?now:now+.13)
+ }
+}
 function prepareSpeech(){
  // The first card appears after a delay. Mobile WebKit needs a call to
  // speak() during the tap itself to allow later speech without another tap.
@@ -710,7 +769,7 @@ function prepareSpeech(){
 function stopReading(){
  if(!reading)return;
  const {synth,timer}=reading;
- reading=null;
+ reading=null;balanceMusic();
  clearTimeout(timer);
  try{synth.cancel()}catch{}
 }
@@ -729,6 +788,7 @@ function speakVerse(){
   if(japanese.length)utterance.voice=japanese.find(v=>v.localService)||japanese[0];
   utterance.rate=.95;
   const current=reading={synth,utterance,timer:0};
+  balanceMusic();
   // A delayed or missing browser callback must never block the next card.
   const limit=ms=>{
    clearTimeout(current.timer);
@@ -737,7 +797,7 @@ function speakVerse(){
   utterance.onstart=()=>{if(reading===current)limit(6500)};
   utterance.onend=utterance.onerror=()=>{
    clearTimeout(current.timer);
-   if(reading===current)reading=null
+   if(reading===current){reading=null;balanceMusic()}
   };
   limit(1800);
   synth.speak(utterance)
@@ -762,9 +822,10 @@ function tone(hz,d=.09,delay=0){
 }
 $('sound').onclick=()=>{
  on=!on;
- if(on){enableSound();tone(660);speakVerse()}
+ if(on){enableSound();tone(660);speakVerse();startMusic()}
  else{
   stopReading();
+  stopMusic(true);
   if(audio){audio.close().catch(()=>{});audio=null}
  }
  $('sound').textContent=on?'音 ON':'音 OFF';$('sound').setAttribute('aria-pressed',String(on))
@@ -834,7 +895,7 @@ function start(){
   }catch{}
  }
  resetRound();say('札の場所を覚えよう');
- enter('prepare',beforeCountdownMs)
+ enter('prepare',beforeCountdownMs);startMusic()
 }
 function read(){
  // Pick once so the paw can reach the actual favourite as time expires.
@@ -891,7 +952,7 @@ function settle(who,i){
  enter('show',who==='wrong'||who==='early'||taken!==target?1750:1150);drawPaws()
 }
 function finish(){
- stopReading();
+ stopMusic();stopReading();
  play=null;drawPaws();
  const diff=mine.length-theirs.length;
  $('pause').hidden=true;$('go').hidden=false;$('go').disabled=true;$('go').textContent='もう一度';
@@ -905,7 +966,7 @@ function pause(value){
  if(paused===value)return;
  if(!value)enableSound();
  paused=value;last=performance.now();
- if(paused)stopReading();else speakVerse();
+ if(paused){stopMusic(true);stopReading()}else{speakVerse();startMusic()}
  $('pause').textContent=paused?'再開':'ひと休み';
  $('table').style.visibility=paused?'hidden':'';
  $('verse').style.visibility=paused?'hidden':'';
@@ -918,7 +979,7 @@ $('help').onclick=()=>{
  $('rules').showModal()
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('pause').hidden)pause(true)});
-window.addEventListener('pagehide',stopReading);
+window.addEventListener('pagehide',()=>{stopMusic(true);stopReading()});
 function loop(now){
  if(!paused&&!$('rules').open&&remaining>0){
   remaining-=Math.max(0,Math.min(100,now-last));
