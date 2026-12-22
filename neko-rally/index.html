@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>猫と下僕とラリーと ｜ 単体版 v0.80.4</title>
+<title>猫と下僕とラリーと ｜ 単体版 v0.80.5</title>
 <link rel="icon" href="data:,">
 <style>
 body{margin:0;background:#14142b;color:#fff4d9;font:bold 16px/1.65 system-ui,sans-serif}
@@ -257,13 +257,14 @@ function matchPhase(a,k){a.phase=k;a.t=0}
 function matchFinal(a){return a.me===3||a.cat>=3}
 // The result can be certain before the score animation catches up.
 function nextHandPending(a){return a.phase==='point'||a.phase==='award'||a.phase==='hop'||a.phase==='pounce'&&a.miss}
-// Mouse race and rally share the wait from the start of the result scene.
+// Dojo, mouse race and rally count from the start of the result scene.
 const rematchDelaySeconds=2;
+function matchResultDuration(a){return a.ball?3.45:rematchDelaySeconds}
 function matchLocked(a){
  if(a.phase==='moleHit'||reviewing(a)||a.ball&&['caught','checkCatch','fumble','walkOff'].includes(a.phase))return true;
  if(a.phase==='hop')return a.cat===2;
  if(a.phase==='pounce'&&a.miss)return a.me===2;
- return matchFinal(a)&&(a.phase==='point'||a.phase==='award'||a.t<(a.mole?rematchDelaySeconds:3.45));
+ return matchFinal(a)&&(a.phase==='point'||a.phase==='award'||a.t<matchResultDuration(a));
 }
 function handAvailable(a){
  return !matchLocked(a)&&(a.phase==='intro'||a.phase==='invite'||nextHandPending(a));
@@ -2292,7 +2293,7 @@ function sideFace(){
 function drawMatch(s){
  const a=s.match,catName=s.name,room=home,demo=false,scene=a.phase==='ready'?'menu':a.phase==='reviewDive'?'pounce':a.phase;
  const {me:L,cat:R,kind,t:elapsed,miss,early,open:progress}=a;
- const clock=s.catTime,deadline=matchTime(a),normalReturn=1.42,hopTime=matchHop,idleLimit=10,resultDuration=3.45;
+ const clock=s.catTime,deadline=matchTime(a),normalReturn=1.42,hopTime=matchHop,idleLimit=10,resultDuration=matchResultDuration(a);
  const returnTime=()=>matchCool(a),showingResult=()=>matchLocked(a);
  const cap=x=>clamp(x,0,1),mix=(a,b,u)=>a+(b-a)*cap(u),ease=x=>1-(1-cap(x))**2;
  const blue='#78e6d7',navy='#302847',red='#ff8878';
@@ -4113,7 +4114,7 @@ return {match:a,paint,freeze,get paused(){return paused},dispose(){
 }
 
 const popup={open:false};
-const music=makePlayer({'my-tsurugi':2116800},'0.80.4');
+const music=makePlayer({'my-tsurugi':2116800},'0.80.5');
 const currentCheck=null,trial=false;
 let audio=null,g=null;
 const config='sikumilab-rally-audio',records='sikumilab-rally-best';
@@ -4164,7 +4165,7 @@ const court=document.getElementById('receiveHost').shadowRoot;
 const home=court.getElementById('home');
 home.textContent='‹ 検証室';home.title='検証室へ戻る';
 home.onclick=()=>location.assign('../');
-court.getElementById('caption').textContent='単体版 v0.80.4';
+court.getElementById('caption').textContent='単体版 v0.80.5';
 function suspend(){
  receiveView.freeze();music.stop()
 }
