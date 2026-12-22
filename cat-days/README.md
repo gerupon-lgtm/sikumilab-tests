@@ -1,6 +1,10 @@
-# 下僕の日常　猫と暮らす日々　v0.77.0
+# 下僕の日常　猫と暮らす日々　v0.77.1
 
-[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0)
+[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.1)
+
+## 本編 v0.77.1　クレジット
+
+発案者の表記を「ぴちょんくん」に変更しました。
 
 ## 本編 v0.77.0　暮らしの時間と発見
 
