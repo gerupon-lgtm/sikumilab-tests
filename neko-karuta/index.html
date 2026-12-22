@@ -82,7 +82,7 @@ dialog button{width:100%;background:#12665c}
 <div id="table"><div id="cards"></div><canvas id="paws" width="180" height="160" aria-hidden="true"></canvas></div>
 <p id="note" role="status"></p>
 <div class="actions"><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.2.2　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.2.3　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="rules">
 <h2>もなかより先に取ろう！</h2>
@@ -298,29 +298,30 @@ function makeHead(outer){
  C=head.getContext('2d');C.translate(43,38);C.imageSmoothingEnabled=false;
  for(let i=0;i<72;i++)C.drawImage(tile,0,i,86,1,Math.round(-Math.tan(angle/2)*(i-38))-43,i-38,86,1);
  // Draw the eye and muzzle after the tilt so single pixels stay connected.
- const eye=[
-  '           ',
-  '  #######  ',
-  ' ######gg# ',
-  '#########g#',
-  '#########g#',
-  '#########g#',
-  ' #######g# ',
-  '  #######  ',
-  '    ###    '
- ];
+ const pupilScale=1.2;
+ const eyeWidths=[8,10,12,12,12,10,8,3];
  for(const d of [-1,1]){
   const ex=10.5*d,ey=14;
-  const ox=Math.round(ex*Math.cos(angle)-ey*Math.sin(angle));
+  const ox=d+Math.round(ex*Math.cos(angle)-ey*Math.sin(angle));
   const oy=Math.round(ey*Math.cos(angle)+ex*Math.sin(angle));
-  for(const [j,row] of eye.entries())for(let i=0;i<row.length;i++){
-   let c=row[i];
-   if(c===' ')continue;
-   if(outer&&d===1&&i>=8)c='#';
-   if(outer&&d===1&&i===2&&j>=3&&j<=5)c='g';
-   if((j===3||j===4)&&(i===5||i===5-d))c='w';
-   const x=d*(i-5);
-   r(ox+x,oy+j-4+Math.round(angle*x*.58),1,1,c==='g'?'#b4cc64':c==='w'?cream:line);
+  // Pixel offsets for the centre and side cards, mirrored with the head.
+  // Both eyes keep their aim as the paw draws the card back.
+  const gaze=(outer?1:0)+(d<0?1:0);
+  const center=d*.5+gaze;
+  for(let j=0;j<eyeWidths.length;j++){
+   const w=eyeWidths[j],first=Math.floor((12-w)/2);
+   for(let k=first;k<first+w;k++){
+    const u=(k-5)*d,v=j-3;
+    const dx=u-center,dy=v-1.85;
+    const rim=k===first||k===first+w-1||j===0||j>=6;
+    let color=line;
+    if(!rim){
+     const pupil=(dx/3.85)**2+(dy/3.7)**2<=pupilScale*pupilScale;
+     if(!pupil)color=j===1?'#8c9f4d':'#b4cc64';
+     if((v===0||v===1)&&(u===gaze-1||u===gaze))color=cream;
+    }
+    r(ox+u,oy+v+Math.round(angle*u*.58),1,1,color)
+   }
   }
  }
 
