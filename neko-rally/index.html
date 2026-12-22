@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>猫と下僕とラリーと ｜ 単体版 v0.80.9</title>
+<title>猫と下僕とラリーと ｜ 単体版 v0.80.10</title>
 <link rel="icon" href="data:,">
 <style>
 body{margin:0;background:#14142b;color:#fff4d9;font:bold 16px/1.65 system-ui,sans-serif}
@@ -4184,7 +4184,7 @@ return {match:a,paint,freeze,get paused(){return paused},dispose(){
 }
 
 const popup={open:false};
-const music=makePlayer({'my-tsurugi':2116800},'0.80.9');
+const music=makePlayer({'my-tsurugi':2116800},'0.80.10');
 const currentCheck=null,trial=false;
 let audio=null,g=null;
 const config='sikumilab-rally-audio',records='sikumilab-rally-best';
@@ -4235,7 +4235,7 @@ const court=document.getElementById('receiveHost').shadowRoot;
 const home=court.getElementById('home');
 home.textContent='‹ 検証室';home.title='検証室へ戻る';
 home.onclick=()=>location.assign('../');
-court.getElementById('caption').textContent='単体版 v0.80.9';
+court.getElementById('caption').textContent='単体版 v0.80.10';
 function suspend(){
  receiveView.freeze();music.stop()
 }

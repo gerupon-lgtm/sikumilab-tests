@@ -1,20 +1,20 @@
-# 下僕の日常　猫と暮らす日々　v0.80.9
+# 下僕の日常　猫と暮らす日々　v0.80.10
 
-[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.80.9)
+[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.80.10)
 
-## 本編 v0.80.9　猫と下僕とラリーと
+## 本編 v0.80.10　猫と下僕とラリーと
 
-- [ラリーだけ遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/neko-rally/?v=0.80.9)　単体版のベスト記録と音設定は本編と別です。
+- [ラリーだけ遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/neko-rally/?v=0.80.10)　単体版のベスト記録と音設定は本編と別です。
 - **先に３点取った方が勝ち。** 相手が逃したら１点。まれに猫に当たって「シャー」となると猫に１点。
 - 手の中央でストレート、端で左右へ。素早く横に払うとスライス。猫を片側に寄せてから反対へ返すと、一本取るチャンスです。「打ち分け練習」ではゆるい球で何度でも試せます。練習は本番の記録とスタンプに影響しません。
 - 「もなかと遊ぶ」（猫の名前に合わせて表示）ですぐに開始。球種は自動です。「猫のMy剣（ねこのマイつるぎ）」が流れます。本編で聴くとサウンドテストに追加されます。
-- たまに争奪戦のネズミが走ったら、いつもどおり手に当てて返すと下僕に１点。連続ラリーは続きます。[初球でネズミが走る場面を試す](https://cat-slave.sikumilab.com/?v=0.80.9#event=ball-mouse)
+- たまに争奪戦のネズミが走ったら、いつもどおり手に当てて返すと下僕に１点。連続ラリーは続きます。[初球でネズミが走る場面を試す](https://cat-slave.sikumilab.com/?v=0.80.10#event=ball-mouse)
 
 猫が足もとに転がしたボールが合図です。「勝負を受ける」から始め、次からは「あそぶ」→「猫と下僕とラリーと」。手を左右に動かして当てると自動で返球します。レベルは３段階。手帳にレベル別の最長ラリーが残ります。完走スタンプは１日１回です。
 
 - にゃーるは最初に１本、連続５ラリーごとに１本、最大２本。猫が溜めている間に使うと緩い球に変わります。投球後なら次の１球に予約できます。PCは左右キーとＣキー。
 - 「遊び方」で打ち分けの図を確認できます。始める前は左下の「部屋へ」で戻れます。試合後は「部屋に戻る」か「もう一度」を選べます。単体版では「難易度へ」か「もう一度」を選べます。ラリー、ネズミ争奪戦、ねこぱんち道場はいずれも、勝敗が表示されてから１秒後に再戦できます。
-- [ラリーを試す](https://cat-slave.sikumilab.com/?v=0.80.9#event=ball-play)　[猫の誘いから試す](https://cat-slave.sikumilab.com/?v=0.80.9#event=ball-invite)　[廊下の扉を試す](https://cat-slave.sikumilab.com/?v=0.80.9#event=door-ask)
+- [ラリーを試す](https://cat-slave.sikumilab.com/?v=0.80.10#event=ball-play)　[猫の誘いから試す](https://cat-slave.sikumilab.com/?v=0.80.10#event=ball-invite)　[廊下の扉を試す](https://cat-slave.sikumilab.com/?v=0.80.10#event=door-ask)
 - 一度開けた廊下の扉を閉めると「扉を開ける」が残る問題を修正しました。お願い中以外も扉本体のタップで開閉できます。
 
 ## 本編 v0.77.1　クレジット
@@ -330,7 +330,7 @@
 
 旧ルールは途中セーブとイベント確認から遊べます。速さを選び、ボールを投げたら、返球が左の輪に入った瞬間に画面かボタンをタップ。PCはスペースキーも使えます。３点先取で、「手帳」→「スタンプ」に道場と別の勝数が残ります。
 
-イベント確認から[旧ルールの対戦](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.80.9#event=ball-classic)、[時間差](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-delay)、[見送り](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-skip)、[捕球の審議](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-review)など９場面を試せます。通常対戦の審議は捕球成功ごとに0.5％、１試合１回まで。「異議あり！」による追加失点はありません。
+イベント確認から[旧ルールの対戦](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.80.10#event=ball-classic)、[時間差](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-delay)、[見送り](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-skip)、[捕球の審議](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-review)など９場面を試せます。通常対戦の審議は捕球成功ごとに0.5％、１試合１回まで。「異議あり！」による追加失点はありません。
 
 ## 本編 v0.50.1　住まいの表記と審議の頻度
 
