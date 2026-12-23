@@ -1,18 +1,22 @@
-# 下僕の日常　猫と暮らす日々　v0.82.3
+# 下僕の日常　猫と暮らす日々　v0.82.4
 
-[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.82.3)
+[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.82.4)
+
+## 本編 v0.82.4　カルタの音量とカウントダウン
+
+本編と単体版で「お手つき御免」を元の音量に戻しました。９枚の配置を覚える時間は５秒です。最初の札を読み始める合図で曲が始まります。
 
 ## 本編 v0.82.3　盤面の大きさと位置を固定
 
-[掃除機](https://cat-slave.sikumilab.com/?v=0.82.3#event=vacuum) をしまってもう一度取り出したときや、食事、接写、台所などで操作ボタンが変わっても盤面は動きません。横置きでも上下を切らず、部屋の全体を表示します。
+[掃除機](https://cat-slave.sikumilab.com/?v=0.82.4#event=vacuum) をしまってもう一度取り出したときや、食事、接写、台所などで操作ボタンが変わっても盤面は動きません。横置きでも上下を切らず、部屋の全体を表示します。
 
 ## 本編 v0.82.2　スタンプ0個の確認
 
-「個別に検証」→「イベント確認」で「スタンプ0個」「スタンプ０個」「スタンプゼロ」を検索できます。[スタンプ0個を試す](https://cat-slave.sikumilab.com/?v=0.82.3#event=stamp-zero) からは「確認を始める」を選択。次の操作まで結果を表示します。「もう一度」で何度でも確認できます。通常のお世話では従来どおり2.8秒間の表示です。
+「個別に検証」→「イベント確認」で「スタンプ0個」「スタンプ０個」「スタンプゼロ」を検索できます。[スタンプ0個を試す](https://cat-slave.sikumilab.com/?v=0.82.4#event=stamp-zero) からは「確認を始める」を選択。次の操作まで結果を表示します。「もう一度」で何度でも確認できます。通常のお世話では従来どおり2.8秒間の表示です。
 
 ## 本編 v0.82.1　猫の声と下僕の心の声
 
-[窓辺のクラッキング](https://cat-slave.sikumilab.com/?v=0.82.3#event=bird) は、鳴く瞬間に白い吹き出しだけで表示。呼吸の合間に黒い枠で鳴き声を繰り返しません。お世話の際、[スタンプ０個のとき](https://cat-slave.sikumilab.com/?v=0.82.3#event=stamp-zero) は、左下に今回の結果を2.8秒表示してから称号と枚数に戻します。
+[窓辺のクラッキング](https://cat-slave.sikumilab.com/?v=0.82.4#event=bird) は、鳴く瞬間に白い吹き出しだけで表示。呼吸の合間に黒い枠で鳴き声を繰り返しません。お世話の際、[スタンプ０個のとき](https://cat-slave.sikumilab.com/?v=0.82.4#event=stamp-zero) は、左下に今回の結果を2.8秒表示してから称号と枚数に戻します。
 
 ## 本編 v0.82.0　ソファの下の絵札
 
@@ -22,9 +26,9 @@
 
 「カルタで遊ぶ」を選んで９枚取り終えると、勝敗を問わず「あそぶ」→「それ、もなかの。」から再戦できます。「もなか」は愛猫の名前に変わり、タイトルの上に小さく「猫あるあるカルタ」と表示します。見送りと途中終了では解放されません。猫の名前と毛柄、本編の音設定を引き継ぎます。１日最初の完走で肉球１個。消音中でも最初の読み札で「お手つき御免」がサウンドテストに加わります。
 
-[検証版で食後の場面を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.82.3#event=karuta)。「確認を始める」からの試遊は本編の記録に影響しません。
+[検証版で食後の場面を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.82.4#event=karuta)。「確認を始める」からの試遊は本編の記録に影響しません。
 
-[猫あるあるカルタ「それ、もなかの。」試作８](https://gerupon-lgtm.github.io/sikumilab-tests/neko-karuta/?v=0.8.3)　「ゆっくり」「ふつう」「すばやい」から速さを選べます。読み札は文字と日本語の音声で出ます。BGM「お手つき御免」は最初の読み札の合図で始まり、読み上げ中は龍笛を抑えます。全24種類から９枚を抽選。0.6秒の準備後、カウント音を聞きながら３秒で配置を覚え、最初のひらがなと同じ絵札を取ります。もなかが別の札を取ったら「お気に入り」と「正解」を盤面に表示。同時取りやお手つきの理由も盤面の下に出ます。最後の１枚は読み札が出たら早取り勝負。お手つきで持ち札を渡すときは、枚数欄で札が移動します。決着時は本編と同じ勝敗ジングルが流れ、もなかが勝つと札を抱え、負けると札を散らします。本編の記録には影響しません。リポジトリのルートで `python3 prototype/build.py --karuta ../lab/neko-karuta` を実行すると単体版も出力します。
+[猫あるあるカルタ「それ、もなかの。」試作８](https://gerupon-lgtm.github.io/sikumilab-tests/neko-karuta/?v=0.8.4)　「ゆっくり」「ふつう」「すばやい」から速さを選べます。読み札は文字と日本語の音声で出ます。BGM「お手つき御免」は最初の読み札の合図で始まり、読み上げ中は龍笛を抑えます。全24種類から９枚を抽選。0.6秒の準備後、カウント音を聞きながら５秒で配置を覚え、最初のひらがなと同じ絵札を取ります。もなかが別の札を取ったら「お気に入り」と「正解」を盤面に表示。同時取りやお手つきの理由も盤面の下に出ます。最後の１枚は読み札が出たら早取り勝負。お手つきで持ち札を渡すときは、枚数欄で札が移動します。決着時は本編と同じ勝敗ジングルが流れ、もなかが勝つと札を抱え、負けると札を散らします。本編の記録には影響しません。リポジトリのルートで `python3 prototype/build.py --karuta ../lab/neko-karuta` を実行すると単体版も出力します。
 
 ## 本編 v0.81.0　猫と下僕とラリーと
 
@@ -32,13 +36,13 @@
 - **先に３点取った方が勝ち。** 相手が逃したら１点。まれに猫に当たって「シャー」となると猫に１点。
 - 手の中央でストレート、端で左右へ。素早く横に払うとスライス。猫を片側に寄せてから反対へ返すと、一本取るチャンスです。「打ち分け練習」ではゆるい球で何度でも試せます。練習は本番の記録とスタンプに影響しません。
 - 「もなかと遊ぶ」（猫の名前に合わせて表示）ですぐに開始。球種は自動です。「猫のMy剣（ねこのマイつるぎ）」が流れます。本編でラリーを始めるとサウンドテストに追加されます。
-- たまに争奪戦のネズミが走ったら、いつもどおり手に当てて返すと下僕に１点。連続ラリーは続きます。[初球でネズミが走る場面を試す](https://cat-slave.sikumilab.com/?v=0.82.3#event=ball-mouse)
+- たまに争奪戦のネズミが走ったら、いつもどおり手に当てて返すと下僕に１点。連続ラリーは続きます。[初球でネズミが走る場面を試す](https://cat-slave.sikumilab.com/?v=0.82.4#event=ball-mouse)
 
 猫が足もとに転がしたボールが合図です。「勝負を受ける」から始め、次からは「あそぶ」→「猫と下僕とラリーと」。手を左右に動かして当てると自動で返球します。レベルは３段階。手帳にレベル別の最長ラリーが残ります。完走スタンプは１日１回です。
 
 - にゃーるは最初に１本、連続５ラリーごとに１本、最大２本。猫が溜めている間に使うと緩い球に変わります。投球後なら次の１球に予約できます。PCは左右キーとＣキー。
 - 「遊び方」で打ち分けの図を確認できます。始める前は左下の「部屋へ」で戻れます。試合後は「部屋に戻る」か「もう一度」を選べます。単体版では「難易度へ」か「もう一度」を選べます。ラリー、ネズミ争奪戦、ねこぱんち道場はいずれも、勝敗が表示されてから１秒後に再戦できます。
-- [ラリーを試す](https://cat-slave.sikumilab.com/?v=0.82.3#event=ball-play)　[猫の誘いから試す](https://cat-slave.sikumilab.com/?v=0.82.3#event=ball-invite)　[廊下の扉を試す](https://cat-slave.sikumilab.com/?v=0.82.3#event=door-ask)
+- [ラリーを試す](https://cat-slave.sikumilab.com/?v=0.82.4#event=ball-play)　[猫の誘いから試す](https://cat-slave.sikumilab.com/?v=0.82.4#event=ball-invite)　[廊下の扉を試す](https://cat-slave.sikumilab.com/?v=0.82.4#event=door-ask)
 - 一度開けた廊下の扉を閉めると「扉を開ける」が残る問題を修正しました。お願い中以外も扉本体のタップで開閉できます。
 
 ## 本編 v0.77.1　クレジット
@@ -354,7 +358,7 @@
 
 旧ルールは途中セーブとイベント確認から遊べます。速さを選び、ボールを投げたら、返球が左の輪に入った瞬間に画面かボタンをタップ。PCはスペースキーも使えます。３点先取で、「手帳」→「スタンプ」に道場と別の勝数が残ります。
 
-イベント確認から[旧ルールの対戦](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.82.3#event=ball-classic)、[時間差](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-delay)、[見送り](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-skip)、[捕球の審議](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-review)など９場面を試せます。通常対戦の審議は捕球成功ごとに0.5％、１試合１回まで。「異議あり！」による追加失点はありません。
+イベント確認から[旧ルールの対戦](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.82.4#event=ball-classic)、[時間差](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-delay)、[見送り](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-skip)、[捕球の審議](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=ball-review)など９場面を試せます。通常対戦の審議は捕球成功ごとに0.5％、１試合１回まで。「異議あり！」による追加失点はありません。
 
 ## 本編 v0.50.1　住まいの表記と審議の頻度
 
@@ -654,7 +658,7 @@
 
 [袋がずれる](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=flour) ／ [前足だけ白い](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=paw) ／ [洗って乾かす](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=bath) ／ [洗ったばかりなのに](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=white-again) ／ [夜中の大運動会](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=night) ／ [追加公演](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.77.0#event=encore)
 
-[横置きや通知を静止画で比べる](https://gerupon-lgtm.github.io/sikumilab-tests/tests/cat-days-layout.html?v=0.82.3)　画面サイズと場面を選択。下に16サイズの測定結果が出ます。
+[横置きや通知を静止画で比べる](https://gerupon-lgtm.github.io/sikumilab-tests/tests/cat-days-layout.html?v=0.82.4)　画面サイズと場面を選択。下に16サイズの測定結果が出ます。
 
 ### 台所からお風呂へ
 
