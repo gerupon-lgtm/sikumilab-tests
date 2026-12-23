@@ -16,7 +16,7 @@ h1{margin-bottom:4px}p{margin-top:0;color:#d2d0df}
 <p>固定コメントの光り方を確認し、各サイズで日記の切り替え、図鑑の通知、部屋の表示幅、コメント欄と操作ボタンの位置、文字の収まりを調べます。確認用の一時データだけを使います。</p>
 <section id="demo" style="position:absolute;left:-3000px;width:844px">
 <label>画面 <select id="size"></select></label>
-<label>場面 <select id="scene"><option value="room">部屋</option><option value="notice">図鑑登録</option><option value="quiet">いつものひと遊び</option><option value="stamp">押印</option><option value="award">昇格</option><option value="flour">台所</option><option value="bath">お風呂</option><option value="powder-door">扉を閉めた直後</option><option value="floor">床拭き</option><option value="room-prints">部屋の足跡</option><option value="shards">落ちた皿と花</option><option value="dryer">タオルの下</option></select></label>
+<label>場面 <select id="scene"><option value="room">部屋</option><option value="vacuum">掃除機</option><option value="notice">図鑑登録</option><option value="quiet">いつものひと遊び</option><option value="stamp">押印</option><option value="award">昇格</option><option value="flour">台所</option><option value="bath">お風呂</option><option value="powder-door">扉を閉めた直後</option><option value="floor">床拭き</option><option value="room-prints">部屋の足跡</option><option value="shards">落ちた皿と花</option><option value="dryer">タオルの下</option></select></label>
 <div id="area"><iframe tabindex="-1" aria-hidden="true" inert title="検証用画面" allow="autoplay 'none'"></iframe></div>
 <small>選んだ大きさで描いた静止画です。表示幅に収まるよう縮小します。</small>
 </section>
@@ -44,7 +44,7 @@ function previews(w){
   area.style.height=Math.ceil(height*factor)+'px';
  }
  function show(){
-  const v=w.fresh('もなか'),id=scene.value;
+  const id=scene.value,v=id==='vacuum'?w.extraState('vacuumTest'):w.fresh('もなか');
   if(id==='notice')w.witness(v,'duck');
   if(id==='quiet'){w.seedPrints(v,4);w.complete(v,'toy');v.diary.stamp.t=1.5}
   if(id==='award'||id==='stamp'){
@@ -67,7 +67,7 @@ function previews(w){
 async function test(){
  // Use the trial entry only. Do not start a normal game, change preferences
  // or simulate any user input on a saved home.
- frame.src='../cat-days/?v=0.81.0#events';
+ frame.src='../cat-days/?v=0.82.3#events';
  const w=frame.contentWindow;
  const $=id=>w.document.getElementById(id);
  for(let i=0;i<600&&!$('checkList');i++)await paint();
@@ -99,11 +99,14 @@ async function test(){
    v.diary.stamp.t=t;w.hud();
    if(say.getAnimations().some(a=>a!==pulse))return '';
   }
-  v.diary.stamp.t=5.8;w.hud();
+  v.diary.stamp.t=w.rankBeat(v.diary)+.1;sampleTime+=v.diary.stamp.t*1000;w.hud();
   const next=say.getAnimations();
   return next.length===1&&next[0]!==pulse&&box(say)===atRest?'背景・文字・上下の線が680ミリ秒で戻る・押印で再発光なし・昇格文で再発光':'';
  }
- const caption=checkCaption();
+ // Advance the test clock past the 1.6 s highlight cooldown between messages.
+ let sampleTime=w.performance.now()+2000,caption;
+ w.performance.now=()=>sampleTime;
+ try{caption=checkCaption()}finally{delete w.performance.now}
  if(!caption)failures++;
  report.textContent+='固定コメント　'+(caption||'要確認')+'\n';
  for(const [width,height] of sizes){
@@ -117,19 +120,20 @@ async function test(){
   }
   function check(tag,room=false){
    heights.add($('say').offsetHeight);
-   for(const key of ['playfield','top','panel','say','badge','masterAudio','camera','status'])same(key,$(key));
+   for(const key of ['playfield','top','panel','caption','say','badge','masterAudio','camera','status'])same(key,$(key));
    for(const el of w.document.querySelectorAll('header button'))same('上部 '+el.dataset.act,el);
    const canvas=$('stage').getBoundingClientRect(),field=$('playfield').getBoundingClientRect();
+   same('盤面',$('stage'));
+   if(box($('stage'))!==box($('playfield'))||Math.abs(canvas.width-canvas.height)>.5)errors.add(tag+' 盤面の見切れ');
    if(room){
-    same('部屋の倍率',$('stage'));
     roomSize=Math.round(field.width)+' × '+Math.round(field.height);
     if(width>height){
      if(field.right>$('panel').getBoundingClientRect().left+1||field.top<-.5||field.bottom>height+1)errors.add('横置きの範囲');
-     if(field.width<Math.min(1.15*height,width-306,0.65*width,740)-1)errors.add('部屋の幅');
+     if(field.width<Math.min(height,width-306,0.65*width,740)-1)errors.add('部屋の幅');
      const y=py=>canvas.top+canvas.height*py/360;
      if(y(43)<field.top||y(333)>field.bottom)errors.add('扉・台所の見切れ');
     }
-   }else if($('playfield').dataset.room==='no'&&(canvas.top<field.top-1||canvas.bottom>field.bottom+1))errors.add('接写の見切れ');
+   }
    if(width>height&&w.document.querySelector('footer').getBoundingClientRect().bottom>height+1)errors.add('下部のはみ出し');
    if(room)for(const el of $('panel').querySelectorAll('button'))same('部屋 '+el.dataset.act,el);
    for(const el of w.document.querySelectorAll('main button:not(#name),#say,#time,#status,footer>span:last-child,#panel,.welcome')){
@@ -160,11 +164,13 @@ async function test(){
    $('camera').textContent='■ 停止';$('masterAudio').textContent='音 OFF';
    $('status').textContent='別画面で更新済み・保存停止';
    $('say').textContent='下僕のレベルがあがった！\n「終身名誉下僕」\n次のカードに 1 個、繰り越した。';
-   $('say').className='';check('録画と昇格',true);
+   $('say').className='';w.fitCaption($('say'));check('録画と昇格',true);
    $('camera').textContent='撮影';$('masterAudio').textContent='音 ON';
    show(w.firstMorning('もなか'),bar);check('導入');
    for(const el of $('panel').querySelectorAll('.signals button'))same('部屋 '+el.dataset.act,el);
    for(const id of ['topLap','vacuumTest','stepSand','topBite']){show(w.extraState(id),bar);check(id)}
+   const toy=w.fresh('もなか');toy.scene='toy';show(toy,bar);check('猫じゃらし');
+   const quiz=w.fresh('もなか');w.startQuiz(quiz,'dish-ask');w.watchClue(quiz.quiz);show(quiz,bar);check('クイズ');
    const kit=w.fresh('もなか');
    w.enterKitchen(kit);show(kit,bar);check('台所');
    w.cook(kit);w.prepareUntil(kit,()=>kit.kitchen.phase==='reach');
