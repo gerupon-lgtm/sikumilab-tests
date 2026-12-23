@@ -143,7 +143,7 @@ header button{flex-shrink:0}
 <div class="actions" id="levels" role="group" aria-label="難易度"></div>
 <p id="note" role="status" aria-atomic="true"></p>
 <div class="actions"><button id="room" hidden>部屋に戻る</button><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.9.0　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.9.1　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="quit">
 <h2>勝負をやめますか？</h2>
@@ -165,7 +165,7 @@ header button{flex-shrink:0}
 <p><strong>同時取り</strong>　ほぼ同時に取ったら、もなかが優先です。</p>
 <h3>下僕のお手つき</h3>
 <p>違う札を押すと、最後に取った持ち札１枚をもなかに献上。正解の札はあとで読み直します。持ち札が０枚なら、正解の札をもなかに譲ります。</p>
-<p><strong>最後の１枚</strong>　読み札が出て、絵札が黄色く縁取られたらタップ。先に触ると、持ち札の枚数に関係なく最後の１枚はもなかのものです。</p>
+<p><strong>最後の１枚</strong>　１〜４秒の間をおいて読み札が出ます。絵札が黄色く縁取られたらタップ。先に触ると、持ち札の枚数に関係なく最後の１枚はもなかのものです。</p>
 <p>「音 ON」で曲「お手つき御免」と効果音が流れ、読み札を声でも読みます。音を消したときや音声が使えないときも、画面の文字で遊べます。</p>
 <p>読み札の声　VOICEVOX:九州そら</p>
 <form method="dialog"><button>閉じる</button></form>
@@ -538,9 +538,9 @@ function shuffle(list){
 // Draw once per verse. A quick take (bottom quarter of the range)
 // is always followed by a take from the slower three quarters.
 const levels=[
- {label:'ゆっくり',normal:[1800,3200],duel:[850,1500]},
- {label:'ふつう',normal:[1150,2450],duel:[550,1050]},
- {label:'すばやい',normal:[800,1900],duel:[380,820]}
+ {label:'ゆっくり',normal:[1800,3200],duel:[550,900]},
+ {label:'ふつう',normal:[1150,2450],duel:[300,550]},
+ {label:'すばやい',normal:[800,1900],duel:[200,400]}
 ];
 let speed=1,wasQuick=false;
 const speedButtons=levels.map(({label},index)=>{
@@ -968,7 +968,7 @@ async function decodeMix(ctx,name){
   bytes=Uint8Array.from(atob(inline),c=>c.charCodeAt(0)).buffer
  }else{
   const suffix=name==='reading'?'-reading':'';
-  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.9.0');
+  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.9.1');
   if(!response.ok)throw Error('BGM '+response.status);
   bytes=await response.arrayBuffer()
  }
@@ -998,7 +998,11 @@ function fadePart({source,gain},at,seconds){
  gain.gain.linearRampToValueAtTime(0,at+seconds);
  source.stop(at+seconds+.005)
 }
+function waitingForLastCard(){
+ return phase==='ready'&&order.length===1
+}
 function startMusic(cue){
+ if(waitingForLastCard())return;
  if(music||!on||!audio||paused||phase==='idle'||phase==='result')return;
  const ctx=audio;
  // Decoding is safe on the first tap. Only the first verse can start
@@ -1166,7 +1170,7 @@ function loadRecording(ctx,i){
   let buffer;
   if(host)buffer=await host.track(id);
   else{
-   const response=await fetch('./music/'+id+'.mp3?v=0.9.0',{priority:'high'});
+   const response=await fetch('./music/'+id+'.mp3?v=0.9.1',{priority:'high'});
    if(!response.ok)throw Error('Voice '+response.status);
    buffer=await ctx.decodeAudioData(await response.arrayBuffer())
   }
@@ -1304,7 +1308,7 @@ function tone(hz,d=.09,delay=0,at=audio?.currentTime+delay){
 }
 $('sound').onclick=()=>{
  on=!on;host?.toggleSound();
- if(on){enableSound(!paused&&!$('pause').hidden);tone(660);speakVerse();startMusic()}
+ if(on){enableSound(!paused&&!$('pause').hidden);if(!waitingForLastCard())tone(660);speakVerse();startMusic()}
  else{
   stopWarmup();stopReading();
   stopMusic(true);stopResultCue();
@@ -1332,7 +1336,7 @@ function update(){
   const side=mine.includes(i)?'me':theirs.includes(i)?'cat':'';
   if(side)b.dataset.side=side;else delete b.dataset.side;
   b.querySelector('em').textContent=b.dataset.mark||(side==='cat'?petName:side?'下僕':'');
-  b.disabled=!b.isConnected||!!side||paused||!(phase==='read'||phase==='ready'&&order.length===1);
+  b.disabled=!b.isConnected||!!side||paused||!(phase==='read'||waitingForLastCard());
  }
 }
 function enter(next,ms){
@@ -1360,9 +1364,9 @@ function resetRound(){
 function ready(){
  resetRound();
  if(order.length===1){
-  say('最後の１枚！\n読み札が出たらタップ');
-  ruleNote('最後の１枚','まだ待って！','今触るとお手つき。'+petName+'の札に！');
-  enter('ready',1200+Math.random()*1600);
+  // Keep the card live for false starts, with no countdown or advance cue.
+  say('');note('');stopMusic(true);
+  enter('ready',1000+Math.random()*3000);
   return
  }
  say('次の札……');
@@ -1395,19 +1399,18 @@ function read(){
  const [kana,a,b]=deck[target];
  $('verse').innerHTML='<div><strong>「'+kana+'」</strong> '+a+'<br>　'+b+'</div>';
  const duel=order.length===1;
- portrait(16);note(duel?'今だ！　最後の１枚！':petName+'より先に！');
+ portrait(16);note(duel?'今だ！':petName+'より先に！');
  enter('read',nextTakeTime(duel));
- if(first){
-  host?.begin();
-  // The high signal and downbeat share one Web Audio timestamp.
-  const cue=audio?audio.currentTime+.02:undefined;
-  tone(1046,.2,0,cue);
-  startMusic(cue);speakVerse(cue)
- }else{tone(784);speakVerse()}
+ if(first)host?.begin();
+ // On the last reveal, resume the suspended music with the voice and cue.
+ const cue=audio?audio.currentTime+(first ? .02 : 0):undefined;
+ tone(first?1046:784,first ? .2 : .09,0,cue);
+ if(first||duel)startMusic(cue);
+ speakVerse(cue)
 }
 function choose(i){
  if(paused||!order.includes(i))return;
- if(phase==='ready'&&order.length===1)return settle('early');
+ if(waitingForLastCard())return settle('early');
  if(phase!=='read')return;
  // Settle close taps in the cat's favour, even between animation frames.
  const left=remaining-(performance.now()-last);
