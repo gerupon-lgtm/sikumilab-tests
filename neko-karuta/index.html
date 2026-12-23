@@ -138,7 +138,7 @@ dialog button{width:100%;background:#12665c}
 <div class="actions" id="levels" role="group" aria-label="難易度"></div>
 <p id="note" role="status" aria-atomic="true"></p>
 <div class="actions"><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.8.2　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.8.3　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="voices" aria-labelledby="voiceTitle">
 <h2 id="voiceTitle">読み札の試聴</h2>
@@ -186,7 +186,7 @@ const deck=[
   ["す", "すり抜けた", "抱っこの腕に　毛が残る", "すり抜ける猫", "すりぬけた、だっこのうでに、けがのこる。"],
   ["せ", "関所あり", "通行料に　ひと勝負", "足首に猫パンチ", "せきしょあり、つうこうりょうに、ひとしょうぶ。"],
   ["た", "立ち去ると", "食事が止まる　まだいてよ", "食事の付き添い", "たちさると、しょくじがとまる、まだいてよ。"],
-  ["に", "肉球で", "下僕の鼻に　ふたをする", "肉球と鼻", "にくきゅうで、げぼくのはなに、ふたをする。"],
+  ["に", "肉球で", "下僕の鼻に　ふたをする", "肉球と鼻", "にくきゅうで、げぼくの鼻に、ふたをする。"],
   ["へ", "へそ天で", "夏の開きの　できあがり", "へそ天", "へそてんで、なつのひらきの、できあがり。"],
   ["み", "耳だけで", "返事を済ませる　昼下がり", "片耳でお返事", "みみだけで、へんじをすませる、ひるさがり。"],
   ["よ", "横っ跳び", "驚かせたのは　そっちだよ", "横っ跳び", "よこっとび、おどろかせたのわ、そっちだよ。"]
@@ -861,7 +861,7 @@ async function decodeMix(ctx,name){
   bytes=Uint8Array.from(atob(inline),c=>c.charCodeAt(0)).buffer
  }else{
   const suffix=name==='reading'?'-reading':'';
-  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.8.2');
+  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.8.3');
   if(!response.ok)throw Error('BGM '+response.status);
   bytes=await response.arrayBuffer()
  }
@@ -1008,8 +1008,8 @@ if(new URLSearchParams(location.search).get('voice')==='1'){
   $('samples').append(b)
  }
  const current=deck.find(d=>d[0]==='に')[4];
- addSample('に　今回の読み',current);
- addSample('に　前の読み',current.replace('げぼくのはなに','げぼくの、はなに'));
+ addSample('に　今回の読み（漢字）',current);
+ addSample('に　前の読み（ひらがな）',current.replace('鼻','はな'));
  for(const [kana,a,b,,text] of deck)if(kana!=='に')addSample(kana+'　'+a+'　'+b,text);
  dialog.onclose=stopSample;
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSample()});
