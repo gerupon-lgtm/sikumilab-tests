@@ -48,6 +48,13 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 .card[data-side] em{display:block}
 .card[data-side=cat] em{background:#693039;color:#ffeaab}
 .card.take{outline:3px solid #fff3a9;outline-offset:1px;}
+.card[data-mark] .kana{filter:none}
+.card[data-mark] em{display:block;font-size:clamp(10px,18cqw,17px)}
+.card[data-mark=お気に入り] em{font-size:min(22cqw,17px)}
+.card[data-mark=正解]{outline:3px solid var(--mint);outline-offset:1px}
+.card[data-mark=正解] em{background:#07584e}
+.card[data-mark=押した札] em{background:#992239}
+.card.take[data-mark] em{background:var(--gold);color:#382039}
 .card.moving{z-index:2;box-shadow:0 3px #463141,0 8px 5px #20142d6b,inset 0 0 0 2px #fff6d9}
 .card.moving canvas,.card.moving .kana{filter:none}
 .card.moving em{display:none}
@@ -56,6 +63,10 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 @keyframes claimed{from{opacity:0}}
 @keyframes shake{30%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 #note{min-height:max(56px,3.5em);font-size:clamp(14px,4cqw,18px);padding:5px 3%;display:grid;place-items:center;color:var(--gold);white-space:pre-line}
+#note[data-rule]{align-content:center;line-height:1.4;color:#fff5da}
+#note strong{color:var(--gold)}
+#note b{display:inline-block;margin-right:.5em;padding:0 .45em;border-radius:4px;background:var(--gold);color:#382039;font-size:.91em}
+#note[data-rule=お手つき] b{background:#ffac9c}
 .actions{padding-top:0}
 .actions button{flex:1;min-height:clamp(42px,6.5dvh,57px)}
 #levels{min-height:max(56px,3.5em);padding-block:6px 8px;font-size:clamp(14px,4cqw,18px)}
@@ -72,6 +83,8 @@ a{color:var(--mint);text-decoration:none;padding:3px}
 dialog{width:min(92%,390px);padding:20px;border:2px solid var(--gold);border-radius:13px;color:#fff5da;background:#272440;text-align:left}
 dialog::backdrop{background:#0f0d23ba}
 dialog h2{color:var(--gold);font-size:1.18rem}
+dialog h3{margin:14px 0 0;font-size:1rem;color:var(--mint)}
+dialog strong{color:var(--gold)}
 dialog p{margin:12px 0;font-size:.95rem}
 dialog button{width:100%;background:#12665c}
 [hidden]{display:none!important}
@@ -89,6 +102,12 @@ dialog button{width:100%;background:#12665c}
  #table{--grid:min(90cqw,calc(75dvh - 22cqw - 188px));padding-block:9px}
 }
 @media(orientation:landscape) and (max-height:540px){#table{--grid:calc(74dvh - 25px)}}
+@media(orientation:landscape) and (max-width:640px) and (max-height:540px){
+ header{gap:4px;padding-inline:2%}
+ h1{font-size:15px;letter-spacing:0}
+ header button{font-size:12px;padding-inline:5px;white-space:nowrap}
+ footer{font-size:10px;gap:2px;padding-inline:2%}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <main>
@@ -98,18 +117,20 @@ dialog button{width:100%;background:#12665c}
 <div id="meter"><div id="bar"></div></div>
 <div id="table"><div id="cards"></div><canvas id="paws" width="180" height="160" aria-hidden="true"></canvas></div>
 <div class="actions" id="levels" role="group" aria-label="難易度"></div>
-<p id="note" role="status"></p>
+<p id="note" role="status" aria-atomic="true"></p>
 <div class="actions"><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.7.0　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.7.1　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="rules">
 <h2>もなかより先に取ろう！</h2>
-<p>全24種類から毎回９枚を抽選。３秒で札の場所を覚えよう。最後の高い音で曲が始まり、最初の読み札が出ます。もなかが取りに来るタイミングは毎回変わります。</p>
-<p>読み札の最初のひらがなと同じ絵札をタップ。黄色い線がなくなる前にもなかより先に取りましょう。同時なら、もなかの札です。</p>
-<p>違う札を取るとお手つきで、持ち札を１枚献上。０枚なら、その回の正解札をもなかに譲ります。</p>
-<p>最後の１枚は早取り勝負！　読み札が出て、絵札が黄色く縁取られたらタップ。先に触れるとお手つきで、最後の１枚はもなかのもの。</p>
-<p>もなかは間違えても「お気に入り」として、その札をもらいます。</p>
-<p>すべて取り終えたら、持ち札の多いほうが勝ち。</p>
+<p>全24種類から選ばれた９枚の位置を３秒で覚えよう。高い音で最初の読み札が出ます。</p>
+<p>読み札の最初のひらがなと同じ絵札をタップ。黄色い線がなくなる前にもなかより先に取ろう！　取りに来る速さは毎回変わります。最後に持ち札の多いほうが勝ち。</p>
+<h3>猫の特権</h3>
+<p><strong>お気に入り</strong>　もなかは１試合に１回だけ、違う札でも自分のものにできます。残り２枚以上のときだけの特権です。正解の札は場に残り、あとでもう一度読みます。</p>
+<p><strong>同時取り</strong>　ほぼ同時に取ったら、もなかが優先です。</p>
+<h3>下僕のお手つき</h3>
+<p>違う札を押すと、最後に取った持ち札１枚をもなかに献上。正解の札はあとで読み直します。持ち札が０枚なら、正解の札をもなかに譲ります。</p>
+<p><strong>最後の１枚</strong>　読み札が出て、絵札が黄色く縁取られたらタップ。先に触ると、持ち札の枚数に関係なく最後の１枚はもなかのものです。</p>
 <p>「音 ON」で曲「お手つき御免」と効果音が流れ、読み札を声でも読みます。音を消したときや日本語の音声が使えないときも、画面の文字で遊べます。</p>
 <form method="dialog"><button>閉じる</button></form>
 </dialog>
@@ -706,7 +727,7 @@ async function decodeMix(ctx,name){
   bytes=Uint8Array.from(atob(inline),c=>c.charCodeAt(0)).buffer
  }else{
   const suffix=name==='reading'?'-reading':'';
-  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.7.0');
+  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.7.1');
   if(!response.ok)throw Error('BGM '+response.status);
   bytes=await response.arrayBuffer()
  }
@@ -955,14 +976,21 @@ $('sound').onclick=()=>{
 };
 let phase='idle',target,order=[],mine=[],theirs=[],remaining=0,duration=0,paused=false,usedFavorite=false,last=0;
 function say(text){$('verse').textContent=text}
-function note(text){$('note').textContent=text}
+function note(text){delete $('note').dataset.rule;$('note').textContent=text}
+function ruleNote(rule,title,detail){
+ const heading=document.createElement('strong'),tag=document.createElement('b');
+ tag.textContent=rule;
+ heading.append(tag,title);
+ $('note').dataset.rule=rule;
+ $('note').replaceChildren(heading,detail)
+}
 function update(){
  $('me').textContent=mine.length;$('cat').textContent=theirs.length;
  $('left').textContent='残り '+order.length+' 枚';
  for(const [i,b] of buttons.entries()){
   const side=mine.includes(i)?'me':theirs.includes(i)?'cat':'';
   if(side)b.dataset.side=side;else delete b.dataset.side;
-  b.querySelector('em').textContent=side==='cat'?'もなか':side?'下僕':'';
+  b.querySelector('em').textContent=b.dataset.mark||(side==='cat'?'もなか':side?'下僕':'');
   b.disabled=!b.isConnected||!!side||paused||!(phase==='read'||phase==='ready'&&order.length===1);
  }
 }
@@ -981,7 +1009,7 @@ function countBeat(){
 function resetRound(){
  stopReading();
  play=null;
- buttons.forEach(b=>{b.classList.remove('take','wrong','moving','claimed');b.style.transform=''});
+ buttons.forEach(b=>{delete b.dataset.mark;b.classList.remove('take','wrong','moving','claimed');b.style.transform=''});
  drawPaws();
  target=order[0];portrait(2);
  note('最初のひらがなを見て取ろう')
@@ -990,7 +1018,7 @@ function ready(){
  resetRound();
  if(order.length===1){
   say('最後の１枚！\n読み札が出たらタップ');
-  note('まだ待って！　今触るとお手つき');
+  ruleNote('最後の１枚','まだ待って！','今触るとお手つき。もなかの札に！');
   enter('ready',1200+Math.random()*1600);
   return
  }
@@ -1040,21 +1068,32 @@ function choose(i){
 }
 function settle(who,i){
  let taken=target,remove=true;
+ const answer='「'+deck[target][0]+'」';
+ const reread='正解'+answer+'はあとでまた読みます';
  if(who==='me'){
   mine.push(target);note('お見事！　下僕が１枚');portrait(6);tone(660);tone(990,.15,.08)
  }else{
   if(who==='early'){
    say('お手つき！\n読み札が出る前でした');
-   note('最後の１枚はもなかのもの')
+   ruleNote('お手つき','フライング！','最後の'+answer+'はもなかが獲得')
   }else if(who==='wrong'){
    buttons[i].classList.add('wrong');
+   buttons[i].dataset.mark='押した札';
+   buttons[target].dataset.mark='正解';
    if(mine.length){
     taken=mine.pop();remove=false;
-    note('お手つき！　「'+deck[taken][0]+'」を献上\n正解札は場に残ります')
-   }else note('お手つき！　持ち札が０枚なので\n正解札をもなかに献上')
+    buttons[taken].dataset.mark='献上';
+    ruleNote('お手つき','持ち札「'+deck[taken][0]+'」を献上',reread)
+   }else ruleNote('お手つき','持ち札が０枚','正解'+answer+'はもなかが獲得')
   }else if(who==='cat'&&play.index!==target){
-   usedFavorite=true;taken=order[1];note('もなかは「'+deck[taken][0]+'」がお気に入り\n違う札でも、もなかのもの')
-  }else note(who==='tie'?'同時！　もなかの札です':'もなかが１枚、先取り！');
+   usedFavorite=true;taken=play.index;
+   buttons[taken].dataset.mark='お気に入り';
+   buttons[target].dataset.mark='正解';
+   ruleNote('猫の特権','お気に入り「'+deck[taken][0]+'」を獲得！',reread)
+  }else if(who==='tie'){
+   buttons[target].dataset.mark='同時取り';
+   ruleNote('猫の特権','同時取りは猫優先！',answer+'はもなかが獲得')
+  }else note('もなかが１枚、先取り！');
   theirs.push(taken);portrait(5);tone(392);tone(294,.15,.09)
  }
  if(remove)order.splice(order.indexOf(taken),1);
@@ -1068,7 +1107,8 @@ function settle(who,i){
  play={index:taken,player:who==='me',previous,previousReach,returnMs,start,missWait,
   delay:returnMs+missWait+185*(1-start)};
  buttons[taken].classList.add('take');
- enter('show',who==='wrong'||who==='early'||taken!==target?1750:1150);drawPaws()
+ const special=who==='wrong'||who==='early'||who==='tie'||taken!==target;
+ enter('show',special?2500:1150);drawPaws()
 }
 function finish(){
  stopMusic();stopReading();stopResultCue();
