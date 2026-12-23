@@ -97,6 +97,13 @@ dialog h3{margin:14px 0 0;font-size:1rem;color:var(--mint)}
 dialog strong{color:var(--gold)}
 dialog p{margin:12px 0;font-size:.95rem}
 dialog button{width:100%;background:#12665c}
+#voices[open]{display:flex;flex-direction:column;padding:14px}
+#voiceInfo{min-height:2.9em;margin:6px 0;text-wrap:balance}
+#samples{max-height:54dvh;overflow:auto;overscroll-behavior:contain;margin:8px 0 14px}
+#samples button{display:block;text-align:left;margin-bottom:7px;font-size:14px;background:#393659;text-wrap:balance}
+#samples button:focus-visible{outline-offset:-3px}
+#samples button:first-child{background:#12665c}
+#samples small{display:block;font-size:13px;font-weight:normal;color:#fff4da}
 [hidden]{display:none!important}
 @media(max-height:690px){:root{--pad:5px}#reader canvas{width:82%}footer{padding-block:2px}#table{padding-block:12px}}
 @media(orientation:landscape) and (max-height:540px){
@@ -131,8 +138,14 @@ dialog button{width:100%;background:#12665c}
 <div class="actions" id="levels" role="group" aria-label="難易度"></div>
 <p id="note" role="status" aria-atomic="true"></p>
 <div class="actions"><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.8.1　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.8.2　／　本編の記録は変わりません</span></footer>
 </main>
+<dialog id="voices" aria-labelledby="voiceTitle">
+<h2 id="voiceTitle">読み札の試聴</h2>
+<p id="voiceInfo" role="status">タップで再生。「に」は新旧の読みを聴き比べられます。</p>
+<div id="samples"></div>
+<form method="dialog"><button>カルタに戻る</button></form>
+</dialog>
 <dialog id="rules">
 <h2>もなかより先に取ろう！</h2>
 <p>全24種類から選ばれた９枚の位置を３秒で覚えよう。高い音で最初の読み札が出ます。</p>
@@ -173,7 +186,7 @@ const deck=[
   ["す", "すり抜けた", "抱っこの腕に　毛が残る", "すり抜ける猫", "すりぬけた、だっこのうでに、けがのこる。"],
   ["せ", "関所あり", "通行料に　ひと勝負", "足首に猫パンチ", "せきしょあり、つうこうりょうに、ひとしょうぶ。"],
   ["た", "立ち去ると", "食事が止まる　まだいてよ", "食事の付き添い", "たちさると、しょくじがとまる、まだいてよ。"],
-  ["に", "肉球で", "下僕の鼻に　ふたをする", "肉球と鼻", "にくきゅうで、げぼくの、はなに、ふたをする。"],
+  ["に", "肉球で", "下僕の鼻に　ふたをする", "肉球と鼻", "にくきゅうで、げぼくのはなに、ふたをする。"],
   ["へ", "へそ天で", "夏の開きの　できあがり", "へそ天", "へそてんで、なつのひらきの、できあがり。"],
   ["み", "耳だけで", "返事を済ませる　昼下がり", "片耳でお返事", "みみだけで、へんじをすませる、ひるさがり。"],
   ["よ", "横っ跳び", "驚かせたのは　そっちだよ", "横っ跳び", "よこっとび、おどろかせたのわ、そっちだよ。"]
@@ -848,7 +861,7 @@ async function decodeMix(ctx,name){
   bytes=Uint8Array.from(atob(inline),c=>c.charCodeAt(0)).buffer
  }else{
   const suffix=name==='reading'?'-reading':'';
-  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.8.1');
+  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.8.2');
   if(!response.ok)throw Error('BGM '+response.status);
   bytes=await response.arrayBuffer()
  }
@@ -964,6 +977,43 @@ function japaneseLine(synth,text){
  u.lang='ja-JP';u.rate=.95;
  if(voice)u.voice=voice;
  return u
+}
+// Test link only. Use the game's voice and rate without changing the draw.
+if(new URLSearchParams(location.search).get('voice')==='1'){
+ const dialog=$('voices'),info=$('voiceInfo'),synth=window.speechSynthesis;
+ let sample=null;
+ function stopSample(){
+  if(!sample)return;
+  sample=null;synth.cancel()
+ }
+ function addSample(label,text){
+  const b=document.createElement('button'),caption=document.createElement('strong'),line=document.createElement('small');
+  caption.textContent='▶ '+label;line.textContent=text;b.append(caption,line);
+  b.onclick=()=>{
+   stopSample();
+   try{
+    const u=synth&&japaneseLine(synth,text);
+    if(!u)throw Error();
+    sample=u;
+    info.textContent=label+' を再生中';
+    u.onend=u.onerror=e=>{
+     if(sample!==u)return;
+     sample=null;
+     info.textContent=e.type==='error'?'読み上げに失敗しました。':'もう一度聴くには札をタップ。'
+    };
+    if(synth.paused)synth.resume();
+    synth.speak(u)
+   }catch{sample=null;info.textContent='このブラウザーで日本語の音声を利用できません。'}
+  };
+  $('samples').append(b)
+ }
+ const current=deck.find(d=>d[0]==='に')[4];
+ addSample('に　今回の読み',current);
+ addSample('に　前の読み',current.replace('げぼくのはなに','げぼくの、はなに'));
+ for(const [kana,a,b,,text] of deck)if(kana!=='に')addSample(kana+'　'+a+'　'+b,text);
+ dialog.onclose=stopSample;
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSample()});
+ dialog.showModal()
 }
 // Request the voice list before the first gesture, without speaking.
 try{window.speechSynthesis?.getVoices()}catch{}
