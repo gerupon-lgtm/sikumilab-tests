@@ -58,6 +58,8 @@ canvas{display:block;width:100%;image-rendering:pixelated}
 .card[data-mark] .kana{filter:none}
 .card[data-mark] em{display:block;font-size:clamp(10px,18cqw,17px)}
 .card[data-mark=お気に入り] em{font-size:min(22cqw,17px)}
+.card[data-mark=確保]{outline:3px solid #ff8d79;outline-offset:1px}
+.card[data-mark=確保] em{background:#862e46}
 .card[data-mark=正解]{outline:3px solid var(--mint);outline-offset:1px}
 .card[data-mark=正解] em{background:#07584e}
 .card[data-mark=押した札] em{background:#992239}
@@ -143,7 +145,7 @@ header button{flex-shrink:0}
 <div class="actions" id="levels" role="group" aria-label="難易度"></div>
 <p id="note" role="status" aria-atomic="true"></p>
 <div class="actions"><button id="room" hidden>部屋に戻る</button><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.9.1　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.10.0　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="quit">
 <h2>勝負をやめますか？</h2>
@@ -162,6 +164,7 @@ header button{flex-shrink:0}
 <p>読み札の最初のひらがなと同じ絵札をタップ。黄色い線がなくなる前にもなかより先に取ろう！　取りに来る速さは毎回変わります。最後に持ち札の多いほうが勝ち。</p>
 <h3>猫の特権</h3>
 <p><strong>お気に入り</strong>　もなかは１試合に１回だけ、違う札でも自分のものにできます。残り２枚以上のときだけの特権です。正解の札は場に残り、あとでもう一度読みます。</p>
+<p><strong>その札は渡さない</strong>　たまに前足で正解札を押さえます。押さえた札に触ると猫パンチ！　その１枚は猫のもの。先に取れば下僕のものです。</p>
 <p><strong>同時取り</strong>　ほぼ同時に取ったら、もなかが優先です。</p>
 <h3>下僕のお手つき</h3>
 <p>違う札を押すと、最後に取った持ち札１枚をもなかに献上。正解の札はあとで読み直します。持ち札が０枚なら、正解の札をもなかに譲ります。</p>
@@ -911,8 +914,9 @@ function drawPaws(){
  if(ending)return drawEnding(height,180/w);
  const t=phase==='show'?duration-remaining:0;
  if(play?.gift)showGift(t);
- const reach=play&&phase==='read'?smooth(190-remaining,0,190):0;
- const lift=phase==='read'&&!reduced.matches?smooth(430-remaining,0,200)*(1-reach):0;
+ const until=remaining-(play?.guard?guardMs:0);
+ const reach=play&&phase==='read'?smooth(190-until,0,190):0;
+ const lift=phase==='read'&&!reduced.matches?smooth(430-until,0,200)*(1-reach):0;
  const rest=9-3*lift;
  const waiting=side=>placePaw(side,90+side*28,rest,side*.08);
  if(!play||(!reach&&phase!=='show')){
@@ -938,7 +942,7 @@ function drawPaws(){
   }
  }
  if(reduced.matches){
-  if(phase==='show'&&!player&&hit<480)leanOver(side,Math.abs(x-90)>25,x,y,rest);
+  if((phase==='show'&&!player&&hit<480)||(phase==='read'&&play.guard&&until<=0))leanOver(side,Math.abs(x-90)>25,x,y,rest);
   else{waiting(-1);waiting(1)}
   return
  }
@@ -948,6 +952,36 @@ function drawPaws(){
  const follow=player?0:out;
  const px=home+(x-home)*forward*(1-out);
  const py=rest+(y-rest)*forward*(1-back)+dy*follow+(player?0:(rest-y-dy)*smooth(hit,570,765));
+ // Short sideways strike toward the player's approaching fingertip. Keep
+ // the elbow behind the paw, even on the bottom row.
+ if(play.swat&&hit<0){
+  const inward=x>90?-1:1;
+  const jab=smooth(t,75,148)*(1-smooth(t,187,365));
+  const retreat=smooth(t,153,340);
+  const fy=Math.round(y+13+18*(1-smooth(t,0,118))+32*retreat);
+  const fx=Math.round(x+inward*(13+12*retreat));
+  const dot=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+  if(t<330){
+   dot(fx-4,fy,9,23,line);dot(fx-2,fy-2,5,3,line);
+   dot(fx-3,fy+1,7,20,'#f7ad80');dot(fx-2,fy,5,6,'#ffe1b1');
+   dot(fx-3,fy+10,6,1,'#e78b6c');
+   dot(fx-3,fy+13,17,14,line);dot(fx+12,fy+16,5,9,line);
+   dot(fx-6,fy+16,6,8,line);dot(fx-5,fy+21,6,5,line);
+   dot(fx-2,fy+14,15,12,'#f7ad80');dot(fx-4,fy+18,5,5,'#ffca9b');
+   for(let j=0;j<3;j++){
+    dot(fx+4+j*4,fy+13+j,5,7,line);
+    dot(fx+5+j*4,fy+14+j,3,5,'#ffca9b')
+   }
+   dot(fx-3,fy+25,17,7,line);dot(fx-2,fy+26,15,4,'#3777b5');
+   dot(fx-2,fy+27,15,1,'#85d6e8');
+  }
+  leanOver(side,Math.abs(x-90)>25,x+inward*12*jab,y+8*jab,rest);
+  if(t>=140&&t<270)for(const d of [-1,0,1]){
+   const p=Math.round(x+inward*24);
+   for(let j=0;j<4;j++)dot(p+inward*2*j,Math.round(y+10+d*(6+2*j)),2,2,'#ffdc65')
+  }
+  return
+ }
  leanOver(side,Math.abs(x-90)>25,px,py,rest)
 }
 new ResizeObserver(drawPaws).observe($('table'));
@@ -968,7 +1002,7 @@ async function decodeMix(ctx,name){
   bytes=Uint8Array.from(atob(inline),c=>c.charCodeAt(0)).buffer
  }else{
   const suffix=name==='reading'?'-reading':'';
-  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.9.1');
+  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.10.0');
   if(!response.ok)throw Error('BGM '+response.status);
   bytes=await response.arrayBuffer()
  }
@@ -1170,7 +1204,7 @@ function loadRecording(ctx,i){
   let buffer;
   if(host)buffer=await host.track(id);
   else{
-   const response=await fetch('./music/'+id+'.mp3?v=0.9.1',{priority:'high'});
+   const response=await fetch('./music/'+id+'.mp3?v=0.10.0',{priority:'high'});
    if(!response.ok)throw Error('Voice '+response.status);
    buffer=await ctx.decodeAudioData(await response.arrayBuffer())
   }
@@ -1317,6 +1351,8 @@ $('sound').onclick=()=>{
  }
  $('sound').textContent=on?'音 ON':'音 OFF';$('sound').setAttribute('aria-pressed',String(on))
 };
+const guardMs=720;
+let guardUsed=false;
 let phase='idle',target,order=[],mine=[],theirs=[],remaining=0,duration=0,paused=false,usedFavorite=false,last=0;
 function say(text){$('verse').textContent=text}
 function note(text){delete $('note').dataset.rule;$('note').textContent=text}
@@ -1379,7 +1415,7 @@ function countdown(){
 }
 function start(){
  stopResultCue();
- wasQuick=false;$('levels').hidden=true;
+ wasQuick=guardUsed=false;$('levels').hidden=true;
  order=shuffle(deck.map((_,i)=>i)).slice(0,cardCount);mine=[];theirs=[];usedFavorite=false;
  enableSound();arrange(shuffle(order.slice()));
  $('go').hidden=true;$('pause').hidden=false;
@@ -1393,14 +1429,19 @@ function start(){
 }
 function read(){
  // Pick once so the paw can reach the actual favourite as time expires.
- const favorite=!usedFavorite&&order.length>1&&Math.random()<.18;
+ const demo=host?.guardTrial&&!!$('count')&&order.length>1;
+ const favorite=!demo&&!usedFavorite&&order.length>1&&Math.random()<.18;
  play={index:favorite?order[1]:target,player:false,delay:0,returnMs:0,start:0};
  const first=!!$('count');
+ // Decide before the reach, never on input. The last card stays a pure duel.
+ play.guard=demo||(!first&&!favorite&&!guardUsed&&order.length>1&&Math.random()<.08);
+ if(play.guard)guardUsed=true;
  const [kana,a,b]=deck[target];
  $('verse').innerHTML='<div><strong>「'+kana+'」</strong> '+a+'<br>　'+b+'</div>';
  const duel=order.length===1;
  portrait(16);note(duel?'今だ！':petName+'より先に！');
- enter('read',nextTakeTime(duel));
+ // Keep the usual reaction window. Only the display of a guarded take is extended.
+ enter('read',nextTakeTime(duel)+(play.guard?guardMs:0));
  if(first)host?.begin();
  // On the last reveal, resume the suspended music with the voice and cue.
  const cue=audio?audio.currentTime+(first ? .02 : 0):undefined;
@@ -1414,6 +1455,8 @@ function choose(i){
  if(phase!=='read')return;
  // Settle close taps in the cat's favour, even between animation frames.
  const left=remaining-(performance.now()-last);
+ if(play.guard&&left<=guardMs)return settle(i===target&&left>0?'swat':'cat');
+ if(play.guard&&left<=guardMs+45)return settle('tie');
  if(left<=45)return settle(left>0?'tie':'cat');
  settle(i===target?'me':'wrong',i)
 }
@@ -1424,7 +1467,10 @@ function settle(who,i){
  if(who==='me'){
   mine.push(target);note('お見事！　下僕が１枚');portrait(6);tone(660);tone(990,.15,.08)
  }else{
-  if(who==='early'){
+  if(who==='swat'){
+   ruleNote('猫の特権','その札は渡さない！','猫パンチ！　'+answer+'は'+petName+'のもの');
+   tone(158,.08)
+  }else if(who==='early'){
    say('お手つき！\n読み札が出る前でした');
    ruleNote('お手つき','フライング！','最後の'+answer+'は'+petName+'が獲得')
   }else if(who==='wrong'){
@@ -1452,15 +1498,17 @@ function settle(who,i){
  if(remove)order.splice(order.indexOf(taken),1);
  if(order.length>1&&order[0]===target)order.push(order.shift());
  // If a late penalty changes the card, withdraw the committed paw before redirecting.
- const previous=play?.index??target,previousReach=play?smooth(190-remaining,0,190):0;
+ const timeLeft=remaining-(play?.guard?guardMs:0);
+ const previous=play?.index??target,previousReach=play?smooth(190-timeLeft,0,190):0;
+ if(who==='swat')buttons[target].dataset.mark='確保';
  const start=previous===taken?previousReach:0,returnMs=previous===taken?0:100*previousReach;
  // Keep an ongoing reach continuous. On an early win, let the paw arrive
  // late without extending the result animation or changing the verdict.
- const missWait=who==='me'?Math.min(Math.max(0,remaining-190),60+Math.random()*300):0;
+ const missWait=who==='me'?Math.min(Math.max(0,timeLeft-190),60+Math.random()*300):0;
  play={index:taken,player:who==='me',gift:!remove,previous,previousReach,returnMs,start,missWait,
-  delay:returnMs+missWait+185*(1-start)};
+  swat:who==='swat',delay:who==='swat'?480:returnMs+missWait+185*(1-start)};
  buttons[taken].classList.add('take');
- const special=who==='wrong'||who==='early'||who==='tie'||taken!==target;
+ const special=play.swat||who==='wrong'||who==='early'||who==='tie'||taken!==target;
  enter('show',special?2500:1150);drawPaws()
 }
 function finish(){
@@ -1517,8 +1565,15 @@ function loop(now){
   }
   remaining-=delta;
   if(phase==='ready'&&remaining>0&&$('count'))countBeat();
-  if(phase==='read')$('bar').style.transform='scaleX('+Math.max(0,remaining/duration)+')';
-  if(phase==='show'||phase==='read'&&remaining<450)drawPaws();
+  if(phase==='read'){
+   const hold=play.guard?guardMs:0;
+   $('bar').style.transform='scaleX('+Math.max(0,(remaining-hold)/(duration-hold))+')'
+  }
+  if(phase==='read'&&play.guard&&!play.held&&remaining<=guardMs){
+   play.held=true;buttons[target].dataset.mark='確保';update();
+   ruleNote('猫の特権','その札は渡さない！',petName+'が正解札を押さえた')
+  }
+  if(phase==='show'||phase==='read'&&remaining<450+(play?.guard?guardMs:0))drawPaws();
   // Only hold the completed take. Taps and the cat's deadline always use the original clock.
   if(phase==='show'&&reading&&remaining<=0)remaining=1;
   if(remaining<=0){
