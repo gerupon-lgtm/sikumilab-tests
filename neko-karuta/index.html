@@ -131,7 +131,7 @@ dialog button{width:100%;background:#12665c}
 <div class="actions" id="levels" role="group" aria-label="難易度"></div>
 <p id="note" role="status" aria-atomic="true"></p>
 <div class="actions"><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.8.0　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.8.1　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="rules">
 <h2>もなかより先に取ろう！</h2>
@@ -692,12 +692,12 @@ function leanOver(side,outer,px,py,rest,pose=null){
   C.drawImage(foreleg,0,138,36,22,-18,-12,36,22);C.restore()
  }
  if(pose){
-  // The white bib and front of the collar show when the chin lifts.
-  for(let y=49;pose.proud&&y<85;y++){
-   const w=sampleProfile(y,[[49,27],[66,26],[78,19],[84,7]]);
-   band(y,shoulderX-w,shoulderX+w,0,0,y<72?'#bf243a':cream);
-  }
   if(pose.proud){
+   // Curve the collar under the chin, leaving the cards visible below the bell.
+   for(let y=49;y<74;y++){
+    const w=sampleProfile(y,[[49,27],[65,26],[69,19],[73,9]]);
+    band(y,shoulderX-w,shoulderX+w,0,0,y<72?'#bf243a':line)
+   }
    r(shoulderX-4,68,8,11,line);r(shoulderX-6,70,12,7,line);
    r(shoulderX-4,70,8,7,'#ffb532');r(shoulderX-3,70,5,3,'#ffe675');
    r(shoulderX-1,74,2,4,line);r(shoulderX-2,73,4,2,line)
@@ -848,7 +848,7 @@ async function decodeMix(ctx,name){
   bytes=Uint8Array.from(atob(inline),c=>c.charCodeAt(0)).buffer
  }else{
   const suffix=name==='reading'?'-reading':'';
-  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.8.0');
+  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.8.1');
   if(!response.ok)throw Error('BGM '+response.status);
   bytes=await response.arrayBuffer()
  }
