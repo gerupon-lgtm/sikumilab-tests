@@ -67,7 +67,7 @@ function previews(w){
 async function test(){
  // Use the trial entry only. Do not start a normal game, change preferences
  // or simulate any user input on a saved home.
- frame.src='../cat-days/?v=0.90.0#events';
+ frame.src='../cat-days/?v=0.91.0#events';
  const w=frame.contentWindow;
  const $=id=>w.document.getElementById(id);
  for(let i=0;i<600&&!$('checkList');i++)await paint();
