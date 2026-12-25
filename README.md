@@ -4,7 +4,7 @@
 
 | 検証 | 目的 | 資料 |
 | --- | --- | --- |
-| [猫の仕様書](https://gerupon-lgtm.github.io/sikumilab-tests/neko-spec/?v=0.2.0) | もなかの個体情報と、図上の８部位から珍機能を読む独立した試作。本編のデータは使用しません。 | [仕様図](neko-spec/) |
+| [猫の仕様書](https://gerupon-lgtm.github.io/sikumilab-tests/neko-spec/?v=0.3.0) | もなかの立体図を360°回し、８つの部位の珍機能と個体情報を読む試作。回す指に反応することがあります。本編のデータは使用しません。 | [仕様図](neko-spec/) |
 | [それ、もなかの。](https://gerupon-lgtm.github.io/sikumilab-tests/neko-karuta/?v=0.10.0) | 猫あるあるカルタの試作。難易度３段階、全24種類から９枚を抽選、最後の１枚の早取り、読み札の文字表示と日本語の読み上げ。前足で札を引き寄せる。「猫の特権」とお手つきの結果を札と盤面下に表示。BGM「お手つき御免」は読み上げ中に龍笛を抑える。お手つきで持ち札を渡す動きと、決着時のもなかのしぐさ、本編共通の勝敗ジングル。音は初期オンで消音対応、本編の記録には影響しない | 本編の prototype/build.py --karuta で生成 |
 | [読み札の試聴室](https://gerupon-lgtm.github.io/sikumilab-tests/neko-karuta/listen/) | 初期設定は速度90％、BGM −6 dB。カルタの音声確認はこの固定URLに集約。全24枚を頭文字から試聴し、読み上げの速さとBGMの音量を比較する。 | VOICEVOX:九州そら |
 | [猫と下僕とラリーと](https://gerupon-lgtm.github.io/sikumilab-tests/neko-rally/?v=0.81.0) | ３点先取、打ち分け練習、BGM「猫のMy剣」 | 本編の prototype/build.py --rally で生成 |

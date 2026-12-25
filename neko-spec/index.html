@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#06172c">
 <title>猫の仕様書 ｜ 下僕技術研究所</title>
-<link rel="icon" href="icon.svg?v=0.2.0">
-<link rel="stylesheet" href="spec.css?v=0.2.0">
-<script src="spec.js?v=0.2.0" defer></script>
+<link rel="icon" href="icon.svg?v=0.3.0">
+<link rel="stylesheet" href="spec.css?v=0.3.0">
+<script src="wire.js?v=0.3.0" defer></script>
+<script src="monaka.js?v=0.3.0" defer></script>
+<script src="spec.js?v=0.3.0" defer></script>
 </head>
 <body>
 <header>
  <div class="brand">
-  <img src="icon.svg?v=0.2.0" width="45" height="45" alt="">
+  <img src="icon.svg?v=0.3.0" width="45" height="45" alt="">
   <div><h1>猫の仕様書</h1><small>FELINE SPECIFICATIONS</small></div>
  </div>
  <button type="button" id="identity" aria-label="もなかの個体情報、メス" aria-haspopup="dialog" aria-controls="profile">
@@ -21,48 +23,9 @@
  </button>
 </header>
 <main>
-<section class="diagram" aria-label="猫の透視図。部位を選ぶと仕様を表示">
- <div class="plate">
- <svg id="drawing" viewBox="0 0 800 800" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <defs>
-   <radialGradient id="depth" cx=".41" cy=".42" r=".59">
-    <stop stop-color="#134067"/><stop offset=".6" stop-color="#125180"/><stop offset=".91" stop-color="#19618f"/><stop offset="1" stop-color="#3b92bd"/>
-   </radialGradient>
-   <linearGradient id="leg" x2="1" y2="0">
-    <stop stop-color="#2a7ba5"/><stop offset=".26" stop-color="#164f7a"/><stop offset=".63" stop-color="#0d365d"/><stop offset="1" stop-color="#206391"/>
-   </linearGradient>
-   <linearGradient id="iris" x2="0" y2="1">
-    <stop stop-color="#0b6394"/><stop offset=".52" stop-color="#47bbe4"/><stop offset="1" stop-color="#beffff"/>
-   </linearGradient>
-   <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(39)"><path stroke="#98f3ff" stroke-width="1.7" d="M0 0V5"/></pattern>
-   <path id="torso" d="M287 295Q262 348 251 389C227 437 231 507 241 555C240 581 211 625 230 657Q277 684 360 663C450 690 544 692 582 651C610 615 599 537 561 480Q531 438 502 405Q468 372 453 306Z"/>
-   <clipPath id="bodyClip"><use href="#torso"/></clipPath>
-   <path id="cheeks" d="M365 93C269 93 224 131 204 199L194 216L200 215Q194 229 194 251L188 263L197 262Q203 280 220 296L212 296Q254 338 325 348Q364 367 405 348Q476 338 518 296L510 296Q527 280 533 262L542 263Q536 252 530 215L536 216L526 199C506 131 461 93 365 93Z"/>
-   <clipPath id="faceClip"><use href="#cheeks"/></clipPath>
-   <path id="plume" d="M545 644C615 665 665 632 671 562S628 455 659 428"/>
-   <path id="haunch" d="M596 621C602 573 567 500 515 493C450 484 450 587 490 622C495 628 481 633 459 631C426 628 418 662 449 669C528 684 588 674 596 621Z"/>
-   <clipPath id="hipClip"><use href="#haunch"/></clipPath>
-   <g id="foreleg">
-    <path fill="url(#leg)" class="edge" d="M250 434C240 478 260 546 268 585Q275 615 268 645C258 653 247 665 250 683Q252 704 271 706Q284 716 305 711Q327 711 337 700Q348 691 344 673C336 651 338 629 340 595Q345 547 345 505L341 478"/>
-    <path class="mesh" d="M252 451Q293 479 342 480M251 474Q299 499 344 497M254 497Q302 517 344 515M257 520Q304 538 344 534M262 542Q305 561 342 555M266 562Q303 583 341 577M269 582Q307 601 340 596M272 602Q309 619 339 614M271 619Q302 632 339 630M268 636Q297 642 339 644M263 650Q289 642 341 659M252 665Q286 652 344 674M250 681Q283 668 345 688M255 696Q296 687 340 697M255 439C246 500 292 590 279 641L271 653M271 453C271 523 304 592 295 644L289 656M294 466C294 516 313 572 313 645L313 658M316 475Q331 543 326 637L330 662"/>
-    <path class="fine" d="M268 645Q282 633 296 641M271 706C259 694 266 665 281 660M305 711C288 701 292 670 305 660M337 700Q326 688 326 669"/>
-    <path fill="url(#hatch)" d="M269 646Q287 637 340 647Q356 713 305 711Q251 717 250 682Q246 662 269 646Z" opacity=".46"/>
-    <path class="stripe" d="M259 534Q289 556 310 551Q282 565 262 550ZM263 559Q278 577 304 578Q290 586 266 574Z"/>
-   </g>
-   <g id="ear">
-    <path class="edge" fill="url(#leg)" d="M209 191C195 151 183 55 196 45Q200 39 215 44Q271 63 311 114"/>
-    <path class="fine" fill="#0e355a" d="M222 167Q198 103 203 59Q242 73 287 124Q260 164 222 167Z"/>
-    <path class="mesh" d="M196 45Q234 89 240 171M201 44Q253 83 264 157M215 45Q264 83 278 125M197 60Q211 56 234 59M193 78Q220 64 249 70M194 97Q225 74 268 80M197 118Q231 85 281 93M202 140Q248 98 298 109M204 159Q237 133 268 121"/>
-    <path class="fine" d="M216 148L211 105L230 140L231 123L242 143L247 133M202 61Q199 81 207 112"/>
-   </g>
-   <g id="eye">
-    <path class="fine" d="M240 209Q263 173 310 197M247 246Q277 271 321 245"/>
-    <path fill="url(#iris)" class="edge" d="M248 213Q270 184 306 202Q325 212 322 242Q260 265 248 213Z"/>
-    <path stroke="#135079" stroke-width="1.8" opacity=".76" d="M250 218L262 220M254 229L263 225M260 237L267 230M269 244L277 235M280 249L283 237M291 249L291 237M304 248L299 236M315 244L306 234M320 235L309 231"/>
-    <ellipse cx="288" cy="222" rx="21" ry="26" fill="#041227" stroke="#90efff" stroke-width="1.4"/>
-    <path class="fine" d="M246 213Q263 185 302 198Q324 208 324 241"/>
-   </g>
-  </defs>
+<section class="diagram" aria-label="猫の透視図。左右にドラッグで回転。部位を選ぶと仕様を表示">
+ <div class="plate" data-angle="0">
+ <svg class="backdrop" viewBox="0 0 800 800" aria-hidden="true" fill="none">
   <g class="guides">
    <path d="M365 22V761M146 227H576M160 682H713" stroke-dasharray="12 6 2 6"/>
    <circle r="269" cx="365" cy="313" stroke-dasharray="2 10"/><circle r="261" cx="365" cy="313" stroke-dasharray="130 145"/>
@@ -70,91 +33,33 @@
    <ellipse rx="240" ry="45" cx="419" cy="691" stroke-dasharray="15 4 2 4"/>
    <path d="M365 18v22m-11-11h22M356 746h18M133 227h15m-7-7v14M576 227h15m-7-7v14M395 764h36m-18-10v20"/>
   </g>
-  <g id="cat">
-   <!-- Tail tube with rings normal to its centreline. -->
-   <g class="piece" data-zone="tail" transform="translate(63 0) scale(.86 1)">
-    <use href="#plume" stroke="#b6faff" stroke-width="59"/>
-    <use href="#plume" stroke="#154871" stroke-width="54"/>
-    <use href="#plume" class="mesh" stroke-dasharray="5 6"/>
-    <path class="mesh" d="M555 665C639 683 681 634 688 567S651 460 670 431M554 629C614 652 647 631 654 563S623 447 657 414M555 657C639 676 673 629 679 565S641 447 666 421M552 637C623 663 657 628 662 562S624 455 660 423M644 568Q665 589 699 573M642 589Q657 610 691 599M635 605Q657 629 684 621M624 616Q634 640 668 642M608 625Q613 651 642 661M589 629Q601 668 620 671M643 550Q670 569 699 548M641 531Q664 550 698 526M637 512Q664 524 695 506M632 494Q666 503 690 487M629 476Q650 481 685 469M626 453Q653 465 681 451M630 430Q649 445 676 439M645 407Q650 424 685 427"/>
-    <path class="stripe" d="M636 512Q663 517 696 505L698 519Q667 538 638 524ZM642 566Q676 581 699 562L697 580Q669 596 641 580ZM625 616Q631 634 669 644L655 656Q623 644 616 622Z"/>
-   </g>
-   <use href="#torso" class="edge" fill="url(#depth)"/>
-   <g clip-path="url(#bodyClip)">
-    <path class="mesh" d="M232 359Q335 464 493 367M233 386Q324 490 508 385M224 412Q345 521 530 409M220 443Q361 550 550 431M218 475Q370 578 569 455M219 508Q390 604 582 486M220 537Q359 645 597 511M216 565Q377 675 605 544M221 592Q363 698 600 574M216 621Q363 720 605 605M252 325Q211 470 251 632M283 316Q235 485 268 667M296 322Q257 485 281 674M309 329Q283 491 299 680M325 333Q311 473 321 693M342 336Q335 520 345 694M364 338Q376 526 365 690M384 341Q427 530 395 690M397 332Q463 491 431 687M410 323Q501 471 468 687M423 320Q531 438 505 686M436 316Q562 447 540 682M444 311Q582 445 576 695"/>
-    <path fill="url(#hatch)" opacity=".5" d="M272 333L456 323Q451 436 498 471Q461 481 439 657H283L324 502Q265 456 272 333"/>
-    <path class="stripe" d="M481 382Q493 429 472 465Q496 454 504 414ZM515 422Q521 454 500 477Q520 475 541 449Z"/>
-    <path class="fine" d="M282 352Q274 430 328 472L322 460Q349 491 371 487L368 479Q403 475 433 431L431 444L449 419"/>
-   </g>
-   <g class="piece" data-zone="belly">
-    <ellipse cx="367" cy="562" rx="89" ry="92" fill="#ffc84444"/>
-    <path d="M345 478Q365 485 397 478M338 501Q366 511 398 501M338 523Q369 534 400 523M339 546Q368 558 401 546M338 572Q366 585 398 572M334 600Q368 613 396 600M337 628Q366 639 397 628M365 472V652M352 475Q337 550 354 649M380 475Q398 550 380 649"/>
-   </g>
-   <use href="#haunch" class="edge" fill="url(#depth)"/>
-   <g clip-path="url(#hipClip)">
-    <path class="mesh" d="M449 539Q502 488 591 527M449 562Q517 502 596 560M455 584Q515 528 601 587M459 602Q534 562 600 611M472 619Q543 588 597 627M490 630Q552 613 592 645M472 639Q546 636 573 663M429 655Q520 648 554 677M496 491Q447 573 505 634Q519 653 500 678M507 488Q477 548 525 615Q552 657 515 683M522 488Q514 548 550 605Q578 645 541 675M533 489Q547 538 576 591Q595 628 573 663M463 628Q440 638 456 671M481 631Q471 658 476 675"/>
-    <path class="stripe" d="M570 527Q558 524 520 545Q560 537 584 549ZM589 562Q559 559 527 583Q559 572 597 582ZM600 604Q577 598 546 614Q583 609 598 626Z"/>
-   </g>
-   <use href="#foreleg"/>
-   <use href="#foreleg" transform="translate(733 1) scale(-1 1)"/>
-   <path class="fine" d="M347 543Q364 553 387 545M348 574Q362 581 381 576M352 610Q362 616 380 609"/>
-   <g class="piece" data-zone="claws">
-    <path d="M256 690q-9 13-3 22l10-14M279 700q-6 13 1 21l6-17M305 702q-6 14 1 20l6-18M329 696q-5 12 1 18l5-14"/>
-   </g>
-   <g class="piece" data-zone="pads">
-    <g fill="#886326" stroke-width="2.6">
-     <ellipse rx="6" ry="8" cx="407" cy="676" transform="rotate(-26 407 676)"/>
-     <ellipse rx="6" ry="8" cx="424" cy="667"/><ellipse rx="6" ry="8" cx="443" cy="667"/>
-     <ellipse rx="6" ry="8" cx="460" cy="676" transform="rotate(26 460 676)"/>
-     <path d="M414 693Q415 686 425 685Q434 669 443 685Q455 685 453 697Q451 702 433 700Q412 705 414 693Z"/>
-    </g>
-   </g>
-   <!-- Collar and bell -->
-   <g class="piece" data-zone="throat">
-    <path class="edge" fill="#103453" d="M263 304Q365 362 469 304L467 337Q371 396 265 337Z"/>
-    <path class="fine" d="M264 330Q368 386 469 330M309 344l2 10M419 344l-2 10"/>
-    <path class="edge" fill="#124c77" d="M351 344H379V368H351Z"/>
-    <circle cx="365" cy="380" r="18" fill="url(#depth)" class="edge"/>
-    <path class="fine" d="M347 377H383M365 385v12M351 372Q365 368 379 372"/>
-    <circle r="3" cx="365" cy="386" fill="#92e4fa"/>
-   </g>
-   <g class="piece" data-zone="ears">
-    <use href="#ear"/><use href="#ear" transform="translate(730) scale(-1 1)"/>
-   </g>
-   <use href="#cheeks" class="edge" fill="url(#depth)"/>
-   <g clip-path="url(#faceClip)">
-    <path fill="url(#hatch)" opacity=".56" d="M365 147C356 186 339 237 306 253Q244 272 191 263V371H539V263Q486 272 424 253C391 237 374 186 365 147Z"/>
-    <path class="mesh" d="M207 135Q360 62 523 135M206 156Q358 82 524 156M195 180Q361 109 535 180M193 200Q361 140 537 200M184 223Q360 169 546 223M189 246Q360 217 541 246M192 267Q364 277 538 267M200 282Q364 316 530 282M210 295Q363 342 520 295M220 307Q362 364 510 307M231 323Q367 369 499 323M365 86V358"/>
-    <g id="cheekGrid">
-     <path class="mesh" d="M347 91Q319 150 336 206C354 271 310 271 346 356M329 92C263 235 353 289 326 351M312 94C261 140 272 181 267 205Q263 278 304 345M290 98Q188 204 279 337M273 106Q162 211 254 326M253 121Q158 230 231 306"/>
-     <path class="stripe" d="M306 90Q297 121 319 166C300 158 280 120 278 101ZM259 113Q242 136 251 165Q231 153 235 125ZM205 184Q230 199 256 185Q232 180 212 162ZM191 212Q215 229 245 213Q211 208 205 195ZM194 238Q202 253 247 240Q213 238 194 222Z"/>
-     <path class="fine" d="M333 203Q326 220 337 242Q321 267 299 271M258 285Q246 283 227 287M365 149Q356 188 338 219"/>
-    </g>
-    <use href="#cheekGrid" transform="translate(730) scale(-1 1)"/>
-    <path class="stripe" d="M339 89L365 143L391 89L376 91L365 116L354 90Z"/>
-    <g class="piece" data-zone="eyes">
-     <use href="#eye"/><use href="#eye" transform="translate(730) scale(-1 1)"/>
-     <g fill="#e5ffff"><circle cx="279" cy="211" r="6"/><circle cx="433" cy="211" r="6"/><circle cx="298" cy="232" r="2"/><circle cx="452" cy="232" r="2"/></g>
-    </g>
-    <path class="fine" fill="#1b567e" d="M365 271Q335 249 305 279Q293 306 327 316L365 327L403 316Q437 306 425 279Q395 249 365 271Z"/>
-    <path class="mesh" d="M312 273Q343 262 365 282Q387 262 418 273M302 284Q346 273 365 294Q384 273 428 284M303 296Q333 284 365 303Q397 284 427 296M310 305Q335 298 365 317Q395 298 419 305M322 266Q303 293 327 316M335 266Q315 296 346 323M348 265Q330 289 356 325M408 266Q427 293 403 316M395 266Q415 296 384 323M382 265Q400 289 374 325"/>
-    <path d="M345 269Q365 263 385 269Q385 274 365 286Q345 274 345 269Z" fill="#9ee9ff" stroke="#ddffff" stroke-width="2"/>
-    <path class="edge" d="M365 287V300M335 303Q349 317 365 300Q381 317 395 303"/>
-    <path class="fine" d="M349 318Q365 326 381 318"/>
-   </g>
-   <g class="piece hairs" data-zone="whiskers">
-    <path d="M309 281Q218 265 145 279M310 289Q213 286 134 313M310 297Q250 301 181 335M421 281Q512 265 585 279M420 289Q517 286 596 313M420 297Q480 301 549 335"/>
-    <path stroke-dasharray=".3 12" stroke-width="4" d="M316 276l17 2M324 284l14 3M321 295l12 1M414 276l-17 2M406 284l-14 3M409 295l-12 1"/>
-   </g>
-  </g>
-  <g id="signals" aria-hidden="true">
-   <path data-signal="ears" d="M171 60Q156 84 170 113M154 53Q135 81 151 120M559 60Q574 84 560 113M576 53Q595 81 579 120"/>
-   <path data-signal="whiskers" d="M121 268Q115 310 149 345M102 265Q96 317 134 355M609 268Q615 310 581 345M628 265Q634 317 596 355"/>
-   <path data-signal="throat" d="M329 388Q333 404 349 411M315 393Q320 418 345 425M401 388Q397 404 381 411M415 393Q410 418 385 425"/>
-   <path data-signal="tail" d="M649 443Q650 408 621 395M664 439Q664 401 634 386"/>
-  </g>
-  <g id="leaders"></g>
  </svg>
+ <canvas id="model" width="800" height="800" aria-hidden="true"></canvas>
+ <svg id="drawing" viewBox="0 0 800 800" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g id="leaders"></g>
+  <g id="padDetail" transform="translate(112 325)" style="display:none">
+   <circle r="81" fill="#071d37" stroke="#f6c460" stroke-width="2.5"/>
+   <circle r="73" stroke="#80dfff" stroke-width="1" stroke-dasharray="2 6"/>
+   <g transform="translate(-1 -19) scale(.89)" stroke-width="2">
+    <path d="M-25 65L-33 36C-58 23-60 0-54-19Q-47-36-33-29Q-30-48-17-49Q-7-51-1-40Q11-55 21-47Q30-43 32-29Q51-33 55-14Q60 8 41 26Q53 43 30 48L26 65" stroke="#9ee5ff" fill="#144d72"/>
+    <g stroke="#ffdc7b" fill="#c28038">
+     <ellipse cx="-42" cy="-10" rx="8" ry="12" transform="rotate(-22 -42 -10)"/>
+     <ellipse cx="-17" cy="-26" rx="9" ry="14" transform="rotate(-10 -17 -26)"/>
+     <ellipse cx="13" cy="-28" rx="9" ry="14" transform="rotate(9 13 -28)"/>
+     <ellipse cx="40" cy="-12" rx="8" ry="12" transform="rotate(20 40 -12)"/>
+     <path d="M-29 19Q-30 10-17 5C-6-10 6-10 15 4Q34 11 28 22Q25 31 12 27Q1 34-10 28Q-28 32-29 19Z"/>
+     <ellipse cx="35" cy="36" rx="6" ry="8" transform="rotate(28 35 36)"/>
+     <path d="M-18 51Q-8 39 2 51Q8 62-10 61Q-24 62-18 51Z"/>
+    </g>
+   </g>
+   <text x="0" y="61" text-anchor="middle" font-size="24" font-weight="bold" fill="#ffe293">足裏</text>
+  </g>
+ </svg>
+ <div class="turnHint" role="slider" aria-label="猫の向き" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" tabindex="0"><span>‹</span> 左右にドラッグ <span>›</span></div>
+ <button id="homeView" type="button" aria-label="正面に戻す" hidden>
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2 8"/></svg>正面
+ </button>
+ <div class="bearing" aria-hidden="true"><i></i><span>000°</span><i></i></div>
  <div id="labels" role="group" aria-label="部位を選択"></div>
  <div class="serial"><i></i> NK-001</div>
  <div class="fig">FIG. 01</div>
@@ -175,11 +80,15 @@
  </div>
 </section>
 </main>
-<footer><span>下僕技術研究所</span><span>NEKO-SPEC &nbsp; / &nbsp; v0.2.0</span></footer>
+<footer><span>下僕技術研究所</span><span>NEKO-SPEC &nbsp; / &nbsp; v0.3.0</span></footer>
 <dialog id="profile" aria-labelledby="info-title subject">
  <div class="info-head"><h2 id="info-title">個体情報</h2><button type="button" id="dismiss" aria-label="閉じる" autofocus>×</button></div>
  <div class="subject">
   <svg class="portrait" viewBox="145 2 440 440" aria-hidden="true" stroke="#251e32" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+   <defs>
+   <path id="cheeks" d="M365 93C269 93 224 131 204 199L194 216L200 215Q194 229 194 251L188 263L197 262Q203 280 220 296L212 296Q254 338 325 348Q364 367 405 348Q476 338 518 296L510 296Q527 280 533 262L542 263Q536 252 530 215L536 216L526 199C506 131 461 93 365 93Z"/>
+   <clipPath id="faceClip"><use href="#cheeks"/></clipPath>
+   </defs>
    <path fill="#ee933c" d="M231 458Q239 359 289 315H441Q491 359 499 458Z"/>
    <path fill="#fff6e5" stroke="none" d="M321 340Q327 404 296 453H434Q403 404 409 340Z"/>
    <path fill="#d73642" d="M257 306Q365 360 473 306L463 350Q365 391 267 350Z"/>
