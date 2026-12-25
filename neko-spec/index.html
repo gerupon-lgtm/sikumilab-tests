@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#06172c">
 <title>猫の仕様書 ｜ 下僕技術研究所</title>
-<link rel="icon" href="icon.svg?v=0.1.0">
-<link rel="stylesheet" href="spec.css?v=0.1.0">
-<script src="spec.js?v=0.1.0" defer></script>
+<link rel="icon" href="icon.svg?v=0.2.0">
+<link rel="stylesheet" href="spec.css?v=0.2.0">
+<script src="spec.js?v=0.2.0" defer></script>
 </head>
 <body>
 <header>
  <div class="brand">
-  <img src="icon.svg?v=0.1.0" width="45" height="45" alt="">
+  <img src="icon.svg?v=0.2.0" width="45" height="45" alt="">
   <div><h1>猫の仕様書</h1><small>FELINE SPECIFICATIONS</small></div>
  </div>
  <button type="button" id="identity" aria-label="もなかの個体情報、メス" aria-haspopup="dialog" aria-controls="profile">
@@ -175,23 +175,57 @@
  </div>
 </section>
 </main>
-<footer><span>下僕技術研究所</span><span>NEKO-SPEC &nbsp; / &nbsp; v0.1.0</span></footer>
-<dialog id="profile" aria-labelledby="info-title">
- <form method="dialog" autocomplete="off">
-  <div class="info-head"><h2 id="info-title">個体情報</h2><button type="button" id="dismiss" aria-label="閉じる">×</button></div>
-  <p>年齢やお迎え日は記入例です。変更はこのページを閉じるか、再読み込みするまで有効です。</p>
-  <div class="fields">
-   <label>名前<input autocomplete="off" name="nickname" value="もなか" required maxlength="12"></label>
-   <label>毛柄<input name="coat" value="茶トラ" maxlength="14"></label>
-   <label>性別<select name="gender"><option selected>メス</option><option>オス</option><option>不明</option></select></label>
-   <label>年齢<input name="age" value="3歳" maxlength="12"></label>
-   <label>お迎えした日<input name="date" type="date" value="2023-02-22"></label>
-   <label>機嫌<input name="mood" value="さっきまで良好" maxlength="22"></label>
-   <label>爪の長さ<input name="lengthOfClaw" value="ソファに届く長さ" maxlength="24"></label>
-   <label>特技<input name="skill" value="寝たまま下僕を使う" maxlength="30"></label>
-  </div>
-  <button type="submit" class="confirm">反映する</button>
- </form>
+<footer><span>下僕技術研究所</span><span>NEKO-SPEC &nbsp; / &nbsp; v0.2.0</span></footer>
+<dialog id="profile" aria-labelledby="info-title subject">
+ <div class="info-head"><h2 id="info-title">個体情報</h2><button type="button" id="dismiss" aria-label="閉じる" autofocus>×</button></div>
+ <div class="subject">
+  <svg class="portrait" viewBox="145 2 440 440" aria-hidden="true" stroke="#251e32" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+   <path fill="#ee933c" d="M231 458Q239 359 289 315H441Q491 359 499 458Z"/>
+   <path fill="#fff6e5" stroke="none" d="M321 340Q327 404 296 453H434Q403 404 409 340Z"/>
+   <path fill="#d73642" d="M257 306Q365 360 473 306L463 350Q365 391 267 350Z"/>
+   <circle fill="#ffda59" cx="365" cy="380" r="25"/>
+   <path d="M345 374H385M365 387V402" fill="none" stroke-width="6"/>
+   <circle cx="365" cy="387" r="6" fill="#251e32" stroke="none"/>
+   <g id="tabby-ear">
+    <path fill="#ed923c" d="M209 190Q187 114 197 45Q207 37 237 59L306 114"/>
+    <path fill="#ffa391" stroke-width="5" d="M217 146L212 69L270 118"/>
+   </g>
+   <use href="#tabby-ear" transform="translate(730) scale(-1 1)"/>
+   <use href="#cheeks" fill="#f19b42"/>
+   <g clip-path="url(#faceClip)" stroke="none">
+    <path fill="#fff8e9" d="M365 141Q327 183 312 226Q263 251 178 235V366H552V235Q467 251 418 226Q403 183 365 141Z"/>
+    <path fill="#773727" d="M343 85H387L379 140L365 129L351 140ZM273 96H309L317 165L283 149ZM457 96H421L413 165L447 149ZM197 172L256 189L195 193ZM188 207L240 222L188 227ZM533 172L474 189L535 193ZM542 207L490 222L542 227Z"/>
+   </g>
+   <use href="#cheeks" fill="none"/>
+   <g id="tabby-eye">
+    <ellipse cx="289" cy="218" rx="36" ry="38" fill="#b4cb57"/>
+    <ellipse cx="282" cy="218" rx="27" ry="35" fill="#241a31" stroke="none"/>
+    <circle cx="271" cy="201" r="9" fill="white" stroke="none"/>
+    <circle cx="294" cy="232" r="3.8" fill="white" stroke="none"/>
+   </g>
+   <use href="#tabby-eye" x="152"/>
+   <path fill="#251e32" d="M354 267H376L365 276Z"/>
+   <path fill="none" stroke-width="6" d="M365 272V286Q343 310 328 292M365 286Q387 310 402 292M164 262L265 270M170 305L265 291M566 262L465 270M560 305L465 291"/>
+  </svg>
+  <div><small>NK-001</small><h3 id="subject">もなか</h3><p>茶トラ<span>メス</span>成猫</p></div>
+ </div>
+ <dl class="facts">
+  <div><dt>お迎え</dt><dd>1日目の朝</dd></div>
+  <div><dt>出会い</dt><dd>下僕の靴ひもにじゃれつく</dd></div>
+  <div><dt>機嫌</dt><dd>さっきまで良好</dd></div>
+  <div><dt>爪の長さ</dt><dd>ソファに届く長さ</dd></div>
+  <div><dt>特技</dt><dd>寝たまま下僕を使う</dd></div>
+ </dl>
+ <div class="duty">
+  <svg viewBox="0 0 56 56" aria-hidden="true" fill="currentColor">
+   <circle cx="28" cy="28" r="25" fill="none" stroke="currentColor" stroke-width="2"/>
+   <ellipse cx="13" cy="24" rx="3.5" ry="5" transform="rotate(-23 13 24)"/>
+   <ellipse cx="22" cy="17" rx="4" ry="6"/><ellipse cx="34" cy="17" rx="4" ry="6"/>
+   <ellipse cx="43" cy="24" rx="3.5" ry="5" transform="rotate(23 43 24)"/>
+   <path d="M17 33Q21 31 23 27C25 23 31 23 33 27Q35 31 39 33C45 39 40 46 34 44Q28 42 22 44C16 46 11 39 17 33Z"/>
+  </svg>
+  <div><b>ニャマゾン検品係</b><p>検品後の箱は本人に支給。</p></div>
+ </div>
 </dialog>
 </body>
 </html>

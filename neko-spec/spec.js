@@ -136,24 +136,11 @@ get('drawing').addEventListener('click',event=>{
   if(region)select(parts.findIndex(part=>part.id===region[4]));
 });
 const profile = get('profile');
-const form = profile.querySelector('form');
-const nickname = form.elements.nickname;
-get('identity').onclick = ()=>profile.showModal();
+get('identity').onclick = ()=>{
+  profile.showModal();
+  profile.scrollTop=0;
+};
 get('dismiss').onclick = ()=>profile.close();
-profile.addEventListener('close',()=>{form.reset()});
-form.addEventListener('submit',event=>{
-  event.preventDefault();
-  nickname.value = nickname.value.trim();
-  if(!nickname.value){nickname.reportValidity();return}
-  for(const input of form.querySelectorAll('input'))input.defaultValue = input.value;
-  const gender = form.elements.gender.value;
-  for(const option of form.elements.gender.options)option.defaultSelected = option.value===gender;
-  get('cat-name').textContent = nickname.value;
-  get('sex').textContent = {メス:'♀',オス:'♂',不明:''}[gender];
-  get('sex').setAttribute('aria-label',gender);
-  get('identity').setAttribute('aria-label',nickname.value+'の個体情報、'+gender);
-  profile.close();
-});
 document.addEventListener('keydown',event=>{
   if(profile.open||event.altKey||event.metaKey||event.ctrlKey)return;
   if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
