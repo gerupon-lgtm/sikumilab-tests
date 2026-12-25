@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#06172c">
 <title>猫の仕様書 ｜ 下僕技術研究所</title>
-<link rel="icon" href="icon.svg?v=0.4.0">
-<link rel="stylesheet" href="spec.css?v=0.4.0">
-<script src="wire.js?v=0.4.0" defer></script>
-<script src="monaka.js?v=0.4.0" defer></script>
-<script src="spec.js?v=0.4.0" defer></script>
+<link rel="icon" href="icon.svg?v=0.4.1">
+<link rel="stylesheet" href="spec.css?v=0.4.1">
+<script src="wire.js?v=0.4.1" defer></script>
+<script src="monaka.js?v=0.4.1" defer></script>
+<script src="spec.js?v=0.4.1" defer></script>
 </head>
 <body>
 <header>
  <div class="brand">
-  <img src="icon.svg?v=0.4.0" width="45" height="45" alt="">
+  <img src="icon.svg?v=0.4.1" width="45" height="45" alt="">
   <div><h1>猫の仕様書</h1><small>FELINE SPECIFICATIONS</small></div>
  </div>
  <button type="button" id="identity" aria-label="もなかの個体情報、メス" aria-haspopup="dialog" aria-controls="profile">
@@ -23,7 +23,7 @@
  </button>
 </header>
 <main>
-<section class="diagram" aria-label="猫の透視図。左右にドラッグで回転。部位を選ぶと仕様を表示">
+<section class="diagram" aria-label="猫の透視図。部位を選ぶと仕様を表示">
  <div class="plate" data-angle="0">
  <svg class="backdrop" viewBox="0 0 800 800" aria-hidden="true" fill="none">
   <g class="guides">
@@ -55,11 +55,10 @@
    <text x="0" y="61" text-anchor="middle" font-size="24" font-weight="bold" fill="#ffe293">足裏</text>
   </g>
  </svg>
- <div class="turnHint" role="slider" aria-label="猫の向き" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" tabindex="0"><span>‹</span> 左右にドラッグ <span>›</span></div>
  <button id="homeView" type="button" aria-label="正面に戻す" hidden>
   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 2 8"/></svg>正面
  </button>
- <div class="bearing" aria-hidden="true"><i></i><span>000°</span><i></i></div>
+ <div class="bearing" role="slider" aria-label="猫の向き" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" tabindex="0"><i></i><span>000°</span><i></i></div>
  <div id="labels" role="group" aria-label="部位を選択"></div>
  <div class="serial"><i></i> NK-001</div>
  <div class="fig">FIG. 01</div>
@@ -80,7 +79,7 @@
  </div>
 </section>
 </main>
-<footer><span>下僕技術研究所</span><span>NEKO-SPEC &nbsp; / &nbsp; v0.4.0</span></footer>
+<footer><span>下僕技術研究所</span><span>NEKO-SPEC &nbsp; / &nbsp; v0.4.1</span></footer>
 <dialog id="profile" aria-labelledby="info-title subject">
  <div class="info-head"><h2 id="info-title">個体情報</h2><button type="button" id="dismiss" aria-label="閉じる" autofocus>×</button></div>
  <div class="subject">

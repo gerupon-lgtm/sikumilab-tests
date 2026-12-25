@@ -55,25 +55,22 @@ main{flex:1;display:grid;grid-template-columns: minmax(0,1.72fr) minmax(330px,1f
 .serial{left:3%}.fig{right:3%}
 .serial i{display:inline-block;width:.65em;height:.65em;margin-right:.26em;border-radius:50%;background:#6af3df;box-shadow:0 0 9px #6af3df9e}
 .guides{stroke:#6bd3ff;stroke-width:1.2;opacity:.42}
-.plate{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;cursor:grab}
+.plate{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 .plate.dragging,.plate.dragging button{cursor:grabbing}
 .plate button{touch-action:pan-y pinch-zoom}
 .backdrop,#model,#drawing{position:absolute;inset:0;width:100%;height:100%}
 #model{pointer-events:none;filter:drop-shadow(0 0 7px #4bc5ff45)}
 .dragging #model{filter:none}
-.turnHint,.bearing{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;
- gap:1cqw;white-space:nowrap;pointer-events:none;color:#99ddff}
-.turnHint{top:2%;font-size:clamp(10px,2.75cqw,16px)}
-.turnHint span{font:1.55em/1 var(--mono);color:#5cf6ff}
-.bearing{bottom:2.3%;font:clamp(10px,2.6cqw,16px)/1 var(--mono);letter-spacing:.09em}
+.bearing{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;
+ gap:1cqw;white-space:nowrap;pointer-events:none;color:#99ddff;
+ bottom:2.3%;font:clamp(10px,2.6cqw,16px)/1 var(--mono);letter-spacing:.09em}
 .bearing i{width:9cqw;height:1.1cqw;background:repeating-linear-gradient(90deg,#65c9fc88 0 1px,transparent 1px 1.4cqw);border-bottom:1px solid #65c9fc80}
 #homeView{position:absolute;top:0;right:1.25%;min-height:42px;gap:.4em;align-items:center;color:#9de8ff;
  font-size:clamp(12px,3cqw,18px);padding:0 1.5cqw;z-index:1}
 #homeView:not([hidden]){display:flex}
 #homeView .icon{width:1.2em;height:1.2em}
 .plate:not([data-angle="0"]) .fig{display:none}
-.plate:not([data-angle="0"]) .turnHint:not(:focus-visible){opacity:0}
-.turnHint:focus-visible{outline:2px solid var(--gold);background:var(--paper)}
+.bearing:focus-visible{outline:2px solid var(--gold);outline-offset:3px;background:var(--paper)}
 #leaders,#padDetail{pointer-events:none}
 .leader.far:not(.active) circle{display:none}
 .leader.far:not(.active){opacity:.56}

@@ -165,7 +165,7 @@ for(const [button,step] of [[get('prev'),-1],[get('next'),1]]){
 }
 const cat=monakaModel();
 const view=wireView(get('model'),cat.shapes);
-const home=get('homeView'),dial=plate.querySelector('.turnHint');
+const home=get('homeView'),dial=plate.querySelector('.bearing');
 const probes=new Map();
 let yaw=0,press=null,swiped=false,frame=0;
 const wrap=a=>(a%360+360)%360;
@@ -257,7 +257,7 @@ function drawView(){
   pad.style.display=part==='pads'?'':'none';
   if(part==='pads')pad.setAttribute('transform',angle>180?'translate(694 239)':'translate(112 325)');
   plate.dataset.angle=angle;
-  plate.querySelector('.bearing span').textContent=String(angle).padStart(3,'0')+'°';
+  dial.querySelector('span').textContent=String(angle).padStart(3,'0')+'°';
   dial.setAttribute('aria-valuenow',angle);
   home.hidden=angle===0;
 }
