@@ -1,5 +1,5 @@
 'use strict';
-const version='0.102.4', prefix='sikumilab-cat-days-', current=prefix+version;
+const version='0.102.5', prefix='sikumilab-cat-days-', current=prefix+version;
 const base=self.registration.scope;
 const entry=new URL('index.html?v='+version,base).href;
 const assets=['icon.svg','manifest.webmanifest','music/race-A.mp3','music/race-B.mp3','music/room.mp3','music/opening.mp3','music/goods-gift.mp3','music/goods-shop.mp3','music/welcome.mp3','music/pet.mp3','music/toy.mp3','music/search.mp3','music/dojo.mp3','music/mole.mp3','music/otetsuki.mp3','music/otetsuki-reading.mp3','music/my-tsurugi.mp3','music/ready.mp3','music/fight.mp3','music/lose.mp3','music/win.mp3','music/thriller.mp3','music/Smooth-Steps.mp3',...["music/karuta-3042.mp3", "music/karuta-3044.mp3", "music/karuta-306d.mp3", "music/karuta-306f.mp3", "music/karuta-305d.mp3", "music/karuta-3068.mp3", "music/karuta-3075.mp3", "music/karuta-3082.mp3", "music/karuta-3052.mp3", "music/karuta-3057.mp3", "music/karuta-3072.mp3", "music/karuta-307e.mp3", "music/karuta-304a.mp3", "music/karuta-304b.mp3", "music/karuta-304f.mp3", "music/karuta-3053.mp3", "music/karuta-3055.mp3", "music/karuta-3059.mp3", "music/karuta-305b.mp3", "music/karuta-305f.mp3", "music/karuta-306b.mp3", "music/karuta-3078.mp3", "music/karuta-307f.mp3", "music/karuta-3088.mp3"]].map(p=>new URL(p+'?v='+version,base).href);
