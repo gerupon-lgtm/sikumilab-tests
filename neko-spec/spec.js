@@ -58,6 +58,13 @@ const parts = [
     note:'運動会の開催中は、自動的に消音を解除します。'
   }
 ];
+const waist = {
+  id:'waist', label:'腰', origin:[778,516],
+  title:'空中ペロペロ装置', en:'Air sampler',
+  description:'腰をトントンすると、うつろな目で首を斜め上に伸ばし、空気をペロペロします。',
+  metrics:[['適量','空気を試食'],['やりすぎ','下僕を試食']],
+  note:'適量を超えると噛みつきます。適量は噛んだあとに判明します。'
+};
 const get = id => document.getElementById(id);
 const plate = document.querySelector('.plate');
 const markers = [];
@@ -67,7 +74,7 @@ const svg = (tag, properties) => {
   return el;
 };
 const number = i => String(i+1).padStart(2,'0');
-for (const [i, part] of parts.entries()) {
+function addMarker(part,i) {
   const [start,y] = part.origin;
   const leader = svg('g',{class:'leader'});
   leader.append(
@@ -89,10 +96,12 @@ for (const [i, part] of parts.entries()) {
   document.querySelector('.ticks').append(tick);
   markers.push({leader, button, tick});
 }
-let current;
-function select(n) {
+parts.forEach(addMarker);
+let current, previousPart;
+function showPart(n) {
   current = (n+parts.length)%parts.length;
   const part = parts[current];
+  if(part!==waist)previousPart=current;
   for (const [i,{button,leader,tick}] of markers.entries()) {
     button.setAttribute('aria-pressed',i===current);
     for(const el of [leader,tick])el.classList.toggle('active',i===current);
@@ -113,10 +122,47 @@ function select(n) {
     get('metrics').append(cell);
   }
   get('remark').textContent = part.note;
+}
+function select(n){
+  showPart(n);
   drawView();
 }
-get('prev').onclick = ()=>select(current-1);
-get('next').onclick = ()=>select(current+1);
+// Keep the extra probe out of the normal labels, tab order and part cycle.
+function rearView(angle){
+  const rear=Math.abs(angle-180)<=35;
+  if(rear===(parts.at(-1)===waist))return;
+  if(rear){
+    const index=parts.length;
+    parts.push(waist);
+    addMarker(waist,index);
+    showPart(index);
+  }else{
+    const {leader,button,tick}=markers.pop();
+    leader.remove();button.remove();tick.remove();
+    parts.pop();
+    probes.delete(waist.id);
+    showPart(previousPart);
+  }
+  get('total').textContent=number(parts.length-1);
+}
+// Chromium can omit the first synthesized click immediately after a swipe.
+// Handle a short tap on the pager directly, keeping native keyboard clicks.
+for(const [button,step] of [[get('prev'),-1],[get('next'),1]]){
+  let tap;
+  button.onpointerdown=e=>{
+    tap=e.pointerType==='touch'&&e.isPrimary?e:null;
+  };
+  button.onpointerup=e=>{
+    if(tap?.pointerId===e.pointerId&&Math.hypot(tap.clientX-e.clientX,tap.clientY-e.clientY)<7){
+      tap='handled';
+      select(current+step);
+    }
+  };
+  button.onclick=e=>{
+    if(tap!=='handled'||!e.detail)select(current+step);
+    tap=null;
+  };
+}
 const cat=monakaModel();
 const view=wireView(get('model'),cat.shapes);
 const home=get('homeView'),dial=plate.querySelector('.turnHint');
@@ -161,6 +207,7 @@ function anchors(){
     whiskers:hairs.length?hairs:[project(cat.face(-43,264),'head')],
     throat:[project([-18,368,180]),project([18,368,180])],
     belly:[project(cat.body(0,539))],
+    waist:[project(cat.waist)],
     tail:[428,490,378,290,176,98].map(v=>project(cat.tail(0,v),'tail',v)),
     claws:pair([-84,674,217],'claws','pads'),
     pads:pair([80,685,207],'pads','claws')
@@ -194,6 +241,7 @@ function leaderAt(i,points){
 }
 function drawView(){
   const angle=wrap(Math.round(yaw));
+  rearView(angle);
   const part=parts[current].id;
   const now=performance.now();
   const action=press?.action;
@@ -317,6 +365,8 @@ function probeAt(event){
   }
   const nearest=near.sort((a,b)=>a.d-b.d)[0];
   let id=nearest?.d<40?nearest.id:view.hit(x,y);
+  const back=probes.get('waist')?.[0];
+  if(id==='belly'&&back&&Math.hypot((back[0]-x)/75,(back[1]-y)/58)<=1)id='waist';
   if(id==='head')id=near.filter(p=>['eyes','whiskers','ears'].includes(p.id)&&p.d<90)[0]?.id;
   const i=parts.findIndex(p=>p.id===id);
   if(i!==-1)select(i);

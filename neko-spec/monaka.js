@@ -140,12 +140,25 @@ function monakaModel() {
       }
       fill(g,'M133 379Q169 430 135 466Q151 419 107 387ZM207 403Q215 441 181 477Q196 451 185 403Z',stripe);
     });
-    if(lit){
+    if(lit==='waist'){
+      // The spine lies on the texture seam. Both halves follow the same
+      // back stripes and meet without an extra vertical edge.
+      both(g,()=>{
+        g.save();g.translate(range[2],510);
+        const arch='M1 -46C-42 -46 -76 -29 -76 -4Q-76 33 1 46';
+        fill(g,arch,'#ffbc45a1');line(g,arch,gold,3);
+        for(let i=0;i<4;i++){
+          const y=i*17-28,w=i===3?48:65;
+          line(g,'M1 '+y+'Q-30 '+y+' -'+w+' '+(y+7),gold,2);
+        }
+        g.restore();
+      });
+    }else if(lit==='belly'){
       const belly='M0 448C-79 450-101 568-50 634Q0 679 50 634C101 568 79 450 0 448Z';
       fill(g,belly,'#ffca5170');line(g,belly,gold,3);
       for(let i=471;i<636;i+=20)line(g,'M-54 '+i+'q54 18 108 0',gold);
     }
-  },{zones:['belly'],cols:84,rows:46});
+  },{zones:['belly','waist'],cols:84,rows:46});
   loft('throat',103,[[327,94,58,99],[333,103,54,108],[352,107,50,115],[357,100,49,107]],
     (g,lit,range)=>{
       g.fillStyle='#0c304c';g.fillRect(-330,326,660,36);
@@ -221,7 +234,7 @@ function monakaModel() {
       for(let v=65;v<580;v+=61)g.fillRect(-86,v,172,19);
       g.fillRect(-86,575,172,50);
     }});
-  return {shapes,face,body,tail};
+  return {shapes,face,body,tail,waist:body(PI*148,510)};
 }
 
 // The resting mesh stays untouched. Every pose is computed afresh from the
