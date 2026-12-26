@@ -92,9 +92,17 @@ for(const tone of ['deep','soft']){
   const p=pattern(23,2,pcm.actual,true,0,23);
   assert.equal(Math.max(...p.filter((v,i)=>i%2===0)),33);
 }
+const entrance=text('../index.html');
+assert(entrance.includes('./purr-touch/?v='+version+'"'));
+assert(entrance.includes('purr-touch/cat.webp?v='+version));
+assert(html.includes('photo.js?v='+version));
+assert(html.includes('id="settings" aria-label="音と振動の設定" hidden'));
+assert(html.includes('id="photoFile" type="file" accept="image/*"'));
 const manifest=JSON.parse(text('manifest.webmanifest'));
+assert(html.includes('<h1>'+manifest.name+'</h1>'));
+assert(entrance.includes('<h2>'+manifest.name+'</h2>'));
 assert.equal(manifest.scope,'./');assert.equal(manifest.start_url,'./');
-for(const file of ['index.html','app.js','manifest.webmanifest'])for(const m of text(file).matchAll(/([a-z0-9\-]+\.[a-z]+)\?v=([0-9.]+)/g)){
+for(const file of ['index.html','app.js','photo.js','manifest.webmanifest'])for(const m of text(file).matchAll(/([a-z0-9\-]+\.[a-z]+)\?v=([0-9.]+)/g)){
   assert.equal(m[2],version);
   assert(fs.existsSync(dir+'/'+m[1]));
   if(m[1]!=='sw.js')assert(text('sw.js').includes("'"+m[1]+"'"));

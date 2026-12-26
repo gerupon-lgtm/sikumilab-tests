@@ -69,14 +69,14 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false,diagno
 (async()=>{
   const first=page();
   assert(first.el('probeBox').hidden&&first.el('probeGuide').hidden);
-  assert.match(first.el('hint').innerHTML,/タップしてはじめる/);
+  assert.match(first.el('hint').textContent,/タップしてはじめる/);
   first.down();await first.tick(550);
   assert.equal(first.notice(),'','Do not report a refusal during the very first stroke');
   assert.equal(first.calls.length,0,'No requests, including cancellation, before activation');
   first.up();await first.tick(120);
   assert.equal(first.starts(),0,'The first tap is silent');
   assert.equal(first.calls.length,0,'No vibration on release');
-  assert.match(first.el('hint').innerHTML,/もなかをなでてみて/);
+  assert.match(first.el('hint').textContent,/もなかをなでてみて/);
   first.down();await first.tick(90);
   assert.equal(first.starts(),1);
   assert.equal(first.requests().length,1,'Send while the finger is still touching');
@@ -87,12 +87,12 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false,diagno
   assert(first.requests().every(c=>c.at<550+120+90+850));
   assert.equal(first.calls.at(-1).pattern,0);
   assert.equal(first.calls.at(-1).at,550+120+90+850);
-  assert.match(first.el('hint').innerHTML,/もなかをなでてみて/);
+  assert.match(first.el('hint').textContent,/もなかをなでてみて/);
   for(const automatic of [false,true]){
     const p=page({automatic});
     p.navigator.userActivation.hasBeenActive=true;
     p.emit('pointerup');  // the user tapped elsewhere on the page
-    assert.match(p.el('hint').innerHTML,/もなかをなでてみて/);
+    assert.match(p.el('hint').textContent,/もなかをなでてみて/);
     assert.equal(p.calls.length,0);
     p.down();await p.tick(80);
     assert.equal(p.starts(),1);
@@ -132,7 +132,7 @@ function page({active=false,readyAt=0,api=true,fail=false,automatic=false,diagno
   long.up();await long.tick(80);assert.equal(long.requests().length,0);
   long.down();await long.tick(80);assert.equal(long.requests().length,1);
   const canceled=page();canceled.down();canceled.el('cat').onpointercancel({pointerId:1});
-  assert.match(canceled.el('hint').innerHTML,/タップしてはじめる/);
+  assert.match(canceled.el('hint').textContent,/タップしてはじめる/);
   assert.equal(canceled.starts(),0);
   const aborted=page();aborted.down();await aborted.tick(80);aborted.hide();
   aborted.up();await aborted.tick(2000);assert.equal(aborted.calls.length,0);

@@ -1,11 +1,12 @@
 'use strict';
-const version='0.1.8',prefix='monaka-purr-touch-',key=prefix+version;
-const files=['style.css','app.js','engine.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','cat.webp','monaka.wav'];
+const version='0.2.0',prefix='monaka-purr-touch-',key=prefix+version;
+const files=['style.css','app.js','photo.js','engine.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','cat.webp','monaka.wav'];
 const entry=new URL('index.html',self.registration.scope).href;
+const offlineEntry=entry+'?v='+version;
 const assets=files.map(name=>new URL(name+'?v='+version,self.registration.scope).href);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const store=await caches.open(key);
-  await store.addAll([entry,...assets].map(url=>new Request(url,{cache:'reload'})));
+  await store.addAll([offlineEntry,...assets].map(url=>new Request(url,{cache:'reload'})));
   await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
@@ -22,6 +23,6 @@ self.addEventListener('fetch',e=>{
     if(home){
       try{const resp=await fetch(req,{cache:'no-cache'});if(resp.ok)return resp}catch{}
     }
-    return await cache.match(home?entry:req.url)||fetch(req);
+    return await cache.match(home?offlineEntry:req.url)||fetch(req);
   })());
 });

@@ -2,17 +2,20 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta name="description" content="お気に入りの一枚を選んだら、あとは好きなだけ、なでなで。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f7f2">
-<title>もなかのゴロゴロ研究室 ｜ 下僕の日常</title>
-<link rel="manifest" href="manifest.webmanifest?v=0.1.8">
-<link rel="icon" href="icon.svg?v=0.1.8">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.1.8">
-<link rel="stylesheet" href="style.css?v=0.1.8">
-<script defer src="engine.js?v=0.1.8"></script>
-<script defer src="app.js?v=0.1.8"></script>
+<title>なでなで日和 ｜ 下僕の日常</title>
+<link rel="manifest" href="manifest.webmanifest?v=0.2.0">
+<link rel="icon" href="icon.svg?v=0.2.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.2.0">
+<link rel="stylesheet" href="style.css?v=0.2.0">
+<script defer src="engine.js?v=0.2.0"></script>
+<script defer src="app.js?v=0.2.0"></script>
+<script defer src="photo.js?v=0.2.0"></script>
 </head>
-<body>
+<body id="page">
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
 <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.8 2.8 0 1 1 4.3 2.4q-1.6 1-1.6 2.3M12 17h.01"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4.8Q6 3 8 4l12 7q1.4 1 0 2L8 20q-2 1-2-.8Z"/></symbol>
@@ -20,27 +23,41 @@
 <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2M4 7v10M20 7v10M1 10v4M23 10v4"/></symbol>
 <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5a1.65 1.65 0 0 1 3.3 0v6-2a1.6 1.6 0 0 1 3.2 0v2-1a1.6 1.6 0 0 1 3.2 0v2a1.6 1.6 0 0 1 3.2 0v3q0 7-6 7h-1q-3 0-5-2l-5-6q-1.4-2.4 1.4-2.7L8 14M5.5 8q-2-4 1-6M14 2q1 1 1 3"/></symbol>
 <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+<symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/></symbol>
 <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v4M6 6v12M10 2v20M14 8v8M18 5v14M22 10v4"/></symbol>
 <symbol id="i-gear" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></symbol>
 <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1.5 7"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="17" rx="3"/><circle cx="8.5" cy="9" r="1.7"/><path d="m3 17 4-4 4 4 5.5-6 5 5"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 15 11.8-11.7a2 2 0 0 1 2.8 0l2.1 2.1a2 2 0 0 1 0 2.8L9 20l-6 1zM13.5 5.5l5 5"/></symbol>
+<symbol id="i-paw" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><ellipse cx="8.6" cy="5.5" rx="2.45" ry="3.4" transform="rotate(-10 8.6 5.5)"/><ellipse cx="15.4" cy="5.5" rx="2.45" ry="3.4" transform="rotate(10 15.4 5.5)"/><ellipse cx="3.6" cy="11" rx="2.2" ry="3" transform="rotate(-24 3.6 11)"/><ellipse cx="20.4" cy="11" rx="2.2" ry="3" transform="rotate(24 20.4 11)"/><path d="M5 16c2-3 4-6 7-6s5 3 7 6c2.6 4.7-1.4 7-4.7 5.4a5.3 5.3 0 0 0-4.6 0C6.4 23 2.4 20.7 5 16"/></g></symbol>
 </svg>
 <header>
-<img class="logo" src="icon.svg?v=0.1.8" alt="">
-<h1>ゴロゴロ研究室</h1><span class="ver">v0.1.8</span>
-<button class="text" id="help"><svg><use href="#i-help"/></svg>使い方</button>
+<img class="logo" src="icon.svg?v=0.2.0" alt="">
+<h1>なでなで日和</h1>
+<button id="sound" aria-label="音を消す"><svg aria-hidden="true"><use href="#i-volume"/></svg></button>
 </header>
 <main>
 <section class="visual">
 <button id="cat" aria-label="もなかをなでる。キーボードではスペースキーで再生と停止" type="button">
-<img draggable="false" alt="もなか" src="cat.webp?v=0.1.8" fetchpriority="high">
+<img id="backdrop" draggable="false" alt="" hidden>
+<img id="portrait" draggable="false" alt="もなか" src="cat.webp?v=0.2.0" fetchpriority="high">
 <span class="badge" id="state" aria-live="polite">待機中</span>
-<span class="touch"><span id="hint"><svg><use href="#i-hand"/></svg>もなかをなでてみて</span>
+<span class="touch"><span class="cue"><svg aria-hidden="true"><use href="#i-hand"/></svg><span id="hint">もなかをなでてみて</span></span>
 <canvas id="meter" width="560" height="70" aria-hidden="true"></canvas></span>
 </button>
+<div class="photoTools">
+  <button type="button" id="editName" aria-label="もなかの名前を編集" aria-haspopup="dialog"><svg class="paw" aria-hidden="true"><use href="#i-paw"/></svg><span id="displayName">もなか</span><svg class="pen" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+  <button type="button" id="choosePhoto"><svg aria-hidden="true"><use href="#i-photo"/></svg>写真を選ぶ</button>
+  <input id="photoFile" type="file" accept="image/*" hidden>
+</div>
+<div id="photoMessage" role="status" hidden></div>
+<div id="saveMessage" role="status" hidden></div>
+<div id="message" role="status" hidden></div>
 </section>
-<section class="console" aria-label="音と振動の設定">
+<section class="console" id="settings" aria-label="音と振動の設定" hidden>
+<div class="line">音と振動<span class="ver">v0.2.0</span><button class="text" id="help"><svg><use href="#i-help"/></svg>使い方</button></div>
 <div class="actions">
 <button id="play"><svg><use href="#i-play"/></svg><span>連続再生</span></button>
 <button id="vib" role="switch" aria-checked="true"><svg><use href="#i-phone"/></svg>振動<span class="toggle"></span></button>
@@ -50,7 +67,6 @@
   <span id="probeHelp">1回押すと、すぐと3秒後に振動を試します。</span></div>
   <div id="probeReadout" role="status" hidden></div>
 </div>
-<div id="message" role="status" hidden></div>
 <div class="tones models" role="group" aria-label="ゴロゴロ音の種類">
 <button id="monaka" aria-pressed="false">もなかモデル</button>
 <button id="manual" aria-pressed="true">手動調整</button>
@@ -101,11 +117,23 @@
 <div class="modes" id="sources" hidden><button id="synth" aria-pressed="true">合成音</button><button id="real">録音</button></div>
 <p id="fileHint" hidden>録音時の振動には、設定した周波数と周期を使います。録音のリズムは自動解析しません。</p></div>
 </div>
+<footer>下僕の日常 <span>／</span> シクミラボ<button class="text" id="install" hidden>インストール</button></footer>
 </section>
 </main>
-<footer>下僕の日常 <span>／</span> シクミラボ<button class="text" id="install" hidden>インストール</button></footer>
+<dialog id="nameDialog" aria-labelledby="nameLabel">
+<form id="nameForm">
+  <div class="line"><label id="nameLabel" for="catName">猫の名前</label><button type="button" id="dismissName" aria-label="閉じる"><svg><use href="#i-close"/></svg></button></div>
+  <input type="text" id="catName" maxlength="20" placeholder="名前を入力（任意）" autocomplete="off" spellcheck="false" enterkeyhint="done" autofocus>
+  <p>写真と名前はこのブラウザだけに保存します。</p>
+  <button type="submit" id="saveName">保存</button>
+  <button type="button" id="restore" hidden>もなかの写真と名前に戻す</button>
+<small class="credit">下僕の日常　／　シクミラボ　 v0.2.0</small>
+</form>
+</dialog>
 <dialog id="guide"><div class="line">使い方<button id="close" aria-label="閉じる"><svg><use href="#i-close"/></svg></button></div>
-<p>初期音量は100％です。端末の音量を小さめにして、「タップしてはじめる」が出たら写真に一度触れて指を離します。最初のタップは準備だけです。「もなかをなでてみて」に変わったら、ゆっくりなでてください。指を離すと余韻を残して止まります。連続再生なら、手を離したまま設定を変えられます。</p>
+<h3>うちの子をなでる</h3><p>「写真を選ぶ」で写真を差し替えます。名前は写真の下の鉛筆から変更できます。ここで「もなかの写真と名前に戻す」を選ぶと登録を消せます。元の写真は端末に残ります。</p>
+<p>写真は縮小して名前と一緒にこのブラウザに保存し、外部には送りません。ブラウザのサイトデータを消すと登録も消えます。写真を替えても音の設定はそのままです。</p>
+<h3>なで方</h3><p>初期音量は100％です。端末の音量を小さめにして、「タップしてはじめる」が出たら写真に一度触れて指を離します。最初のタップは準備だけです。「なでてみて」の案内に変わったら、ゆっくりなでてください。指を離すと余韻を残して止まります。連続再生なら、手を離したまま設定を変えられます。</p>
 <h3>もなかモデル</h3><p>もなかの喉の音をもとに合成した4.8秒の音が繰り返されます。約0.8秒ずつ、低めの音と高めの音が交互に現れます。振動もこの揺れに合わせています。振動の長さはA・B・Cから選べます。</p>
 <h3>手動調整で聴き比べる</h3><p>「やわらか」は高い音を抑え、低い響きを残した音です。「かため」はゴロゴロの一音一音がくっきり聞こえます。まず振動を切ると、モーターの音が混ざらず聴き比べられます。</p>
 <p>手動調整では、基本周波数は10〜35 Hzを0.5 Hz刻みで調整できます。12.5 Hzでゴロゴロの刻みは25 Hzの半分になります。吸って吐くまでの秒数は詳細設定で独立して変えられます。</p>

@@ -7,7 +7,7 @@ let model,modelBuffer,modelBytes;
 const useModel=()=>model&&!recording;
 // Fetch before the first interaction, but resume AudioContext in the tap handler.
 function preload(){
-  return fetch('./monaka.wav?v=0.1.8').then(r=>{
+  return fetch('./monaka.wav?v=0.2.0').then(r=>{
     if(!r.ok)throw Error('model');
     return r.arrayBuffer();
   }).catch(()=>null);
@@ -25,7 +25,12 @@ const vibrate=typeof navigator.vibrate==='function';
 // A cold launch can briefly return false even after the first interaction.
 // A true result is not feedback from the motor. Keep the first batches short.
 const launched=performance.now(),startupEnd=launched+3300;
-const showDiagnostics=window.location?.search==='?probe=1';
+const allowLab=window.location?.hostname!=='nade.sikumilab.com';
+const showDiagnostics=allowLab&&/(?:\?|&)probe=1(?:&|$)/.test(window.location?.search);
+const lab=allowLab&&(showDiagnostics||/(?:\?|&)lab=1(?:&|$)/.test(window.location?.search));
+$('page').classList.toggle('lab',lab);
+$('settings').hidden=!lab;
+$('sound').hidden=lab;
 let probePhase='idle',probeLog=[];
 // A completed first gesture arms the photo. Never start a purr on its release.
 let firstGesture=true;
@@ -78,6 +83,23 @@ function save(){
   for(const id of params)obj[id]=num(id);
   try{localStorage.setItem(pref,JSON.stringify(obj))}catch{}
 }
+// Muting the everyday view must not overwrite the listening comparison preset.
+const muteKey='purr-touch/muted';
+let muted=false;
+function volume(){
+  return lab?num('vol')/100:muted?0:(num('vol')||100)/100;
+}
+function soundButton(){
+  $('sound').title=muted?'音を出す':'音を消す';
+  $('sound').setAttribute('aria-label',$('sound').title);
+  $('sound').querySelector('use').setAttribute('href',muted?'#i-muted':'#i-volume');
+}
+$('sound').onclick=()=>{
+  muted=!muted;
+  if(master)master.gain.setTargetAtTime(volume(),ac.currentTime,.02);
+  soundButton();
+  try{localStorage.setItem(muteKey,muted?'1':'0')}catch{}
+};
 function showValues(){
   const automatic=useModel();
   $('manual').setAttribute('aria-pressed',!model&&!recording);
@@ -125,11 +147,13 @@ function vibStatus(){
 function status(){
   cat.classList.toggle('playing',playing);
   vibStatus();
-  $('hint').innerHTML=playing?(pointer!==null?'ごろごろ、すりすり…':'もなかのゴロゴロ'):'<svg><use href="#i-hand"/></svg>もなかをなでてみて';
+  const name=cat.dataset.name??'もなか';
   const start=needsTap();
   cat.classList.toggle('intro',start);
-  cat.setAttribute('aria-label',start?'タップしてはじめる':'もなかをなでる。キーボードではスペースキーで再生と停止');
-  if(start)$('hint').innerHTML='<svg><use href="#i-hand"/></svg>タップしてはじめる';
+  cat.setAttribute('aria-label',start?'タップしてはじめる':(name||'猫')+'をなでる。キーボードではスペースキーで再生と停止');
+  $('hint').textContent=start?'タップしてはじめる':playing?
+    (pointer!==null?'ゴロゴロ…':latched?'連続再生中':(name?name+'の':'')+'ゴロゴロ'):
+    (name?name+'を':'')+'なでてみて';
   $('play').querySelector('use').setAttribute('href',latched?'#i-stop':'#i-play');
   $('play').querySelector('span').textContent=latched?'停止':'連続再生';
   $('pulse').disabled=!vibrate||playing||busy;
@@ -138,7 +162,7 @@ function audio(){
   if(!ac){
     ac=new AudioContext({latencyHint:'interactive'});
     master=ac.createGain();analyser=ac.createAnalyser();analyser.fftSize=1024;
-    master.gain.value=num('vol')/100;
+    master.gain.value=volume();
     master.connect(analyser).connect(ac.destination);
   }
   return ac;
@@ -224,7 +248,7 @@ function buzz(pattern,retry){
     vibStatus();
     return false;
   }
-  clearVib();vibFailed=true;notice(vibFailure);
+  clearVib();vibFailed=true;notice(lab?vibFailure:'振動が使えないため、音だけでお楽しみください。');
   return false;
 }
 // Diagnostic only: identical single pulses, no retries and no audio scheduling.
@@ -320,6 +344,7 @@ function audioError(){
   const missing=useModel()&&!modelBuffer;
   stop();
   if(missing)modelBytes=preload();
+  if(!lab){notice('音を再生できませんでした。もう一度なでてみてください。');return}
   notice(missing?'もなかの音を読み込めませんでした。通信を確認して再生し直すか、手動調整を選んでください。':'音声を開始できませんでした。Chromeで開き直してください。');
 }
 async function begin(newStroke=false){
@@ -421,8 +446,10 @@ cat.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return;
   if(needsTap()){
     $('state').textContent='一度、指を離してね';
+    $('hint').textContent='一度、指を離してね';
     return;
   }
+  cat.classList.toggle('petted',true);
   pointer=e.pointerId;cat.setPointerCapture(pointer);heart(e);vibStatus();begin(true);
 };
 cat.onpointermove=e=>{if(e.pointerId===pointer)heart(e)};
@@ -440,6 +467,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 window.addEventListener('pagehide',stop);
 const samples=new Float32Array(1024);
 function draw(){
+  if(!lab)return;
   ctx2.clearRect(0,0,560,70);
   if(playing)analyser.getFloatTimeDomainData(samples);
   if(playing&&voice?.automatic&&useModel()){
@@ -488,9 +516,14 @@ $('install').onclick=async()=>{if(pendingInstall){await pendingInstall.prompt();
 if('serviceWorker' in navigator){
   const current=navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(current)location.reload()});
-  navigator.serviceWorker.register('./sw.js?v=0.1.8',{scope:'./',updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=0.2.0',{scope:'./',updateViaCache:'none'})
     .then(()=>navigator.serviceWorker.ready)
     .then(()=>$('offline').textContent='オフライン再生の準備ができました。')
     .catch(()=>$('offline').textContent='オフラインの準備ができませんでした。オンラインでお試しください。');
 }else $('offline').textContent='この環境ではオフライン機能を利用できません。';
-load();showValues();status();draw();
+load();
+if(!lab){
+  try{muted=(localStorage.getItem(muteKey)??(num('vol')===0?'1':'0'))==='1'}catch{}
+  soundButton();
+}
+showValues();status();draw();
