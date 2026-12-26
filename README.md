@@ -9,7 +9,7 @@
 | [読み札の試聴室](https://gerupon-lgtm.github.io/sikumilab-tests/neko-karuta/listen/) | 初期設定は速度90％、BGM −6 dB。カルタの音声確認はこの固定URLに集約。全24枚を頭文字から試聴し、読み上げの速さとBGMの音量を比較する。 | VOICEVOX:九州そら |
 | [猫と下僕とラリーと](https://gerupon-lgtm.github.io/sikumilab-tests/neko-rally/?v=0.81.0) | ３点先取、打ち分け練習、BGM「猫のMy剣」 | 本編の prototype/build.py --rally で生成 |
 | [ネズミ争奪戦「下僕、そこ！」](https://gerupon-lgtm.github.io/sikumilab-tests/mouse-race/?v=0.84.0) | 難易度３段階、先取りと猫の審議 | 本編の prototype/build.py --race で生成 |
-| [なでなで日和](https://gerupon-lgtm.github.io/sikumilab-tests/purr-touch/?v=0.2.0) | 自分の猫の写真をなでる。写真と名前はブラウザに保存。音色と振動の比較にも対応 | [独自ドメイン](https://nade.sikumilab.com/) ／ [説明と検証手順](purr-touch/README.md) |
+| [なでなで日和](https://gerupon-lgtm.github.io/sikumilab-tests/purr-touch/?v=1.0.0) | 自分の猫の写真をなでる。拡大率・位置を調整でき、写真と名前はブラウザに保存。音色と振動の比較にも対応 | [独自ドメイン](https://nade.sikumilab.com/) ／ [説明と検証手順](purr-touch/README.md) |
 | [ねこぱんち道場](https://gerupon-lgtm.github.io/sikumilab-tests/?v=0.10.2#neko-punch) | 開始画面で5秒待つと効果音だけのデモ。試合中に10秒間手を出さないと猫が立ち去る。本番の対戦曲は「一撃必敗」。早すぎるグー、フェイント、回避、幸福度と満足度を試す | [説明と検証手順](neko-punch/README.md) |
 | [下僕の日常　猫と暮らす日々](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.108.3) | 初めての遊び方、食後のカルタと猫からの勝負の誘い、６種類の住まいと引っ越し、転勤、キャリーへの誘い方、場面別のBGM、窓辺の猫とひとり遊び、食事と追加のごはん、掃除前と用を足した後を含むフレーメン反応と出現率設定、猫じゃらしの引っ張り合い、鼻チョン、ゴロゴロ、扉と箱、抱っこ、猫吸い、台所とお風呂、夜中の大運動会、20マスの押印、掃除と膝乗り、ソファの爪とぎと爪痕、道場、「猫と下僕とラリーと」、撮影、日別・種類別の日記、あるある図鑑の登録通知と収集数 | [試し方](cat-days/README.md) ／ [イベント確認を開く](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.108.3#events) |
 

@@ -27,6 +27,7 @@ const version=fs.readFileSync(path.join(dir,'sw.js'),'utf8').match(/version='([.
       await page.waitForFunction(v=>navigator.serviceWorker.controller?.scriptURL.endsWith('sw.js?v='+v),version,{timeout:60000});
     };
     await load();
+    assert.equal(await el('appCredit').textContent(),'©SIKUMI LAB v'+version);
     const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     const rename=async name=>{
       await el('editName').tap();
@@ -39,6 +40,7 @@ const version=fs.readFileSync(path.join(dir,'sw.js'),'utf8').match(/version='([.
       await el('choosePhoto').tap();
       await (await open).setFiles(file);
       await page.waitForFunction(()=>!document.querySelector('#choosePhoto').disabled);
+      if(await el('photoDialog').isVisible())await el('applyPhoto').tap();
       await el('portrait').evaluate(img=>img.decode());
     };
     const checkStroke=async()=>{
@@ -52,6 +54,8 @@ const version=fs.readFileSync(path.join(dir,'sw.js'),'utf8').match(/version='([.
       const bounds=await el('choosePhoto').boundingBox();
       assert(bounds.y+bounds.height<=height+1,'Off screen controls '+width+'x'+height);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      const credit=await el('appCredit').boundingBox();
+      assert(credit.y+credit.height<=height+1,'Off screen credit '+width+'x'+height);
     };
     const picture=await page.evaluate(()=>{
       const c=document.createElement('canvas');

@@ -7,7 +7,7 @@ let model,modelBuffer,modelBytes;
 const useModel=()=>model&&!recording;
 // Fetch before the first interaction, but resume AudioContext in the tap handler.
 function preload(){
-  return fetch('./monaka.wav?v=0.2.0').then(r=>{
+  return fetch('./monaka.wav?v=1.0.0').then(r=>{
     if(!r.ok)throw Error('model');
     return r.arrayBuffer();
   }).catch(()=>null);
@@ -516,7 +516,7 @@ $('install').onclick=async()=>{if(pendingInstall){await pendingInstall.prompt();
 if('serviceWorker' in navigator){
   const current=navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(current)location.reload()});
-  navigator.serviceWorker.register('./sw.js?v=0.2.0',{scope:'./',updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=1.0.0',{scope:'./',updateViaCache:'none'})
     .then(()=>navigator.serviceWorker.ready)
     .then(()=>$('offline').textContent='オフライン再生の準備ができました。')
     .catch(()=>$('offline').textContent='オフラインの準備ができませんでした。オンラインでお試しください。');

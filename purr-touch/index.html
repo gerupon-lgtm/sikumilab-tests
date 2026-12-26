@@ -7,13 +7,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f7f2">
 <title>なでなで日和 ｜ 下僕の日常</title>
-<link rel="manifest" href="manifest.webmanifest?v=0.2.0">
-<link rel="icon" href="icon.svg?v=0.2.0">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.2.0">
-<link rel="stylesheet" href="style.css?v=0.2.0">
-<script defer src="engine.js?v=0.2.0"></script>
-<script defer src="app.js?v=0.2.0"></script>
-<script defer src="photo.js?v=0.2.0"></script>
+<link rel="manifest" href="manifest.webmanifest?v=1.0.0">
+<link rel="icon" href="icon.svg?v=1.0.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=1.0.0">
+<link rel="stylesheet" href="style.css?v=1.0.0">
+<script defer src="engine.js?v=1.0.0"></script>
+<script defer src="app.js?v=1.0.0"></script>
+<script defer src="photo.js?v=1.0.0"></script>
 </head>
 <body id="page">
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -30,11 +30,12 @@
 <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
 <symbol id="i-photo" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="17" rx="3"/><circle cx="8.5" cy="9" r="1.7"/><path d="m3 17 4-4 4 4 5.5-6 5 5"/></symbol>
+<symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 3v13a2 2 0 0 0 2 2h13M3 6h1m5 0h7a2 2 0 0 1 2 2v7m0 3v3"/></symbol>
 <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 15 11.8-11.7a2 2 0 0 1 2.8 0l2.1 2.1a2 2 0 0 1 0 2.8L9 20l-6 1zM13.5 5.5l5 5"/></symbol>
 <symbol id="i-paw" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><ellipse cx="8.6" cy="5.5" rx="2.45" ry="3.4" transform="rotate(-10 8.6 5.5)"/><ellipse cx="15.4" cy="5.5" rx="2.45" ry="3.4" transform="rotate(10 15.4 5.5)"/><ellipse cx="3.6" cy="11" rx="2.2" ry="3" transform="rotate(-24 3.6 11)"/><ellipse cx="20.4" cy="11" rx="2.2" ry="3" transform="rotate(24 20.4 11)"/><path d="M5 16c2-3 4-6 7-6s5 3 7 6c2.6 4.7-1.4 7-4.7 5.4a5.3 5.3 0 0 0-4.6 0C6.4 23 2.4 20.7 5 16"/></g></symbol>
 </svg>
 <header>
-<img class="logo" src="icon.svg?v=0.2.0" alt="">
+<img class="logo" src="icon.svg?v=1.0.0" alt="">
 <h1>なでなで日和</h1>
 <button id="sound" aria-label="音を消す"><svg aria-hidden="true"><use href="#i-volume"/></svg></button>
 </header>
@@ -42,13 +43,14 @@
 <section class="visual">
 <button id="cat" aria-label="もなかをなでる。キーボードではスペースキーで再生と停止" type="button">
 <img id="backdrop" draggable="false" alt="" hidden>
-<img id="portrait" draggable="false" alt="もなか" src="cat.webp?v=0.2.0" fetchpriority="high">
+<img id="portrait" draggable="false" alt="もなか" src="cat.webp?v=1.0.0" fetchpriority="high">
 <span class="badge" id="state" aria-live="polite">待機中</span>
 <span class="touch"><span class="cue"><svg aria-hidden="true"><use href="#i-hand"/></svg><span id="hint">もなかをなでてみて</span></span>
 <canvas id="meter" width="560" height="70" aria-hidden="true"></canvas></span>
 </button>
 <div class="photoTools">
   <button type="button" id="editName" aria-label="もなかの名前を編集" aria-haspopup="dialog"><svg class="paw" aria-hidden="true"><use href="#i-paw"/></svg><span id="displayName">もなか</span><svg class="pen" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+  <button type="button" id="adjustPhoto" aria-label="写真を調整" title="写真を調整" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-crop"/></svg></button>
   <button type="button" id="choosePhoto"><svg aria-hidden="true"><use href="#i-photo"/></svg>写真を選ぶ</button>
   <input id="photoFile" type="file" accept="image/*" hidden>
 </div>
@@ -57,7 +59,7 @@
 <div id="message" role="status" hidden></div>
 </section>
 <section class="console" id="settings" aria-label="音と振動の設定" hidden>
-<div class="line">音と振動<span class="ver">v0.2.0</span><button class="text" id="help"><svg><use href="#i-help"/></svg>使い方</button></div>
+<div class="line">音と振動<span class="ver">v1.0.0</span><button class="text" id="help"><svg><use href="#i-help"/></svg>使い方</button></div>
 <div class="actions">
 <button id="play"><svg><use href="#i-play"/></svg><span>連続再生</span></button>
 <button id="vib" role="switch" aria-checked="true"><svg><use href="#i-phone"/></svg>振動<span class="toggle"></span></button>
@@ -120,18 +122,44 @@
 <footer>下僕の日常 <span>／</span> シクミラボ<button class="text" id="install" hidden>インストール</button></footer>
 </section>
 </main>
+<footer id="appCredit">©SIKUMI LAB <span>v1.0.0</span></footer>
+<dialog id="photoDialog" aria-labelledby="adjustTitle">
+  <div class="adjustHeader">
+    <button id="cancelPhoto" type="button">キャンセル</button>
+    <h2 id="adjustTitle">写真の調整</h2>
+    <button id="applyPhoto" type="button">決定</button>
+  </div>
+  <div id="editArea">
+    <div id="editFrame" tabindex="0" role="group" aria-label="写真の位置。矢印キーでも移動できます" aria-describedby="adjustHint" autofocus>
+      <img id="editBackdrop" draggable="false" alt="">
+      <img id="editImage" draggable="false" alt="調整中の写真">
+    </div>
+  </div>
+  <div class="adjustControls">
+    <div class="zoomInfo">
+      <label for="zoom">拡大率 <output id="zoomValue" for="zoom">100%</output></label>
+      <button id="resetPhoto" type="button"><svg aria-hidden="true"><use href="#i-reset"/></svg>リセット</button>
+    </div>
+    <div class="zoomRow">
+      <button id="zoomOut" type="button" aria-label="縮小">−</button>
+      <input type="range" id="zoom" min="100" max="600" step="1" value="100">
+      <button id="zoomIn" type="button" aria-label="拡大">＋</button>
+    </div>
+    <p id="adjustHint">ドラッグで移動・２本指で拡大／縮小</p>
+  </div>
+</dialog>
 <dialog id="nameDialog" aria-labelledby="nameLabel">
 <form id="nameForm">
   <div class="line"><label id="nameLabel" for="catName">猫の名前</label><button type="button" id="dismissName" aria-label="閉じる"><svg><use href="#i-close"/></svg></button></div>
   <input type="text" id="catName" maxlength="20" placeholder="名前を入力（任意）" autocomplete="off" spellcheck="false" enterkeyhint="done" autofocus>
-  <p>写真と名前はこのブラウザだけに保存します。</p>
+  <p>写真・表示位置・名前はこのブラウザだけに保存します。</p>
   <button type="submit" id="saveName">保存</button>
   <button type="button" id="restore" hidden>もなかの写真と名前に戻す</button>
-<small class="credit">下僕の日常　／　シクミラボ　 v0.2.0</small>
+
 </form>
 </dialog>
 <dialog id="guide"><div class="line">使い方<button id="close" aria-label="閉じる"><svg><use href="#i-close"/></svg></button></div>
-<h3>うちの子をなでる</h3><p>「写真を選ぶ」で写真を差し替えます。名前は写真の下の鉛筆から変更できます。ここで「もなかの写真と名前に戻す」を選ぶと登録を消せます。元の写真は端末に残ります。</p>
+<h3>うちの子をなでる</h3><p>「写真を選ぶ」で写真を選び、２本指かスライダーで拡大・縮小、ドラッグで移動します。「決定」で保存します。写真の下の切り抜きマークから再調整できます。名前は写真の下の鉛筆から変更できます。ここで「もなかの写真と名前に戻す」を選ぶと登録を消せます。元の写真は端末に残ります。</p>
 <p>写真は縮小して名前と一緒にこのブラウザに保存し、外部には送りません。ブラウザのサイトデータを消すと登録も消えます。写真を替えても音の設定はそのままです。</p>
 <h3>なで方</h3><p>初期音量は100％です。端末の音量を小さめにして、「タップしてはじめる」が出たら写真に一度触れて指を離します。最初のタップは準備だけです。「なでてみて」の案内に変わったら、ゆっくりなでてください。指を離すと余韻を残して止まります。連続再生なら、手を離したまま設定を変えられます。</p>
 <h3>もなかモデル</h3><p>もなかの喉の音をもとに合成した4.8秒の音が繰り返されます。約0.8秒ずつ、低めの音と高めの音が交互に現れます。振動もこの揺れに合わせています。振動の長さはA・B・Cから選べます。</p>
