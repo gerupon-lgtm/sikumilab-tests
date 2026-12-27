@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131222">
+<link rel="icon" href="../cat-days/icon.svg">
+<title>下僕の日常　朝７時からの試遊</title>
+<style>
+  body{margin:0;background:#131222;color:#fff5dc;font:600 16px/1.7 system-ui,sans-serif}
+  iframe,main{box-sizing:border-box;position:fixed;inset:0;width:100%;height:100%;border:none}
+  main{background:#131222;display:grid;place-content:center;text-align:center;padding:20px}
+  a{color:#9be1da;padding:13px}
+  iframe{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+</style>
+<iframe title="下僕の日常　試遊用の家" sandbox="allow-scripts" allow="screen-wake-lock *"></iframe>
+<main role="status">
+  <strong>もなかの朝を準備しています…</strong>
+  <small>試遊用の家です。普段の記録には残りません。</small>
+  <div hidden><a href="?day=office">出社の日</a><a href="?day=home">在宅勤務の日</a></div>
+</main>
+<script>
+'use strict';
+const frame=document.querySelector('iframe'),statusBox=document.querySelector('main');
+const params=new URLSearchParams(location.search),mode=params.get('day');
+const office=mode==='office',label=office?'出社':'在宅勤務';
+const camera=params.get('camera');
+const cameras=!office||camera==='none'?0:camera==='one'?1:2;
+function failed(){
+  statusBox.querySelector('strong').textContent='朝の画面を読み込めませんでした。';
+  statusBox.querySelector('small').textContent='通信を確認して、もう一度お試しください。';
+  statusBox.querySelector('div').hidden=false;
+  frame.remove();
+}
+// This setup runs inside the game's isolated frame. The regular clock and
+// work logic must run, so the event viewer's paused trial mode is unsuitable.
+function prepareMorning(goToOffice,count){
+  s=adoptKitten('もなか','yarn','male','female');
+  enterRoom(s);
+  if(!chooseStart(s,'2026-04-06'))throw Error('date');
+  s.work=freshWork();
+  if(goToOffice&&!workChange(s,'change'))throw Error('work');
+  s.budget={...wallet(s),coins:wallet(s).coins+count*watchGear.basic[1]};
+  for(const site of ['bed','table'].slice(0,count)){
+    if(!watchBuy(s,'basic',site))throw Error('camera');
+  }
+  // The same cat can be found on the bed in the morning and on the table
+  // at lunch. Leave the boss, timer and all other events up to the game.
+  const shift=watchShift;
+  watchShift=(v,action)=>shift(v,action,()=>3331.01/6000);
+  const now=Date.now();
+  observeDay(s,now);
+  calendarTick(s,now);
+  dailyNotice(s,true);
+  started=true;fromTitle=false;
+  if(!save(true))throw Error('temporary save');
+  document.querySelector('footer bdi').textContent=goToOffice?'試遊・出社':'試遊・在宅';
+  updateSoundSwitch();draw(s);hud();
+  parent.postMessage('cat-days-morning-ready','*');
+}
+async function launch(){
+  if(!['office','home'].includes(mode)){
+    statusBox.querySelector('strong').textContent='朝７時から試す';
+    statusBox.querySelector('div').hidden=false;
+    return;
+  }
+  document.title='下僕の日常　'+label+'の朝７時';
+  const base=new URL('../cat-days/',location.href);
+  const response=await fetch(new URL('index.html',base),{cache:'no-store'});
+  if(!response.ok)throw Error('game unavailable');
+  const html=await response.text();
+  const script=html.indexOf('<script>'),end=html.lastIndexOf('// The installed shortcut');
+  const start='updateSoundSwitch();draw(s);hud();title();openCheckLink();';
+  if(script<0||end<script||!html.includes(start))throw Error('unknown build');
+  // No installed shortcut, worker or persistent storage in the sandbox.
+  // Only literal booleans and a bounded integer enter the child script.
+  const shell=html.slice(0,script).replace(/<link rel="manifest"[^>]*>/,'')
+    .replace('<meta charset="utf-8">','<meta charset="utf-8"><base href="'+base.href+'">');
+  const memory=`const localStorage=(()=>{
+    const values=new Map();
+    return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
+  })();`;
+  const game=html.slice(script+8,end).replace(start,
+    '('+prepareMorning.toString()+')('+office+','+Number(cameras)+');');
+  const timer=setTimeout(failed,20000);
+  window.addEventListener('message',function ready(e){
+    if(e.source!==frame.contentWindow||e.data!=='cat-days-morning-ready')return;
+    window.removeEventListener('message',ready);
+    clearTimeout(timer);
+    statusBox.remove();
+  });
+  frame.srcdoc=shell+'<script>'+memory+'\n'+game+'<\/script></html>';
+}
+launch().catch(failed);
+</script>
+</html>
