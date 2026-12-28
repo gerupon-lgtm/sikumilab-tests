@@ -15,11 +15,13 @@
   <strong>もなかの朝７時から試す</strong>
   <small>試遊用の家です。普段の記録には残りません。</small>
   <div><a href="?day=office">出社の日</a><a href="?day=home">在宅勤務の日</a></div>
+  <small>出社日の見守りカメラ　通常は２台</small>
+  <div><a href="?day=office&amp;camera=one">１台</a><a href="?day=office&amp;camera=none">なし</a></div>
 </main>
 <script>
 const params=new URLSearchParams(location.search),day=params.get('day'),camera=params.get('camera');
 if(day==='office'||day==='home'){
- const url=new URL('../cat-days/?v=0.115.1',location.href);
+ const url=new URL('../cat-days/?v=0.116.0',location.href);
  url.searchParams.set('morning',day);
  if(camera==='one'||camera==='none')url.searchParams.set('camera',camera);
  location.replace(url.href);
