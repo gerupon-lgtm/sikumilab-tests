@@ -1,15 +1,21 @@
-# 下僕の日常　猫と暮らす日々　v0.117.0
+# 下僕の日常　猫と暮らす日々　v0.118.0
 
-[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0)
+[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0)
 
-## 本編 v0.117.0　営業部の表彰とお得意様
+## 本編 v0.118.0　営業部の表彰と机の記念品
 
-- **査定の締め日**　スマホの「仕事」→「業績」で、最後の依頼で届く目標を確認できます。終業後は今夜の査定を待ち、翌朝のひと言とお知らせで結果を確認できます。
+- **社内表彰**　Ｓ査定は引き続き８点から。今期の全依頼の満点に対して、75％以上で営業部優秀賞、90％以上で営業部特別賞です。下僕に任せた依頼も含みます。以前の記録にも新基準を適用し、受賞済みの賞と記念品は残します。
+- **記念品を飾る**　スマホの「仕事」→「業績」または受け取った賞状から「記念品を飾る」へ。自宅と会社の机に１つずつ置けます。１つだけ持っている品は机の間で移動でき、２つあれば両方に飾れます。
+- **表彰の翌朝**　特別賞の盾を取り出したら、猫は化粧箱にすっぽり。ほかの賞では賞状の真ん中に座ります。手帳のあるある図鑑に「特別賞の中身」を追加し、全64種類になりました。
+
+[自宅の机](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=job-gifts) ／ [会社の机](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=job-office-gifts) ／ [査定と賞状](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=job-review) ／ [特別賞の中身](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=award-box)
+
+### 営業部の依頼と締め日
+
+- **査定の締め日**　「仕事」→「業績」で最後の依頼で届く目標を確認できます。翌朝のひと言とお知らせに結果が出ます。
 - **クレーム対応**　15通りの相談から、直近３件と違う内容が届きます。以前チラシを受注した店からの相談や、うまく対応したお客様からの再注文もあります。
-- **社内表彰**　Ｓ査定は８点から。12点で営業部優秀賞、15点で営業部特別賞です。全件を担当したときや、すべて成功したときにも表彰があります。上司のひと言と記念品は「業績」→「前回までの査定」から受賞した期を選び、「賞状を見る」で確認できます。表彰による給料・賞与や昇進条件の変更はありません。
-- **表彰の翌朝**　部屋の賞状に注目。猫が座るところを見ると、手帳のあるある図鑑に「表彰状の正しい使い方」が加わります。図鑑は全63種類です。
 
-[クレーム対応](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0#event=job-call) ／ [査定と賞状](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0#event=job-review) ／ [賞状と猫](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0#event=award-cat)
+[クレーム対応](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=job-call) ／ [賞状と猫](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=award-cat)
 
 ### 仕事と暮らしの操作
 
@@ -23,15 +29,15 @@
 - **手帳**　取扱説明書から「もなかの仕様図」を別タブで開けます。仕様図は固定の猫の試作です。日記に貼った「今日の一枚」は会社の机に飾れます。NYASAの記念品や節目も読み返せます。
 - **SNS**　「差し替え」や「＋ 場面を追加」から写真アルバムへ。部屋と抱っこのゲーム画面から、再現できる写真だけを選べます。選ぶ前に下書きに入ることはありません。
 
-[出社の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0&morning=office) ／ [在宅勤務の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0&morning=home)
+[出社の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0&morning=office) ／ [在宅勤務の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0&morning=home)
 
 朝７時の試遊は再読み込みでリセットされ、普段のセーブには残りません。試遊初日は必ず１件の依頼があります。勤務中の右下は依頼が届く前は「次の依頼へ」、それ以外は「終業まで進む」です。依頼は開始前に戻っても引き受けられます。猫の飛び入り中は制限時間と操作が止まります。
 
 出社・在宅のどちらでも、週に２〜４件、１日に１件まで仕事の依頼が届きます。依頼を開いて速さを選ぶと開始できます。下僕に任せることもできます。スマホの「仕事」から今期の貢献点と昇進までの日数を確認できます。
 
-- [価格交渉](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0#event=job-sales) ／ [間違い探し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0#event=job-proof) ／ [出荷前の検品](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0#event=job-inspect)
-- [昇進の遅れ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0#event=job-recovery) ／ [二階級特進の打診](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0#event=job-lead) ／ [責任者の初仕事](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.117.0#event=job-manager)
-- [全15本と査定・転勤の試し方](https://github.com/gerupon-lgtm/slave/blob/main/docs/checks-v0.117.0.md)　個別の確認では、いつものセーブは変わりません。
+- [価格交渉](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=job-sales) ／ [間違い探し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=job-proof) ／ [出荷前の検品](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=job-inspect)
+- [昇進の遅れ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=job-recovery) ／ [二階級特進の打診](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=job-lead) ／ [責任者の初仕事](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.118.0#event=job-manager)
+- [全15本と査定・転勤の試し方](https://github.com/gerupon-lgtm/slave/blob/main/docs/checks-v0.118.0.md)　個別の確認では、いつものセーブは変わりません。
 
 ## 本編 v0.114.0　猫と過ごす朝、仕事と下僕観察日記
 
