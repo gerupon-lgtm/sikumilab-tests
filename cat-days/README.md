@@ -1,8 +1,12 @@
-# 下僕の日常　猫と暮らす日々　v0.116.0
+# 下僕の日常　猫と暮らす日々　v0.116.1
 
-[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.0)
+[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.1)
 
-## 本編 v0.116.0　営業部の仕事と手帳・スマホの使い方
+## 本編 v0.116.1　営業部の依頼と一日の振り返り
+
+- **勤務中**　「次の依頼へ」から予定時刻まで進むか、下僕に任せるかを選べます。任せた後の点数を確認できます。査定の基準は前版と同じです。
+- **仕事の結果**　時間切れ直後の押し間違いを防ぎ、記録の速さと慣れの区分を明示。検品は最後の箱を判定した時点、展示会は３回すべて成功した時点で結果が出ます。失敗したときは返事で挽回できます。
+- **終業後**　査定のある夜は仕事アプリで確認。翌朝のひと言とお知らせに結果が出ます。就寝前の「今日の一枚」は、写真を１枚ずつ選べます。
 
 - **営業部**　商談は店や原価が変わります。どの条件でも赤字なら、見送りも成功です。校正は単語全体を判定します。部分正解は＋１点、成果のない時間切れとお任せは−１点。確定した査定と賞与はそのままです。
 - **仕事のコツ**　依頼の予定時刻は勤務中のコメント欄に、Ａ・Ｓまでの点数はスマホの「仕事」→「業績」に表示。成功すると慣れが上がり、一部の仕事は少し難しくなります。ベストは速さを「ふつう」に換算した記録です。
@@ -10,15 +14,15 @@
 - **手帳**　取扱説明書から「もなかの仕様図」を別タブで開けます。仕様図は固定の猫の試作です。日記に貼った「今日の一枚」は会社の机に飾れます。NYASAの記念品や節目も読み返せます。
 - **SNS**　「差し替え」や「＋ 場面を追加」から写真アルバムへ。部屋と抱っこのゲーム画面から、再現できる写真だけを選べます。選ぶ前に下書きに入ることはありません。
 
-[出社の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.0&morning=office) ／ [在宅勤務の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.0&morning=home)
+[出社の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.1&morning=office) ／ [在宅勤務の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.1&morning=home)
 
-朝７時の試遊は再読み込みでリセットされ、普段のセーブには残りません。試遊初日は必ず１件の依頼があります。勤務中の「終業まで進む」は右下に固定。依頼は開始前に戻っても引き受けられます。猫の飛び入り中は制限時間と操作が止まります。
+朝７時の試遊は再読み込みでリセットされ、普段のセーブには残りません。試遊初日は必ず１件の依頼があります。勤務中の右下は依頼が届く前は「次の依頼へ」、それ以外は「終業まで進む」です。依頼は開始前に戻っても引き受けられます。猫の飛び入り中は制限時間と操作が止まります。
 
 出社・在宅のどちらでも、週に２〜４件、１日に１件まで仕事の依頼が届きます。依頼を開いて速さを選ぶと開始できます。下僕に任せることもできます。スマホの「仕事」から今期の貢献点と昇進までの日数を確認できます。
 
-- [価格交渉](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.0#event=job-sales) ／ [間違い探し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.0#event=job-proof) ／ [出荷前の検品](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.0#event=job-inspect)
-- [昇進の遅れ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.0#event=job-recovery) ／ [二階級特進の打診](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.0#event=job-lead) ／ [責任者の初仕事](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.0#event=job-manager)
-- [全15本と査定・転勤の試し方](https://github.com/gerupon-lgtm/slave/blob/main/docs/checks-v0.116.0.md)　個別の確認では、いつものセーブは変わりません。
+- [価格交渉](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.1#event=job-sales) ／ [間違い探し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.1#event=job-proof) ／ [出荷前の検品](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.1#event=job-inspect)
+- [昇進の遅れ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.1#event=job-recovery) ／ [二階級特進の打診](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.1#event=job-lead) ／ [責任者の初仕事](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.116.1#event=job-manager)
+- [全15本と査定・転勤の試し方](https://github.com/gerupon-lgtm/slave/blob/main/docs/checks-v0.116.1.md)　個別の確認では、いつものセーブは変わりません。
 
 ## 本編 v0.114.0　猫と過ごす朝、仕事と下僕観察日記
 

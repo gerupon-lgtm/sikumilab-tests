@@ -21,7 +21,7 @@
 <script>
 const params=new URLSearchParams(location.search),day=params.get('day'),camera=params.get('camera');
 if(day==='office'||day==='home'){
- const url=new URL('../cat-days/?v=0.116.0',location.href);
+ const url=new URL('../cat-days/?v=0.116.1',location.href);
  url.searchParams.set('morning',day);
  if(camera==='one'||camera==='none')url.searchParams.set('camera',camera);
  location.replace(url.href);
