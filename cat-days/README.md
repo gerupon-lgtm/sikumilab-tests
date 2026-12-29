@@ -1,6 +1,15 @@
-# 下僕の日常　猫と暮らす日々　v0.128.0
+# 下僕の日常　猫と暮らす日々　v0.129.0
 
-[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0)
+[検証室で遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0)
+
+## 本編 v0.129.0　お届けものと肉球の理由
+
+シロネコ急便が実家からの荷物を届けに来ます。スマホの「お知らせ」で時間帯を確認できます。在宅勤務の日は玄関へ。出社していたら、帰ってから玄関の不在票を確認できます。
+
+- お迎えのお祝いは「住まい」に取っておけます。ごはんや仕事で箱を開けられないときは、いつ開けられるかをお知らせします。大将が作ってくれた料理は、帰り際に名前が出ます。
+- 爪切り中は残り本数を優先し、図鑑の通知は部屋に戻ってから。ごはんやおやつで肉球をもらったら、その理由もひと言添えます。
+- SNSの下書きがある日は、投稿前にスマホの最初の画面から続きを開けます。撮影中は停止ボタンに残り秒数を表示します。
+- 「猫と下僕とラリーと」の曲名に読みを添えました。♪ 猫のMy剣（マイつるぎ）
 
 ## 本編 v0.128.0　最初の肉球と仕事の便り
 
@@ -18,7 +27,7 @@
 
 出社から帰ると、朝にはなかった布団のしわ。そこに１本、猫の毛。気になったところをタップすると、下僕のひと言が聞けます。見守りカメラがなくても、手がかりは手帳の「部屋・箱」に残ります。
 
-**帰宅を試す**　[布団](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=office&camera=none&trace=roll) ／ [枕](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=office&camera=none&trace=pillow) ／ [服](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=office&camera=none&trace=hide) ／ [テーブル](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=office&camera=none&trace=nap) ／ [マット](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=office&camera=none&trace=dash) ／ [お出迎え](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=office&camera=none&trace=wait)
+**帰宅を試す**　[布団](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=office&camera=none&trace=roll) ／ [枕](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=office&camera=none&trace=pillow) ／ [服](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=office&camera=none&trace=hide) ／ [テーブル](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=office&camera=none&trace=nap) ／ [マット](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=office&camera=none&trace=dash) ／ [お出迎え](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=office&camera=none&trace=wait)
 
 試遊は依頼のない日の17時15分から。「終業まで進む」を押すか、定時まで待ちます。通常のセーブは変わりません。お出迎えは音をオンにすると鳴き声も聞けます。
 
@@ -30,7 +39,7 @@
 
 ボールを拾おうとしたら、もう猫のもの。遊びの誘いが自然に終わると、手帳に一言残ります。「日別」で種類を「気まぐれ」に絞れます。同じ誘いはゲーム内の１日に１件まで。読んでいる間は時間が止まり、手帳やスマホを閉じると誘いの続きに戻れます。
 
-- [ボールの誘いを試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=ball-invite)　「確認を始める」を押し、勝負を選ばずに８秒ほど待ってから手帳を開きます。試遊の記録は本編には残りません。
+- [ボールの誘いを試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=ball-invite)　「確認を始める」を押し、勝負を選ばずに８秒ほど待ってから手帳を開きます。試遊の記録は本編には残りません。
 - 帰宅したら、留守中の手がかりがコメント欄に。荷物がある日は先に配達をお知らせします。
 - おなかがすいたときのおかわり、トイレ掃除の「指の位置」、お世話や遊びを選べない理由を分かりやすくしました。
 - SNSの見出しを選んでも編集していたページに残ります。仕事の開始ボタンには速さと制限時間を表示します。タワーは初めの画面からおまかせ設置も選べます。
@@ -57,7 +66,7 @@
 
 ## 本編 v0.123.0　タイトルから開く検証メニュー
 
-[検証メニューを開く](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#lab) ／ [移動した項目と普段の入口の対応表](https://github.com/gerupon-lgtm/slave/blob/main/docs/menus-v0.123.0.md)
+[検証メニューを開く](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#lab) ／ [移動した項目と普段の入口の対応表](https://github.com/gerupon-lgtm/slave/blob/main/docs/menus-v0.123.0.md)
 
 - 検証版ではタイトル下の「検証メニュー」から、イベント、最初から試す、見比べる、音を試す、検証条件、確認ポイントの６つを選べます。部屋にいるときは「設定 → 保存してタイトルへ戻る」で移動します。
 - 通常のお迎え、手帳の仕様図、サウンドテスト、毛柄の変更、保存・復元は従来の場所に残ります。試遊用の出現率と制限時間は普段の暮らしに影響しません。
@@ -71,7 +80,7 @@
 
 [通常版で残る操作と検証専用の入口、初日の操作性レビュー](https://github.com/gerupon-lgtm/slave/blob/main/docs/menus-v0.122.0.md)
 
-[在宅勤務の朝７時から試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=home) ／ [出社の朝７時から試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=office)
+[在宅勤務の朝７時から試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=home) ／ [出社の朝７時から試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=office)
 
 ## 本編 v0.121.1　朝のお知らせと営業部の確認画面
 
@@ -79,7 +88,7 @@
 - 初めて遊びに来た友達や親友、幼なじみは、部屋に入ったあとも続柄がわかります。見送ってから呼び名を決められます。
 - 商談で見送るか迷っている間は残り時間が止まります。業績の「あと何点」には「今の依頼数なら」と添えました。
 
-[チャイム](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=doorbell) ／ [親友の来訪](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=guest-best) ／ [商談](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-sales) ／ [業績](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-review)
+[チャイム](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=doorbell) ／ [親友の来訪](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=guest-best) ／ [商談](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-sales) ／ [業績](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-review)
 
 ## 本編 v0.121.0　営業部の仕事と査定
 
@@ -87,7 +96,7 @@
 - 商談はふつうで45秒。先方の承諾で時計が止まり、契約か再交渉を選べます。電話は訂正を聞いてからメモ、プレゼンはセリフを読んで合図を待ちます。中断中は問題を隠し、校正では同じ語に２個目の丸を置いても回答枠を消費しません。
 - 表彰状の上から猫が顔を出します。記念品には飾っている場所と「外す」操作を分けて表示します。
 
-[査定と表彰を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-review) ／ [商談](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-sales) ／ [校正](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-proof) ／ [プレゼン](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-pitch) ／ [電話メモ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-memo)
+[査定と表彰を試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-review) ／ [商談](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-sales) ／ [校正](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-proof) ／ [プレゼン](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-pitch) ／ [電話メモ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-memo)
 
 ## 本編 v0.120.0　うちの子の仕様図
 
@@ -95,11 +104,11 @@
 
 - 「今」と「お迎え当時」を押すと、同じ角度・同じ部位のまま、体の大きさや説明を見比べられます。設定で毛柄を変えた場合も、お迎え当時は出会ったときの毛柄です。まだ子猫のうちは同じ体型です。
 - 右上の名前から個体情報を開けます。お迎え当時の姿は、出会いの記録をもとに１日目の朝を再現します。出会いの記録がない古いセーブでは、今の姿だけを表示します。
-- 検証用の家で試す　[もなか・茶トラの成猫](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=home&sample=spec) ／ [そら・サバトラの若猫](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=home&sample=spec&coat=silver&age=young) ／ [おはぎ・黒白の成猫](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=home&sample=spec&coat=tuxedo) ／ [しらたま・サバトラから白猫に変更](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=home&sample=spec&coat=snow)。試遊の記録は普段の家に残りません。
+- 検証用の家で試す　[もなか・茶トラの成猫](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=home&sample=spec) ／ [そら・サバトラの若猫](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=home&sample=spec&coat=silver&age=young) ／ [おはぎ・黒白の成猫](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=home&sample=spec&coat=tuxedo) ／ [しらたま・サバトラから白猫に変更](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=home&sample=spec&coat=snow)。試遊の記録は普段の家に残りません。
 
 ## 本編 v0.119.0　手帳とスマホの行き来
 
-[もなかの手帳で試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=home&sample=journal)　朝の試遊用の家に、写真１枚、積立の記録、ねこ座布団があります。読み込み直すと最初の状態に戻ります。普段の記録には残りません。
+[もなかの手帳で試す](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=home&sample=journal)　朝の試遊用の家に、写真１枚、積立の記録、ねこ座布団があります。読み込み直すと最初の状態に戻ります。普段の記録には残りません。
 
 - **猫の仕様図**　手帳の「取扱説明書」→「もなかの仕様図を見る」。部位を触ったり、左右に回したりしてみてください。「取扱説明書へ」→「手帳へ」で、読んでいた日に戻れます。
 - **写真から下書き**　手帳の「写真アルバム」→ 撮った日 →「SNSで使う」。過去の日は「写真を見る」を開いてください。媒体を選ぶと、その写真で下書きができます。投稿はゲーム内だけです。
@@ -112,14 +121,14 @@
 - **記念品を飾る**　スマホの「仕事」→「業績」または受け取った賞状から「記念品を飾る」へ。自宅と会社の机に１つずつ置けます。１つだけ持っている品は机の間で移動でき、２つあれば両方に飾れます。
 - **表彰の翌朝**　特別賞の盾を取り出したら、猫は化粧箱にすっぽり。ほかの賞では賞状の真ん中に座ります。手帳のあるある図鑑に「特別賞の中身」を追加し、全64種類になりました。
 
-[自宅の机](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-gifts) ／ [会社の机](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-office-gifts) ／ [査定と賞状](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-review) ／ [特別賞の中身](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=award-box)
+[自宅の机](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-gifts) ／ [会社の机](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-office-gifts) ／ [査定と賞状](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-review) ／ [特別賞の中身](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=award-box)
 
 ### 営業部の依頼と締め日
 
 - **査定の締め日**　「仕事」→「業績」で最後の依頼で届く目標を確認できます。翌朝のひと言とお知らせに結果が出ます。
 - **クレーム対応**　15通りの相談から、直近３件と違う内容が届きます。以前チラシを受注した店からの相談や、うまく対応したお客様からの再注文もあります。
 
-[クレーム対応](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-call) ／ [賞状と猫](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=award-cat)
+[クレーム対応](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-call) ／ [賞状と猫](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=award-cat)
 
 ### 仕事と暮らしの操作
 
@@ -133,14 +142,14 @@
 - **手帳**　取扱説明書からうちの子の仕様図を開けます。日記に貼った「今日の一枚」は会社の机に飾れます。NYASAの記念品や節目も読み返せます。
 - **SNS**　「差し替え」や「＋ 場面を追加」から写真アルバムへ。部屋と抱っこのゲーム画面から、再現できる写真だけを選べます。選ぶ前に下書きに入ることはありません。
 
-[出社の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=office) ／ [在宅勤務の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0&morning=home)
+[出社の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=office) ／ [在宅勤務の朝７時](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0&morning=home)
 
 朝７時の試遊は再読み込みでリセットされ、普段のセーブには残りません。試遊初日は必ず１件の依頼があります。勤務中の右下は依頼が届く前は「次の依頼へ」、それ以外は「終業まで進む」です。依頼は開始前に戻っても引き受けられます。猫の飛び入り中は制限時間と操作が止まります。
 
 出社・在宅のどちらでも、週に２〜４件、１日に１件まで仕事の依頼が届きます。依頼を開いて速さを選ぶと開始できます。下僕に任せることもできます。スマホの「仕事」から今期の貢献点と昇進までの日数を確認できます。
 
-- [価格交渉](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-sales) ／ [間違い探し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-proof) ／ [出荷前の検品](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-inspect)
-- [昇進の遅れ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-recovery) ／ [二階級特進の打診](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-lead) ／ [責任者の初仕事](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#event=job-manager)
+- [価格交渉](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-sales) ／ [間違い探し](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-proof) ／ [出荷前の検品](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-inspect)
+- [昇進の遅れ](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-recovery) ／ [二階級特進の打診](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-lead) ／ [責任者の初仕事](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#event=job-manager)
 - [全15本と査定・転勤の試し方](https://github.com/gerupon-lgtm/slave/blob/main/docs/checks-v0.118.0.md)　個別の確認では、いつものセーブは変わりません。
 
 ## 本編 v0.114.0　猫と過ごす朝、仕事と下僕観察日記
@@ -384,7 +393,7 @@
 - [ラリーだけ遊ぶ](https://gerupon-lgtm.github.io/sikumilab-tests/neko-rally/?v=0.81.0)　単体版のベスト記録と音設定は本編と別です。
 - **先に３点取った方が勝ち。** 相手が逃したら１点。まれに猫に当たって「シャー」となると猫に１点。
 - 手の中央でストレート、端で左右へ。素早く横に払うとスライス。猫を片側に寄せてから反対へ返すと、一本取るチャンスです。「打ち分け練習」ではゆるい球で何度でも試せます。練習は本番の記録とスタンプに影響しません。
-- 「もなかと遊ぶ」（猫の名前に合わせて表示）ですぐに開始。球種は自動です。「猫のMy剣（ねこのマイつるぎ）」が流れます。本編でラリーを始めるとサウンドテストに追加されます。
+- 「もなかと遊ぶ」（猫の名前に合わせて表示）ですぐに開始。球種は自動です。「猫のMy剣（マイつるぎ）」が流れます。本編でラリーを始めるとサウンドテストに追加されます。
 - たまに争奪戦のネズミが走ったら、いつもどおり手に当てて返すと下僕に１点。連続ラリーは続きます。[初球でネズミが走る場面を試す](https://cat-slave.sikumilab.com/?v=0.114.0#event=ball-mouse)
 
 猫が足もとに転がしたボールが合図です。「勝負を受ける」から始め、次からは「あそぶ」→「猫と下僕とラリーと」。手を左右に動かして当てると自動で返球します。レベルは３段階。手帳にレベル別の最長ラリーが残ります。完走スタンプは１日１回です。
@@ -1043,7 +1052,7 @@
 
 ## イベントをすぐ確認する
 
-[イベント確認を開く](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.128.0#events)。タイトルの「検証メニュー」→「イベント」→「イベントを検索」からも開けます。37分類415件。普段の部屋に一覧は出ません。
+[イベント確認を開く](https://gerupon-lgtm.github.io/sikumilab-tests/cat-days/?v=0.129.0#events)。タイトルの「検証メニュー」→「イベント」→「イベントを検索」からも開けます。37分類415件。普段の部屋に一覧は出ません。
 
 1. 種類を選ぶか、名前や図鑑の見出しで検索します。「毛づくろい」なら部屋の２場面と猫じゃらしの接写が並びます。
 2. 名前を押すと準備済みの場面が動き出します。音の設定は本編と共通です。足元を歩く、羽を引くなど、途中からいつも通り操作できます。
@@ -1103,7 +1112,7 @@
 | ソファの陰を捜索 | 極秘任務、ソファの裏 v5 | 約52.63秒 |
 | ねこぱんち道場 | 一撃必敗 | 約49.23秒 |
 
-朝と夜のジングル中はBGMを止める。食事中とゴロゴロ中は小さくする。「猫じゃらし」→「片づける」→「なでる」、逆は「なでる」→「部屋に戻る」→「猫じゃらし」。部屋に戻って1.5秒以内に次の操作を選ぶ。操作のタイミングに合わせ、132 BPMの拍で短く音を重ねて切り替える。曲末まで待つ必要はない。「検証メニュー」→「音を試す」→「捜索BGMの試聴」で部屋の曲だけを替えられる。通常はソファの下に隠れたり爪をといだりしている間に捜索曲に切り替わり、飛び出すと部屋の曲に戻る。
+朝と夜のジングル中はBGMを止める。食事中とゴロゴロ中は小さくする。「猫じゃらし」→「遊びを終える」→「なでる」、逆は「なでる」→「部屋に戻る」→「猫じゃらし」。部屋に戻って1.5秒以内に次の操作を選ぶ。操作のタイミングに合わせ、132 BPMの拍で短く音を重ねて切り替える。曲末まで待つ必要はない。「検証メニュー」→「音を試す」→「捜索BGMの試聴」で部屋の曲だけを替えられる。通常はソファの下に隠れたり爪をといだりしている間に捜索曲に切り替わり、飛び出すと部屋の曲に戻る。
 
 起動とお迎えには192 kbps MP3を使い、お迎えは先頭からループする。部屋などの配布音源は各曲の余韻をループ冒頭に重ねた128 kbps MP3。前後各0.2秒は再生位置の調整用。初回はオンラインで起動してキャッシュを作成する。音楽の検証はビルド後に node music-test.cjs で実行する。
 
@@ -1140,7 +1149,7 @@
 - 猫を１回タップすると、部屋のまま跳ねたり、膝に前足をかけたり、逃げて振り返ったりする。静かに目を細めてなでられる、おでこをすりつける、手をかじることもある。猫を押さえるか、なでると部屋の右上に虫めがねが出る。少しはみ出しても表示は続き、指を離すか猫から大きく外れるとすぐ消える。床を移動するときは床から触り始める。食事中は顔を上げる。２回続けてタップするか「なでる」を押すと接写でなでられる。
 - 床をタップ、押したまま移動、または方向キー。ごはんを選ぶと器に近づく。接写で「器に出す」と一度だけ提供する。
 - 食事中は器のそばにいる、机に移動する、目をそらすなどを試す。食べ終えたら「翌日へ」。食べる前に翌朝へ進みたい場合は、部屋の「翌日へ」で「今日は食事を見送る」を選ぶ。２日目は操作する前に少し待って、猫の様子を見る。手帳は見たことだけを残す。
-- 猫じゃらしは黄色い持ち手をドラッグする。「直接」では羽を動かす。羽は棒の先についている。腰を振ったら、待つか引くか。捕まっても指を持ち替えずに引ける。いつでも「片づける」で部屋に戻れる。指は近くで使う。
+- 猫じゃらしは黄色い持ち手をドラッグする。「直接」では羽を動かす。羽は棒の先についている。腰を振ったら、待つか引くか。捕まっても指を持ち替えずに引ける。いつでも「遊びを終える」で部屋に戻れる。指は近くで使う。
 - タイトルの「検証メニュー」→「イベント」→「しぐさ・条件から選ぶ」から１日目の距離と視線９組、２日目の前日４条件、遊ぶ・眠いを選べる。検証中は「遊び方」からやり直し・終了。通しと別で、自動保存しない。
 - 通しの記録はブラウザ内に１件。設定でJSONに書き出し、別の端末で読み込む。復元時に今の記録を１件退避する。サイトのデータを消すと退避分も消える。単体HTML版とは保存場所が異なる。
 - ページ版は初回に通信が必要。オフライン再訪と振動は対応する環境のみ。音の初期値は入。個人情報の入力は不要。
@@ -1164,7 +1173,7 @@
 
 - 捕まったらそのまま横に引く。小さく揺すると抱え、ケリケリ。大きく引くと羽が抜け、続けて狙ってくる。空振りしても操作は途切れない。
 - 一度引き抜いてから捕まえさせ、見守ると毛づくろい。すぐに二度引き抜き、三度目を捕まえさせると立ち去る。どちらも羽を振り続けられ、猫はもう振り向かない。少しすると自動で部屋に戻る。回数や間は試作用の仮設定。
-- 蹴っている最中でも「片づける」で部屋に戻れる。その後に猫からの終了演出は出ない。「眠たい」でも同じ操作で戻れる。
+- 蹴っている最中でも「遊びを終える」で部屋に戻れる。その後に猫からの終了演出は出ない。「眠たい」でも同じ操作で戻れる。
 
 ### 指をさしだす、満足したら手を引く
 
