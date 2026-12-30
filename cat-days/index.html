@@ -20962,11 +20962,21 @@ function drawTrapClose(s){
 function trapArm(s,bite){
  const t=s.life.time,close=trapClose(s);
  const withdraw=smooth(t,2.46,2.94);
- const handX=-16-4*bite+106*withdraw,handY=2+64*withdraw;
- const angle=.27+.23*withdraw;
+ const handX=-12-5*bite+106*withdraw,handY=-2+64*withdraw;
+ const angle=.22+.28*withdraw;
  if(close){
   // Draw the sleeve through the frame edge, even as the hand pulls free.
-  sleeve(handX,handY,angle,1);
+  g.save();g.translate(handX,handY);g.rotate(angle);
+  block(33,-9,150,19,shirt.blue);r(37,4,145,4,shirt.shadow);
+  block(31,-11,10,23,shirt.blue);r(35,-9,2,19,shirt.stripe);
+  // Trace the whole hand before the cat closes its paws over the wrist.
+  const outline=[32,-8,24,-9,18,-14,13,-14,12,-12,13,-10,5,-10,3,-8,3,-5,
+   1,-5,0,-3,0,0,2,1,2,4,4,6,7,6,7,9,10,11,22,11,27,9,32,9,32,-8];
+  shape(outline,"#ffd0a3",ink,1.85);
+  shape([8,7,20,7,26,5,31,5,31,8,26,8,22,10,10,10],'#da7853',null);
+  for(const [x,y,end] of [[3,-5,13],[2,1,12],[6,6,14]])shape([x,y,end,y],null,ink,1.05);
+  shape([13,-10,17,-7,21,-6],null,ink,1.03);
+  g.restore();
   return;
  }
  // Coordinates in the same mirrored space as the gripping paws.
@@ -21118,6 +21128,7 @@ function wormPose(s){
  }
  shape(tailPath,null,ink,12);shape(tailPath,null,catStyle.fur,8);
  shape(tailPath.slice(-8),null,catStyle.stripe,8);
+ const grasp=trap?[]:null;
  function leg(front,side){
   const q=front?-.47:.54,a=angle(q),v=Math.sin(a),w=Math.cos(a);
   const near=-side*v,fold=Math.abs(v);
@@ -21134,8 +21145,8 @@ function wormPose(s){
   }
   const kick=trap&&clock>=trapKick&&clock<trapKick+1.2?
    .5+.5*side*Math.cos((clock-trapKick)*Math.PI*5):0;
-  px+=grip*((front?2+side*3:34-17*kick)-px);
-  py+=grip*((front?side*5:9+side*(17-12*kick))-py);
+  px+=grip*((front?8+side*1.6:34-17*kick)-px);
+  py+=grip*((front?side*9+2:9+side*(17-12*kick))-py);
   const mx=(front?-10:26-fold*4)*(1-land)+px*land,my=ay+(py-ay)*.55+side*grip*(front?3:6);
   // Outline the whole leg before filling it so a foreshortened wrist
   // doesn't leave a dark ring immediately behind the white paw.
@@ -21179,24 +21190,27 @@ function wormPose(s){
    g.restore();
   }
   g.restore();
-  // When the wrist folds across the chest, occlude the fur under the wrist.
-  if(front&&body.length&&!land){
-   const reach=trap?grip:smooth(near,.14,.85);
-   if(reach>0){
-    const ex=px+reach*(ax-px),ey=py+reach*(ay-py);
-    if(trap)limbLayer(ex,ey,px,py,6,ink);
-    limbLayer(ex,ey,px,py,4.8,catStyle.fur);
+  function drawFoot(){
+   // When the wrist folds across the chest, occlude the fur under the wrist.
+   if(front&&body.length&&!land){
+    const reach=trap ? .16*grip : smooth(near,.14,.85);
+    if(reach>0){
+     const ex=px+reach*(ax-px),ey=py+reach*(ay-py);
+     if(trap)limbLayer(ex,ey,px,py,6,ink);
+     limbLayer(ex,ey,px,py,4.8,catStyle.fur);
+    }
    }
+   // Only the kicking shin passes over the hand. Keep the hip markings fixed.
+   if(!front&&trap&&grip>0){
+    const ex=px+(mx-px)*grip,ey=py+(my-py)*grip;
+    limbLayer(ex,ey,px,py,6.5,ink);
+    limbLayer(ex,ey,px,py,5,catStyle.fur);
+   }
+   // The pads turn in against the player's arm during a grab or kick.
+   const tuck=front?grip:kick*grip;
+   rollFoot(px,py,front?.87:.94,front,side,a-side*1.32*tuck,land);
   }
-  // Only the kicking shin passes over the hand. Keep the hip markings fixed.
-  if(!front&&trap&&grip>0){
-   const ex=px+(mx-px)*grip,ey=py+(my-py)*grip;
-   limbLayer(ex,ey,px,py,6.5,ink);
-   limbLayer(ex,ey,px,py,5,catStyle.fur);
-  }
-  // The pads turn in against the player's arm during a grab or kick.
-  const tuck=front?grip:kick*grip;
-  rollFoot(px,py,front?.87:.94,front,side,a-side*1.32*tuck,land);
+  if(trap)grasp.push(drawFoot);else drawFoot();
 
  }
  // Hide the far pair behind the flank and bring both pairs forward on the back.
@@ -21252,7 +21266,7 @@ function wormPose(s){
   limbLayer(ax,ay,-10,ay+(py-ay)*.55,4.6,catStyle.fur);
   g.restore();
  }
- if(trap)trapArm(s,bite);
+
  for(const front of [false,true])for(const side of [-1,1]){
   if(!behind(front,side)){
    g.save();
@@ -21271,6 +21285,11 @@ function wormPose(s){
    leg(front,side);
    g.restore();
   }
+ }
+ // The sleeve covers the shoulders, then the paws close over the cuff.
+ if(trap){
+  trapArm(s,bite);
+  for(const drawFoot of grasp)drawFoot();
  }
  g.save();
  if(land){
