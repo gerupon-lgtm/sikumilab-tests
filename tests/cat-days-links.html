@@ -463,7 +463,7 @@ function filter(){
   for(const a of d.lastChild.children){a.hidden=!words.every(w=>a.dataset.search.includes(w));if(!a.hidden)n++}
   total+=n;d.hidden=!n;d.firstChild.textContent=group+'　'+n+'件';d.open=!!words[0]&&n>0;
  }
- document.querySelector('[role=status]').textContent=total?total+' / '+scenes.length+'件　検証版 v0.139.1':'該当なし。短い言葉で試してください。';
+ document.querySelector('[role=status]').textContent=total?total+' / '+scenes.length+'件　検証版 v0.139.2':'該当なし。短い言葉で試してください。';
 }
 input.oninput=filter;filter();
 </script></html>
