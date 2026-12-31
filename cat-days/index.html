@@ -25643,7 +25643,9 @@ function tvMotion(i,time){
  }else if(i===13){
   const rise=Math.round(t*t*22);
   // Continue sky across the launch corridor before painting the moving rocket.
-  g.drawImage(tvSheet,308+147,720,4,58,151,0,49,80);
+  const sky=g.createLinearGradient(0,0,0,80);
+  ['#053faa','#0a4dd4','#1359db','#3f63e1','#9879db'].forEach((color,j)=>sky.addColorStop(j/4,color));
+  g.fillStyle=sky;g.fillRect(151,0,49,80);
   const base=61-rise;
   // The flame travels with the nozzle and clears the top edge with it.
   for(const dx of [-14,0,14]){
