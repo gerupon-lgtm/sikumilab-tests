@@ -146,7 +146,7 @@ header button{flex-shrink:0}
 <div class="actions" id="levels" role="group" aria-label="難易度"></div>
 <p id="note" role="status" aria-atomic="true"></p>
 <div class="actions"><button id="room" hidden>部屋に戻る</button><button id="pause" hidden>ひと休み</button><button id="go" disabled>勝負する</button></div>
-<footer><a href="../">‹ 検証室</a><span>試作 v0.11.0　／　本編の記録は変わりません</span></footer>
+<footer><a href="../">‹ 検証室</a><span>試作 v0.11.1　／　本編の記録は変わりません</span></footer>
 </main>
 <dialog id="quit">
 <h2>勝負をやめますか？</h2>
@@ -1321,7 +1321,7 @@ async function decodeMix(ctx,name){
   bytes=Uint8Array.from(atob(inline),c=>c.charCodeAt(0)).buffer
  }else{
   const suffix=name==='reading'?'-reading':'';
-  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.11.0');
+  const response=await fetch('./music/otetsuki'+suffix+'.mp3?v=0.11.1');
   if(!response.ok)throw Error('BGM '+response.status);
   bytes=await response.arrayBuffer()
  }
@@ -1523,7 +1523,7 @@ function loadRecording(ctx,i){
   let buffer;
   if(host)buffer=await host.track(id);
   else{
-   const response=await fetch('./music/'+id+'.mp3?v=0.11.0',{priority:'high'});
+   const response=await fetch('./music/'+id+'.mp3?v=0.11.1',{priority:'high'});
    if(!response.ok)throw Error('Voice '+response.status);
    buffer=await ctx.decodeAudioData(await response.arrayBuffer())
   }
