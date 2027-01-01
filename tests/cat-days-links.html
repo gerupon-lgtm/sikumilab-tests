@@ -7,6 +7,11 @@ a,summary{touch-action:manipulation}
 #opening{position:fixed;z-index:3;bottom:0;left:0;right:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#22203b;color:white;text-align:center;box-shadow:0 -3px 12px #0003}
 #opening a,#opening button{display:inline-block;padding:10px;color:#ffdc83;font:inherit}
 #opening button{border:none;background:none;text-decoration:underline;cursor:pointer}
+#usage{display:flex;gap:5px;margin-top:7px}
+#usage button{flex:1;padding:6px 0;min-height:48px;border:1px solid #859995;background:white;color:#174f46;border-radius:9px;font:600 13px/1.35 system-ui;touch-action:manipulation}
+#usage button[aria-pressed=true]{background:#106c62;color:white;border-color:#106c62}
+#usage span{display:block;font-size:15px}
+.archive{display:block;color:#774509;font-size:13px;margin-top:6px;font-weight:500}
 </style>
 <nav><a href="../">‹ 検証室へ</a><a href="../cat-days/#lab">ゲームの検証メニュー</a></nav>
 <h1>下僕の日常　検証用リンク集</h1>
@@ -20,7 +25,14 @@ a,summary{touch-action:manipulation}
 </section>
 <div class="days"><a href="../cat-days/?morning=office">出社の朝</a><a href="../cat-days/?morning=home">在宅の朝</a><a href="../cat-days/?morning=holiday&amp;hobby=morning">休日の朝</a></div>
 <p>分類を開いて場面を選ぶと、詳細と開始ボタンが表示されます。試遊中の変更は普段の暮らしに残りません。</p>
-<aside><input type="search" placeholder="例　運動会、ホットケーキ、転勤" aria-label="場面の検索"><small role="status"></small></aside>
+<p>新しく始めた暮らしを基準に数えています。本編で未使用の場面も、ここから試せます。</p>
+<aside><input type="search" placeholder="例　運動会、ホットケーキ、転勤" aria-label="場面の検索">
+<div id="usage" role="group" aria-label="本編での使用状況" hidden>
+ <button data-kind="all" aria-pressed="true">すべて<span></span></button>
+ <button data-kind="current" aria-pressed="false">本編で使用中<span></span></button>
+ <button data-kind="archive" aria-pressed="false">本編で未使用<span></span></button>
+</div>
+<small role="status"></small></aside>
 <main></main>
 <div id="opening" hidden>
  <div role="alert"></div>
@@ -64,7 +76,7 @@ async function loadScenes(){
  if(!scenes.length)throw Error('場面がありません');
  const main=document.querySelector('main'), groups=new Map();
  const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
- for(const {id,name,group,hint} of scenes){
+ for(const {id,name,group,hint,archive} of scenes){
   if(!groups.has(group)){
    const d=document.createElement('details');
    d.append(document.createElement('summary'),document.createElement('article'));
@@ -72,18 +84,41 @@ async function loadScenes(){
   }
   const a=document.createElement('a'),note=document.createElement('small');
   a.href='../cat-days/#event='+id;a.textContent=name;note.textContent=hint;a.append(note);
+  a.dataset.kind=archive?'archive':'current';
+  if(archive){
+   const label=document.createElement('span');
+   label.className='archive';
+   label.textContent='本編で未使用　'+archive;
+   a.append(label);
+  }
   a.dataset.search=norm([id,name,group,hint,id==='night'?'ホットケーキ パンケーキ 夜中の運動会 号砲 深夜二時の号砲 廊下はサーキット':''].join(' '));
   groups.get(group).lastChild.append(a);
  }
+ const usage=document.querySelector('#usage');
+ const buttons=usage.querySelectorAll('button');
+ let selected='all';
  function filter(){
+  const counts={all:0,current:0,archive:0};
   const words=norm(input.value.trim()).split(/\s+/);let total=0;
   for(const [group,d] of groups){
    let n=0;
-   for(const a of d.lastChild.children){a.hidden=!words.every(w=>a.dataset.search.includes(w));if(!a.hidden)n++}
-   total+=n;d.hidden=!n;d.firstChild.textContent=group+'　'+n+'件';d.open=!!words[0]&&n>0;
+   for(const a of d.lastChild.children){
+    const match=words.every(w=>a.dataset.search.includes(w));
+    const kind=a.dataset.kind;
+    if(match){counts.all++;counts[kind]++}
+    a.hidden=!match||(selected!=='all'&&kind!==selected);
+    if(!a.hidden)n++;
+   }
+   total+=n;d.hidden=!n;d.firstChild.textContent=group+'　'+n+'件';d.open=n>0&&(!!words[0]||selected==='archive');
   }
-  statusLine.textContent=total?total+' / '+scenes.length+'件　検証版 v'+version:'該当なし。短い言葉で試してください。';
+  for(const b of buttons){
+   b.setAttribute('aria-pressed',String(selected===b.dataset.kind));
+   b.querySelector('span').textContent=counts[b.dataset.kind]+'件';
+  }
+  statusLine.textContent=total?total+' / '+scenes.length+'件　検証版 v'+version:'該当なし。検索語か使用状況を変えてください。';
  }
+ for(const b of buttons)b.onclick=()=>{selected=b.dataset.kind;filter()};
+ usage.hidden=false;
  input.disabled=false;
  input.oninput=filter;
  filter();
