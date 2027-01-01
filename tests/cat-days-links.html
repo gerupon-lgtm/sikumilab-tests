@@ -3,6 +3,10 @@
 <title>下僕の日常　検証用リンク集</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:18px 14px 70px;max-width:760px;color:#1e2340;background:#f9f6ed;font:16px/1.6 system-ui,sans-serif}a{color:#096759;text-underline-offset:4px}nav{display:flex;justify-content:space-between;font-size:14px}h1{font-size:clamp(20px,5vw,28px);margin:.75em 0}h2{font-size:19px;margin:0}section{background:#22203b;color:#fff6df;border-radius:16px;padding:16px}section h2{color:#ffdc83}p{font-size:14px;margin:.55em 0}section a,summary,article a,.days a{display:block;padding:12px;border-radius:9px;text-decoration:none;font-weight:bold}section a{background:#ffdc83;color:#24223e;text-align:center}section div,.days{display:grid;gap:6px;grid-template-columns:repeat(3,1fr);margin-top:8px}section div a,.days a{font-size:14px;background:#393957;color:white;padding:12px 1px;text-align:center}.days a{background:#106c62}aside{position:sticky;top:0;background:#f9f6ed;padding:12px 0 6px;z-index:1}input{width:100%;font:inherit;padding:10px;border:1px solid #748f8c;border-radius:10px}small{display:block;font-size:13px;font-weight:400;color:#50596a}aside small{margin-top:5px}details{margin:5px 0;background:white;border:1px solid #c7d6ce;border-radius:10px}summary{cursor:pointer;display:list-item}article a{border-top:1px solid #e3e2dd;border-radius:0}a:hover,summary:hover{outline:2px solid #db9440}article a:visited{color:#754d85}[hidden]{display:none}
+a,summary{touch-action:manipulation}
+#opening{position:fixed;z-index:3;bottom:0;left:0;right:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#22203b;color:white;text-align:center;box-shadow:0 -3px 12px #0003}
+#opening a,#opening button{display:inline-block;padding:10px;color:#ffdc83;font:inherit}
+#opening button{border:none;background:none;text-decoration:underline;cursor:pointer}
 </style>
 <nav><a href="../">‹ 検証室へ</a><a href="../cat-days/#lab">ゲームの検証メニュー</a></nav>
 <h1>下僕の日常　検証用リンク集</h1>
@@ -18,7 +22,37 @@
 <p>分類を開いて場面を選ぶと、詳細と開始ボタンが表示されます。試遊中の変更は普段の暮らしに残りません。</p>
 <aside><input type="search" placeholder="例　運動会、ホットケーキ、転勤" aria-label="場面の検索"><small role="status"></small></aside>
 <main></main>
+<div id="opening" hidden>
+ <div role="alert"></div>
+ <a target="_blank" rel="noopener">別のタブで開く</a>
+ <button type="button">閉じる</button>
+</div>
 <script>
+const opening=document.querySelector('#opening');
+let delay;
+function dismiss(){
+ clearTimeout(delay);
+ opening.hidden=true;
+}
+opening.querySelector('button').onclick=dismiss;
+window.addEventListener('pageshow',dismiss);
+document.addEventListener('click',event=>{
+ const link=event.target.closest('a[href^="../cat-days/"]');
+ if(!link||event.defaultPrevented||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ const destination=new URL(link.href);
+ destination.pathname+='index.html';
+ const message=opening.querySelector('[role=alert]');
+ const name=link.firstChild.textContent;
+ dismiss();
+ opening.querySelector('a').href=link.href;
+ opening.hidden=false;
+ message.textContent='「'+name+'」を読み込んでいます…';
+ delay=setTimeout(()=>{
+  message.textContent='画面が変わらない場合は、別のタブでお試しください。';
+ },4000);
+ location.assign(destination.href);
+ event.preventDefault();
+});
 const input=document.querySelector('input');
 const statusLine=document.querySelector('[role=status]');
 input.disabled=true;
